@@ -41,10 +41,10 @@ export function groupWorksForShelf(works: Work[]): WorkGroup[] {
 
   const ungrouped = works.filter((work) => !inSeriesRow.has(work) && !inGenreRow.has(work));
   if (ungrouped.length > 0) {
-    // "More Books" once there's already a series/genre row above it;
+    // "Other books" once there's already a series/genre row above it;
     // otherwise this is the only row, so a generic "Books" label reads
     // better than repeating a section heading above it.
-    groups.push({ label: groups.length > 0 ? 'More Books' : 'Books', works: ungrouped });
+    groups.push({ label: groups.length > 0 ? 'Other books' : 'Books', works: ungrouped });
   }
 
   return groups;

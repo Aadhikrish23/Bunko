@@ -128,6 +128,22 @@ test.describe('plain commands', () => {
     expect(parseCommands('finished circe, loved it')![0]!.targets[0]!.name).toBe('circe');
   });
 
+  test('words between the title and a score go to the review, not the title (R11-03)', () => {
+    const [status, rate] = parseCommands('finished klara and the sun yesterday, loved it, 4 stars', ['Klara and the Sun'])!;
+    expect(status!.targets[0]!.name).toBe('Klara and the Sun');
+    expect(rate!.parameters).toEqual([
+      { type: 'Rating', value: 4 },
+      { type: 'Text', value: 'loved it' },
+    ]);
+  });
+
+  test('"back" after the title in a shelf command is filler (R11-03)', () => {
+    const [onShelf] = parseCommands('put dune back on my sci-fi shelf', ['Dune'], ['Sci-fi & Speculative'])!;
+    expect(onShelf!.targets.find((t) => t.type === 'Book')!.name).toBe('dune');
+    const [bare] = parseCommands('put dune back on sci-fi', ['Dune'], ['Sci-fi & Speculative'])!;
+    expect(bare!.targets.find((t) => t.type === 'Book')!.name).toBe('dune');
+  });
+
   test('titles with commas survive clause splitting; filler words are ignored (R1-03)', () => {
     const owned = ['Tomorrow, and Tomorrow, and Tomorrow', 'Circe'];
     const [started] = parseCommands('I started Tomorrow, and Tomorrow, and Tomorrow', owned)!;

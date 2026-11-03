@@ -722,6 +722,7 @@ export function FlowReaderPage() {
       setShowMore(false);
       setShowChapterList(false);
       setShowTranslatePanel(false);
+      setActiveSelection(null); // the highlight popup too (R11-09)
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1309,7 +1310,7 @@ export function FlowReaderPage() {
                 switches reading *view* (reflowed text vs. the source file's own pages),
                 not language, so it reads unambiguously next to the Translate panel's own
                 "— Original only —" (source-language) option. */}
-            <span className="hidden sm:inline">Original Layout</span>
+            <span className="hidden sm:inline">Original file</span>
           </button>
 
           <div className="relative sm:hidden">

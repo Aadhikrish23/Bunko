@@ -24,11 +24,14 @@ export function AddToShelfDialog({
   shelfName,
   works,
   onClose,
+  onAddedExternal,
 }: {
   shelfId: string;
   shelfName: string;
   works: Work[];
   onClose: () => void;
+  /** A not-yet-owned book was created and shelved here — lets the page confirm it (R11-12). */
+  onAddedExternal?: (workId: string, title: string) => void;
 }) {
   const assign = useAssignWorkToShelf();
   const createWork = useCreateWork();
@@ -101,6 +104,7 @@ export function AddToShelfDialog({
         seriesName: candidate.seriesName || null,
       });
       await assign.mutateAsync({ shelfId, workId: work.id });
+      onAddedExternal?.(work.id, work.title);
       onClose();
     } catch (err) {
       setError(errorMessage(err, 'Could not add this book.'));

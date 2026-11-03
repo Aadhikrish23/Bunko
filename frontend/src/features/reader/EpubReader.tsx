@@ -2,7 +2,7 @@ import ePub from 'epubjs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
-import { PageSpinner } from '../../components/ui/Spinner';
+import { Spinner } from '../../components/ui/Spinner';
 
 // epubjs ships no usable TypeScript types for Book/Rendition — `any` is
 // the honest type here, matching the same pragmatic pattern used on the
@@ -611,7 +611,14 @@ export function EpubReader({
 
   return (
     <div className="relative h-full w-full flex items-center justify-center overflow-hidden min-w-0">
-      {isLoading && <PageSpinner />}
+      {/* Absolute so the spinner overlays the (still empty) page instead of sharing the flex row
+          with it, where it was squeezed out of view while a large EPUB opened (R11-07). */}
+      {isLoading && !error && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-paper-50/80">
+          <Spinner />
+          <p className="text-sm text-paper-600">Opening the original file…</p>
+        </div>
+      )}
       {error && (
         <div className="absolute inset-x-0 top-4 mx-auto max-w-md">
           <ErrorBanner message={error} />

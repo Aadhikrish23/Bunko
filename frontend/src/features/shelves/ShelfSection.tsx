@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
 import { groupWorksForShelf } from './group-works';
+import { filterShelfWorks } from './shelf-filter';
 import { chunkWorks, computeBooksPerRack } from './rack-layout';
 import { getShelfOrder, saveShelfOrder, sortWorksByOrder } from './shelf-order';
 import type { SortOption } from './shelf-sort';
@@ -88,16 +89,10 @@ export function ShelfSection({
   const orderedWorks = useMemo(() => sortWorksByOrder(works, order), [works, order]);
 
   const lowerQuery = query.trim().toLowerCase();
-  const visibleWorks = useMemo(() => {
-    let result = orderedWorks;
-    if (statusFilter !== 'all') result = result.filter((w) => w.status === statusFilter);
-    if (lowerQuery) {
-      result = result.filter(
-        (w) => w.title.toLowerCase().includes(lowerQuery) || w.authors.some((a) => a.toLowerCase().includes(lowerQuery)),
-      );
-    }
-    return result;
-  }, [orderedWorks, statusFilter, lowerQuery]);
+  const visibleWorks = useMemo(
+    () => filterShelfWorks(orderedWorks, name, statusFilter, query),
+    [orderedWorks, name, statusFilter, query],
+  );
 
   const booksPerRack = useMemo(
     () => computeBooksPerRack(cabinetWidth, viewMode, isWideViewport),
@@ -193,7 +188,10 @@ export function ShelfSection({
   if (visibleWorks.length === 0 && isFiltered) return null;
 
   return (
-    <div className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card">
+    <div
+      id={shelfId ? `shelf-${shelfId}` : undefined}
+      className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card"
+    >
       <div className="flex flex-col gap-3 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <h2 className="font-display text-lg font-medium italic text-wood-200">{name}</h2>

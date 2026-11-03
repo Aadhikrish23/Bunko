@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -54,15 +54,29 @@ export function NotesPanel({ workId }: { workId: string }) {
                     {new Date(note.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
                   </time>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setDeletingId(note.id)}
-                  className="focus-visible:focus-ring rounded p-1 text-paper-400 hover:text-ember-600"
-                  title="Delete note"
-                  aria-label="Delete note"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <span className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(note.id);
+                      setEditBody(note.body);
+                    }}
+                    className="focus-visible:focus-ring rounded p-1 text-paper-500 hover:text-moss-700"
+                    title="Edit note"
+                    aria-label="Edit note"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeletingId(note.id)}
+                    className="focus-visible:focus-ring rounded p-1 text-paper-500 hover:text-ember-600"
+                    title="Delete note"
+                    aria-label="Delete note"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </span>
               </div>
 
               {editingId === note.id ? (

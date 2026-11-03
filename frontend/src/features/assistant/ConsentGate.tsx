@@ -14,7 +14,10 @@ export function ConsentGate() {
       <h2 id="assistant-consent" className="font-display text-2xl text-paper-900">
         Turn on the assistant
       </h2>
-      <p className="mt-3 text-[15px] leading-relaxed text-paper-700">{GENERATIVE_DISCLOSURE}</p>
+      <p className="mt-3 text-[15px] leading-relaxed text-paper-700">
+        {GENERATIVE_DISCLOSURE}
+        {status.data ? ` Limited to ${status.data.dailyGenerationLimit} requests a day.` : ''}
+      </p>
       <p className="mt-3 text-sm text-paper-600">
         This also turns on Search by meaning, which it builds on. You can turn either off in Settings at any time.
       </p>

@@ -13,10 +13,18 @@ export async function listShelves(userId: string): Promise<ShelfDto[]> {
 }
 
 export async function createShelf(userId: string, input: CreateShelfInput): Promise<ShelfDto> {
-  // Name uniqueness per user (T-016) is enforced by @@unique([userId, name])
-  // — a collision surfaces as Prisma P2002, mapped to 409 CONFLICT by the
-  // global error handler.
-  const shelf = await prisma.shelf.create({ data: { userId, name: input.name } });
+  // Exact-name uniqueness per user (T-016) is enforced by @@unique([userId, name]) — a collision
+  // surfaces as Prisma P2002, mapped to 409 CONFLICT by the global error handler. A name that
+  // differs only by case or surrounding spaces ("sci-fi" next to "Sci-Fi") is the same shelf to
+  // a reader, so it's refused here too, naming the one they already have (R11-11).
+  const name = input.name.trim();
+  const existing = await prisma.shelf.findFirst({
+    where: { userId, name: { equals: name, mode: 'insensitive' } },
+  });
+  if (existing) {
+    throw new AppError('CONFLICT', `You already have a shelf called "${existing.name}".`);
+  }
+  const shelf = await prisma.shelf.create({ data: { userId, name } });
   return { id: shelf.id, name: shelf.name };
 }
 

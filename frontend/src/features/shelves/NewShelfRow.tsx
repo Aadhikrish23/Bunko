@@ -36,7 +36,7 @@ export function NewShelfRow({
           placeholder="Name this shelf…"
           aria-label="New shelf name"
           disabled={isCreating}
-          className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-wood-100 placeholder:text-wood-200/60 placeholder:not-italic sm:max-w-xs"
+          className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-paper-50 placeholder:text-wood-200/80 placeholder:not-italic sm:max-w-xs"
         />
         <div className="flex shrink-0 justify-end gap-2">
           <button

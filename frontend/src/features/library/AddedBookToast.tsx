@@ -23,8 +23,9 @@ export function AddedBookToast({
       role="status"
       className="fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-paper-300 bg-paper-50 px-4 py-2.5 text-sm shadow-lg sm:bottom-6"
     >
-      <p className="min-w-0 flex-1 truncate text-paper-800">
-        <span className="font-medium">{title}</span> added.
+      <p className="flex min-w-0 flex-1 items-baseline gap-1 text-paper-800">
+        <span className="truncate font-medium">{title}</span>
+        <span className="shrink-0">added.</span>
       </p>
       <div className="flex shrink-0 items-center gap-1">
         <Button size="sm" variant="ghost" onClick={onAddCopy}>

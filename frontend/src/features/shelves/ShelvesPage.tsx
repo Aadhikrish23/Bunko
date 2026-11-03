@@ -14,6 +14,7 @@ import { errorMessage } from '../../lib/error-message';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 import { SORT_OPTIONS, type SortOption } from './shelf-sort';
 import { NewShelfRow } from './NewShelfRow';
+import { filterShelfWorks } from './shelf-filter';
 import { ShelfSection, type SortSignal } from './ShelfSection';
 
 import { AddBookDialog } from '../library/AddBookDialog';
@@ -108,8 +109,13 @@ export function ShelvesPage() {
   async function handleCreateShelf(name: string) {
     setError(null);
     try {
-      await createShelf.mutateAsync(name);
+      const created = await createShelf.mutateAsync(name);
       setIsCreating(false);
+      // Shelves are listed alphabetically, so the new one can land well away from the "New Shelf"
+      // button the reader just used — bring it into view once its row has mounted (R11-11).
+      setTimeout(() => {
+        document.getElementById(`shelf-${created.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 300);
     } catch (err) {
       setError(errorMessage(err, 'Could not create this shelf.'));
     }
@@ -162,6 +168,18 @@ export function ShelvesPage() {
     }
     return { worksByShelfId: byShelf, unshelvedWorks: unshelved };
   }, [allItems]);
+
+  const isFiltered = statusFilter !== 'all' || query.trim() !== '';
+  // Every row can end up hidden by the status filter or search; say so rather than leaving a
+  // blank page (R11-02).
+  const anyRowVisible =
+    !isFiltered ||
+    (shelves.data ?? []).some((s) => filterShelfWorks(worksByShelfId.get(s.id) ?? [], s.name, statusFilter, query).length > 0) ||
+    filterShelfWorks(unshelvedWorks, 'Unshelved', statusFilter, query).length > 0;
+  function clearFilters() {
+    setStatusFilter('all');
+    setQuery('');
+  }
 
   const openBook = (workId: string) => setQuickActionWorkId(workId);
 
@@ -342,7 +360,7 @@ export function ShelvesPage() {
           className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 py-1.5 pl-2 pr-1.5 text-xs font-medium text-paper-800"
         >
           <option value="" disabled>
-            Sort by…
+            Arrange by…
           </option>
           {SORT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -387,6 +405,18 @@ export function ShelvesPage() {
 
       {/* Every shelf, always, stacked — the bookcase cabinets themselves (T-116) */}
       <div ref={setCabinetEl} className="flex flex-col gap-5">
+        {!anyRowVisible && (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-8 text-center">
+            <p className="font-display text-lg text-paper-900">No books match</p>
+            <p className="text-sm text-paper-700">
+              {query.trim() ? `Nothing on your shelves matches “${query.trim()}”` : 'Nothing on your shelves has that status'}
+              {query.trim() && statusFilter !== 'all' ? ' with this status filter' : ''}.
+            </p>
+            <Button size="sm" variant="secondary" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
+        )}
         {(shelves.data ?? []).map((shelf) => (
           <ShelfSection
             key={shelf.id}
@@ -472,6 +502,7 @@ export function ShelvesPage() {
           shelfName={addingBooksTo.shelfName}
           works={works.data?.items ?? []}
           onClose={() => setAddingBooksTo(null)}
+          onAddedExternal={(workId, title) => setAddedBook({ workId, title })}
         />
       )}
 

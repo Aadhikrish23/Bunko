@@ -176,6 +176,15 @@ test.describe('shelves (T-016)', () => {
     expect(second.status()).toBe(409);
   });
 
+  test('a name differing only by case or surrounding spaces is the same shelf (R11-11)', async ({ authedRequest }) => {
+    const name = `Sci-Fi ${randomUUID()}`;
+    expect((await authedRequest.post('/api/v1/shelves', { data: { name } })).status()).toBe(201);
+
+    const lower = await authedRequest.post('/api/v1/shelves', { data: { name: ` ${name.toLowerCase()} ` } });
+    expect(lower.status()).toBe(409);
+    expect((await lower.json()).error.message).toContain(name);
+  });
+
   test('removing a work from one shelf does not affect another shelf', async ({ authedRequest }) => {
     const work = await authedRequest.post('/api/v1/works', { data: { title: 'Shelved Book' } });
     const workId = (await work.json()).data.id;

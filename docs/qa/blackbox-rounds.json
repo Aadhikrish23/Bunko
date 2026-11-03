@@ -1683,17 +1683,50 @@
       "tester": "Meera, book-lover persona (code-blind agent; browser only)",
       "environment": "Local: frontend :5174, API :3100, ai-service :8001 (newly set up for this round: bunko_ai DB role created, AI_SERVICE_URL/TOKEN/NVIDIA_MODEL configured) with the live NVIDIA provider. Focus: Phase 13 (T-106-T-112) -- Shelves/Library merge, responsive shelf rows + sort, cover/spine upload and generation, floating Assistant launcher, and the Claude-to-NVIDIA migration.",
       "scores": {
-        "first_impression_onboarding": { "score": 8, "reason": "Clean signup, a clear empty-state 3-step guide, no stray Library references anywhere in nav." },
-        "library_adding_finding_books": { "score": 8, "reason": "Search returns real metadata + covers fast; manual add is complete and always worked, including in the populated-shelf view where the round's own Add-a-book button was found freshly dead and fixed first." },
-        "book_page_and_details": { "score": 6, "reason": "Well laid out, but there was no way to add/change a cover photo once a book already existed -- fixed this round." },
-        "reading_experience": { "score": 6, "reason": "Physical-book session timer works cleanly; EPUB/PDF reader not exercised this round (no file to upload)." },
-        "tracking_journal_statistics": { "score": 7, "reason": "Statistics page is rich and accurate; the Log reading dialog's own default date failed its own future-date validation right after local midnight -- fixed this round." },
-        "shelves_organizing": { "score": 8, "reason": "Status tabs, per-shelf search, and the new Sort by (Title/Author/Date added/Status/Rating) all produced correct orderings; Covers/Spines toggle, drag-and-drop, and the keyboard move-arrows fallback all work and persist; mobile width lays out cleanly." },
-        "notes_highlights_reviews": { "score": 7, "reason": "Rating, review, and notes all worked and persisted; 'Summarize my thoughts' failed every time due to environment/infra gaps -- fixed this round." },
-        "assistant_chat": { "score": 6, "reason": "Floating launcher appears on every page, opens as a same-URL overlay, keeps history across navigation; but offered status quick-replies in video-game vocabulary (Plan to Play/Playing/Completed/Dropped) that it then rejected as invalid, and lost book context one turn later -- fixed this round." },
-        "look_and_feel": { "score": 9, "reason": "Warm, book-focused visual language; generated spine art looks genuinely good and varies by book." },
-        "speed_reliability": { "score": 7, "reason": "Fast and reliable across ~100 actions; dinged by the two AI-feature failures and the date-validation bug, all fixed this round." },
-        "overall": { "score": 7, "reason": "Strong craft and a genuinely useful Assistant for the common case, with several real bugs found and fixed in this round: a dead Add-a-book button, broken AI summaries (two independent infra causes), a broken assistant status flow, a midnight-adjacent date-validation bug, and a missing post-creation cover-upload affordance." }
+        "first_impression_onboarding": {
+          "score": 8,
+          "reason": "Clean signup, a clear empty-state 3-step guide, no stray Library references anywhere in nav."
+        },
+        "library_adding_finding_books": {
+          "score": 8,
+          "reason": "Search returns real metadata + covers fast; manual add is complete and always worked, including in the populated-shelf view where the round's own Add-a-book button was found freshly dead and fixed first."
+        },
+        "book_page_and_details": {
+          "score": 6,
+          "reason": "Well laid out, but there was no way to add/change a cover photo once a book already existed -- fixed this round."
+        },
+        "reading_experience": {
+          "score": 6,
+          "reason": "Physical-book session timer works cleanly; EPUB/PDF reader not exercised this round (no file to upload)."
+        },
+        "tracking_journal_statistics": {
+          "score": 7,
+          "reason": "Statistics page is rich and accurate; the Log reading dialog's own default date failed its own future-date validation right after local midnight -- fixed this round."
+        },
+        "shelves_organizing": {
+          "score": 8,
+          "reason": "Status tabs, per-shelf search, and the new Sort by (Title/Author/Date added/Status/Rating) all produced correct orderings; Covers/Spines toggle, drag-and-drop, and the keyboard move-arrows fallback all work and persist; mobile width lays out cleanly."
+        },
+        "notes_highlights_reviews": {
+          "score": 7,
+          "reason": "Rating, review, and notes all worked and persisted; 'Summarize my thoughts' failed every time due to environment/infra gaps -- fixed this round."
+        },
+        "assistant_chat": {
+          "score": 6,
+          "reason": "Floating launcher appears on every page, opens as a same-URL overlay, keeps history across navigation; but offered status quick-replies in video-game vocabulary (Plan to Play/Playing/Completed/Dropped) that it then rejected as invalid, and lost book context one turn later -- fixed this round."
+        },
+        "look_and_feel": {
+          "score": 9,
+          "reason": "Warm, book-focused visual language; generated spine art looks genuinely good and varies by book."
+        },
+        "speed_reliability": {
+          "score": 7,
+          "reason": "Fast and reliable across ~100 actions; dinged by the two AI-feature failures and the date-validation bug, all fixed this round."
+        },
+        "overall": {
+          "score": 7,
+          "reason": "Strong craft and a genuinely useful Assistant for the common case, with several real bugs found and fixed in this round: a dead Add-a-book button, broken AI summaries (two independent infra causes), a broken assistant status flow, a midnight-adjacent date-validation bug, and a missing post-creation cover-upload affordance."
+        }
       },
       "praise": [
         "The Shelves/Library merge's 'Add a book' regression (dead button once a shelf had any books) was confirmed truly fixed after the round's own fix landed: tested explicitly with 3-4 books already present, worked every time.",
@@ -1818,12 +1851,30 @@
       "tester": "Meera, book-lover persona (code-blind agent; browser only)",
       "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. Goal: verify all 6 round-6 fixes, then a fresh broad pass over Assistant chat, Shelves, Statistics, and Settings.",
       "scores": {
-        "library_adding_finding_books": { "score": 8, "reason": "Real-metadata search works well with covers/editions; manual add form is clean. Only friction was the tester's own mis-click." },
-        "shelves_organizing": { "score": 7, "reason": "Sort, Covers/Spines, filter, and shelf creation all work well; marked down for the Assistant's shelf-name parsing bug (R7-01) and no way to rename a shelf once created (R7-04)." },
-        "assistant_chat": { "score": 8, "reason": "Context tracking across turns, proactive suggestions, undo, and graceful gibberish fallback are all excellent. Marked down for the shelf-creation name-parsing bug." },
-        "look_and_feel": { "score": 9, "reason": "Warm, literary aesthetic feels crafted for book lovers; AI disclaimers are tactfully worded." },
-        "speed_reliability": { "score": 7, "reason": "Everything tested worked correctly with fast AI responses (~3-8s); marked down for a possible Add-a-book modal state-reuse issue (not reproduced on direct follow-up testing) and a possible Assistant-panel overflow at intermediate widths (also not reproduced)." },
-        "overall": { "score": 8, "reason": "All 6 round-6 fixes verified working end-to-end. One new real bug found (chat-driven shelf naming) and fixed; two other reports could not be reproduced on direct follow-up." }
+        "library_adding_finding_books": {
+          "score": 8,
+          "reason": "Real-metadata search works well with covers/editions; manual add form is clean. Only friction was the tester's own mis-click."
+        },
+        "shelves_organizing": {
+          "score": 7,
+          "reason": "Sort, Covers/Spines, filter, and shelf creation all work well; marked down for the Assistant's shelf-name parsing bug (R7-01) and no way to rename a shelf once created (R7-04)."
+        },
+        "assistant_chat": {
+          "score": 8,
+          "reason": "Context tracking across turns, proactive suggestions, undo, and graceful gibberish fallback are all excellent. Marked down for the shelf-creation name-parsing bug."
+        },
+        "look_and_feel": {
+          "score": 9,
+          "reason": "Warm, literary aesthetic feels crafted for book lovers; AI disclaimers are tactfully worded."
+        },
+        "speed_reliability": {
+          "score": 7,
+          "reason": "Everything tested worked correctly with fast AI responses (~3-8s); marked down for a possible Add-a-book modal state-reuse issue (not reproduced on direct follow-up testing) and a possible Assistant-panel overflow at intermediate widths (also not reproduced)."
+        },
+        "overall": {
+          "score": 8,
+          "reason": "All 6 round-6 fixes verified working end-to-end. One new real bug found (chat-driven shelf naming) and fixed; two other reports could not be reproduced on direct follow-up."
+        }
       },
       "verifications": {
         "R6-01_status_vocabulary": "PASS -- clarification buttons read exactly Want to Read/Reading/Finished/Did Not Finish; clicking one works.",
@@ -1894,14 +1945,38 @@
       "tester": "Meera, book-lover persona (code-blind agent; browser only)",
       "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. Goal: verify R7-01's fix, then broaden coverage into EPUB reading, highlights, soundtrack, series, and general exploration.",
       "scores": {
-        "library_adding_finding_books": { "score": 7, "reason": "Search returns real metadata with edition disambiguation; manual-add form is generous but has no series-position field (R8-06)." },
-        "reading_experience": { "score": 4, "reason": "Could not exercise EPUB reading or in-reader highlighting -- no sample/demo EPUB available in this testing environment to supply (R8-08, a coverage gap, not a confirmed app defect)." },
-        "notes_highlights_reviews": { "score": 7, "reason": "Notes, ratings, review edit-after-save, and 'Summarize my thoughts' all worked well; highlights empty state is sensible but unverified with real highlights." },
-        "assistant_chat": { "score": 4, "reason": "The R7-01 repro passed, but a reproducible variant (R8-01) and two further bugs (R8-02 wrong-shelf targeting, R8-03 wrong-book answered) turned up in the same short conversation, plus a minor incomplete-answer case (R8-04). All four fixed this round." },
-        "shelves_organizing": { "score": 6, "reason": "Manual shelf create/delete work well with good confirmation copy; marked down for the Assistant-driven shelf bugs and no shelf-rename option (R7-04, still open)." },
-        "look_and_feel": { "score": 8, "reason": "Warm, literary aesthetic; privacy-forward AI copy throughout." },
-        "speed_reliability": { "score": 7, "reason": "No crashes, no data loss; all saves persisted correctly across reloads." },
-        "overall": { "score": 6, "reason": "Good bones and a crafted identity, but the Assistant had multiple real bugs around shelf-context and book-context tracking within a single short conversation -- all four found and fixed this round. EPUB reading remains untested end-to-end (environment limitation)." }
+        "library_adding_finding_books": {
+          "score": 7,
+          "reason": "Search returns real metadata with edition disambiguation; manual-add form is generous but has no series-position field (R8-06)."
+        },
+        "reading_experience": {
+          "score": 4,
+          "reason": "Could not exercise EPUB reading or in-reader highlighting -- no sample/demo EPUB available in this testing environment to supply (R8-08, a coverage gap, not a confirmed app defect)."
+        },
+        "notes_highlights_reviews": {
+          "score": 7,
+          "reason": "Notes, ratings, review edit-after-save, and 'Summarize my thoughts' all worked well; highlights empty state is sensible but unverified with real highlights."
+        },
+        "assistant_chat": {
+          "score": 4,
+          "reason": "The R7-01 repro passed, but a reproducible variant (R8-01) and two further bugs (R8-02 wrong-shelf targeting, R8-03 wrong-book answered) turned up in the same short conversation, plus a minor incomplete-answer case (R8-04). All four fixed this round."
+        },
+        "shelves_organizing": {
+          "score": 6,
+          "reason": "Manual shelf create/delete work well with good confirmation copy; marked down for the Assistant-driven shelf bugs and no shelf-rename option (R7-04, still open)."
+        },
+        "look_and_feel": {
+          "score": 8,
+          "reason": "Warm, literary aesthetic; privacy-forward AI copy throughout."
+        },
+        "speed_reliability": {
+          "score": 7,
+          "reason": "No crashes, no data loss; all saves persisted correctly across reloads."
+        },
+        "overall": {
+          "score": 6,
+          "reason": "Good bones and a crafted identity, but the Assistant had multiple real bugs around shelf-context and book-context tracking within a single short conversation -- all four found and fixed this round. EPUB reading remains untested end-to-end (environment limitation)."
+        }
       },
       "verifications": {
         "R7-01_shelf_name_parsing": "PASS for the exact original phrasing (\"a shelf called X\"), but a close variant (\"a new shelf called X\") reproduced the same bug class -- see R8-01."
@@ -2020,13 +2095,34 @@
       "tester": "Meera, book-lover persona (code-blind agent; browser only)",
       "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. Goal: verify all 4 round-8 fixes, then explore Settings, physical reading sessions, and general robustness.",
       "scores": {
-        "library_adding_finding_books": { "score": 7, "reason": "Manual-add flow is smooth; marred by a likely testing-tool text-duplication artifact (R9-03) and no way to fix a typo except delete+re-add (R9-04)." },
-        "tracking_journal_statistics": { "score": 9, "reason": "Physical session flow (start -> note -> end with chapter+reflection) was flawless; Journal and Statistics both updated immediately and comprehensively." },
-        "assistant_chat": { "score": 6, "reason": "3 of 4 verified fixes held; the 4th (R8-02, create-shelf-then-add-to-it) reproduced again under slightly different multi-turn conditions -- found and fixed with a deterministic backstop this round, not just another prompt tweak." },
-        "shelves_organizing": { "score": 5, "reason": "Manual create/delete/filter all work well; the Assistant shelf-targeting regression (R9-01) undermined trust in this whole area until fixed." },
-        "look_and_feel": { "score": 9, "reason": "Warm, literary aesthetic holds up cleanly to 375px mobile width across Settings, Journal, and Shelves." },
-        "speed_reliability": { "score": 7, "reason": "No crashes, no data loss; refresh and back-navigation both recovered cleanly with login intact." },
-        "overall": { "score": 7, "reason": "Excellent journaling/stats and visual craft; the regressed assistant shelf-targeting bug (fixed this round with a deterministic, not just prompt-based, backstop) was the most consequential finding." }
+        "library_adding_finding_books": {
+          "score": 7,
+          "reason": "Manual-add flow is smooth; marred by a likely testing-tool text-duplication artifact (R9-03) and no way to fix a typo except delete+re-add (R9-04)."
+        },
+        "tracking_journal_statistics": {
+          "score": 9,
+          "reason": "Physical session flow (start -> note -> end with chapter+reflection) was flawless; Journal and Statistics both updated immediately and comprehensively."
+        },
+        "assistant_chat": {
+          "score": 6,
+          "reason": "3 of 4 verified fixes held; the 4th (R8-02, create-shelf-then-add-to-it) reproduced again under slightly different multi-turn conditions -- found and fixed with a deterministic backstop this round, not just another prompt tweak."
+        },
+        "shelves_organizing": {
+          "score": 5,
+          "reason": "Manual create/delete/filter all work well; the Assistant shelf-targeting regression (R9-01) undermined trust in this whole area until fixed."
+        },
+        "look_and_feel": {
+          "score": 9,
+          "reason": "Warm, literary aesthetic holds up cleanly to 375px mobile width across Settings, Journal, and Shelves."
+        },
+        "speed_reliability": {
+          "score": 7,
+          "reason": "No crashes, no data loss; refresh and back-navigation both recovered cleanly with login intact."
+        },
+        "overall": {
+          "score": 7,
+          "reason": "Excellent journaling/stats and visual craft; the regressed assistant shelf-targeting bug (fixed this round with a deterministic, not just prompt-based, backstop) was the most consequential finding."
+        }
       },
       "verifications": {
         "R8-01_new_shelf_called_X": "PASS",
@@ -2107,13 +2203,34 @@
       "tester": "Meera, book-lover persona (code-blind agent; browser only)",
       "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. Final round of this series: stress-test the round-9 shelf-targeting fix, confirm round-9's opinion-question fix, and a final broad regression pass across the whole app.",
       "scores": {
-        "library_adding_finding_books": { "score": 8, "reason": "Manual add flow is quick and reliable with good optional fields; no issues this round." },
-        "shelves_organizing": { "score": 7, "reason": "Sort, filter, covers/spines, drag-reorder all solid; docked for the assistant silently dropping \"Shelf\" from a reader-chosen name like \"Alpha Shelf\" -- fixed this round." },
-        "assistant_chat": { "score": 6, "reason": "Both round-9 fixes verified solid even under a 3-shelves-deep stress test; but a new title-parsing bug (titles containing \"and\" + trailing \"to it\") blocked two consecutive attempts before a workaround was found -- fixed this round, along with the shelf-name truncation." },
-        "notes_highlights_reviews": { "score": 7, "reason": "Review/rating/notes all save correctly; AI summary gives genuinely good output but with no progress/wait messaging during a ~50s generation." },
-        "look_and_feel": { "score": 9, "reason": "Distinctive, warm, reader-focused; doesn't feel templated anywhere." },
-        "speed_reliability": { "score": 6, "reason": "Most interactions snappy; docked for the long unindicated AI-summary wait and a mobile layout overlap on the book detail page -- both addressed this round (the overlap fixed in code; the wait-indicator left as a future UX polish item, not attempted this round)." },
-        "overall": { "score": 7, "reason": "Both verification items passed (shelf-targeting holds under a harder 3-shelf stress test; opinion questions are book-aware). New issues found this round were narrow and all but one fully fixed: a title-parsing edge case, a shelf-name-truncation regression (traced through two separate layers -- plan normalization and a tool-execution helper -- both over-stripping the word \"shelf\"), and a mobile layout overlap. A good place to end this testing series." }
+        "library_adding_finding_books": {
+          "score": 8,
+          "reason": "Manual add flow is quick and reliable with good optional fields; no issues this round."
+        },
+        "shelves_organizing": {
+          "score": 7,
+          "reason": "Sort, filter, covers/spines, drag-reorder all solid; docked for the assistant silently dropping \"Shelf\" from a reader-chosen name like \"Alpha Shelf\" -- fixed this round."
+        },
+        "assistant_chat": {
+          "score": 6,
+          "reason": "Both round-9 fixes verified solid even under a 3-shelves-deep stress test; but a new title-parsing bug (titles containing \"and\" + trailing \"to it\") blocked two consecutive attempts before a workaround was found -- fixed this round, along with the shelf-name truncation."
+        },
+        "notes_highlights_reviews": {
+          "score": 7,
+          "reason": "Review/rating/notes all save correctly; AI summary gives genuinely good output but with no progress/wait messaging during a ~50s generation."
+        },
+        "look_and_feel": {
+          "score": 9,
+          "reason": "Distinctive, warm, reader-focused; doesn't feel templated anywhere."
+        },
+        "speed_reliability": {
+          "score": 6,
+          "reason": "Most interactions snappy; docked for the long unindicated AI-summary wait and a mobile layout overlap on the book detail page -- both addressed this round (the overlap fixed in code; the wait-indicator left as a future UX polish item, not attempted this round)."
+        },
+        "overall": {
+          "score": 7,
+          "reason": "Both verification items passed (shelf-targeting holds under a harder 3-shelf stress test; opinion questions are book-aware). New issues found this round were narrow and all but one fully fixed: a title-parsing edge case, a shelf-name-truncation regression (traced through two separate layers -- plan normalization and a tool-execution helper -- both over-stripping the word \"shelf\"), and a mobile layout overlap. A good place to end this testing series."
+        }
       },
       "verifications": {
         "R9-01_shelf_targeting_stress_test": "PASS -- created three shelves (Alpha, Beta, Gamma) in sequence in one conversation; verified via the actual Shelves page (not chat text) that each book landed on exactly the shelf it should have, no cross-contamination",
@@ -2199,6 +2316,348 @@
           "steps": "Reported: clicking into the note textarea and typing directly sometimes left it showing the placeholder.",
           "investigation": "The report itself flagged this as possibly a testing-tool interaction quirk rather than a real end-user bug (had to set the value programmatically to get it to register). Given the consistent pattern across this testing series of similar reports (R7-02, R7-03, R9-03) not reproducing in source, and no code path in the note form that would explain selectively dropping keystrokes, treated as a testing-tool artifact rather than investigated further this round.",
           "status": "Not investigated in source; likely a testing-tool artifact"
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. First round on the Phase 14 changes (multi-row Shelves, exclusive shelf membership, bookcase search, add-a-book simplification, session cancel/edit, reader corner-drag).",
+      "scores": {
+        "library_adding_finding_books": {
+          "score": 8,
+          "reason": "Add dialog is one screen with status and shelf; toast offers next steps; catalogue search is slow (known) and does not mark owned books."
+        },
+        "shelves_organizing": {
+          "score": 7,
+          "reason": "Lovely bookcases and kind one-shelf warnings; docked for invisible new-shelf text, a blank page on a no-match filter, and baffling sub-row labels -- all fixed this round."
+        },
+        "tracking_journal_statistics": {
+          "score": 9,
+          "reason": "Cancel, end, edit, delete and Statistics agreed to the minute."
+        },
+        "reading_experience": {
+          "score": 8,
+          "reason": "Excellent reflow reader (flip, corner-drag, keys, highlights, keeps place); the Original view was blank and slow with no indicator -- indicator and label fixed."
+        },
+        "assistant_chat": {
+          "score": 7,
+          "reason": "Honest consent, good confirmations and undo; fragile on casual/typo phrasing -- two of three repros fixed."
+        },
+        "notes_highlights_reviews": {
+          "score": 8,
+          "reason": "Highlights, margin notes and reviews work; book notes lacked an obvious edit -- fixed."
+        },
+        "look_and_feel": {
+          "score": 9,
+          "reason": "Warm, crafted, bookish; not generic."
+        },
+        "speed_reliability": {
+          "score": 7,
+          "reason": "Quick apart from catalogue search (10+ s) and the first Original-file render (15+ s)."
+        },
+        "overall": {
+          "score": 8,
+          "reason": "Would use regularly; shelf mechanics well thought through; the fragility was in details, now fixed."
+        }
+      },
+      "verifications": {
+        "Phase14_one_shelf_rule": "PASS",
+        "Phase14_add_a_book_single_popup": "PASS",
+        "Phase14_session_cancel_edit": "PASS",
+        "Phase14_reader_corner_drag": "PASS",
+        "Phase14_multirow_shelves": "PARTIAL -> fixed (blank no-match page, invisible new-shelf text)"
+      },
+      "praise": [
+        "The one-shelf rule is explained kindly in both the book-page dialog and the bookcase search; Cancel changes nothing and Move it works.",
+        "Reading sessions: Cancel, edit and delete agree with Statistics to the minute.",
+        "Bookcase search cleanly separates \"in your library\" from \"not in your library yet\" and forgives typos.",
+        "The reader keeps place across theme, font, panel and highlight changes; corner-drag and arrow keys turn pages."
+      ],
+      "issues": [
+        {
+          "id": "R11-01",
+          "area": "look_and_feel",
+          "severity": "major",
+          "title": "New-shelf name box: typed text is invisible",
+          "steps": "Shelves > New Shelf > type a name.",
+          "expected": "Visible text.",
+          "actual": "Dark text on a dark field; Create enabled and Enter worked, but nothing was readable.",
+          "root_cause": "The input used the nonexistent Tailwind class text-wood-100 (the wood palette only defines 200/400/600/700/900), so no colour applied and the browser default dark text sat on the dark wood field (a bug from T-117).",
+          "fix": "Input now uses text-paper-50 with a placeholder:text-wood-200/80 placeholder. Verified live: the typed text is light on dark.",
+          "files": [
+            "frontend/src/features/shelves/NewShelfRow.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-02",
+          "area": "shelves_organizing",
+          "severity": "major",
+          "title": "Filtering to no matches gives a completely blank page",
+          "steps": "Type \"pirnasi\" in Filter every shelf...",
+          "expected": "A \"no books match\" message.",
+          "actual": "Every bookcase vanished; nothing explained why and there was no way out.",
+          "root_cause": "ShelvesPage hid every row whose filtered list was empty and had no empty state for the all-hidden case; a shelf name was also not part of the match.",
+          "fix": "Extracted filterShelfWorks (shelf-filter.ts); the page now shows a \"No books match\" panel with a \"Clear filters\" button when filters hide every row, and a query matching a shelf name keeps that whole shelf. Unit tests added.",
+          "files": [
+            "frontend/src/features/shelves/shelf-filter.ts",
+            "frontend/src/features/shelves/ShelfSection.tsx",
+            "frontend/src/features/shelves/ShelvesPage.tsx",
+            "frontend/src/features/shelves/shelf-filter.spec.ts"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-03",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Assistant fails on casual phrasing, then offers catalogue books",
+          "steps": "\"put dune back on sci-fi\"; \"finished klara and the sun yesterday, loved it, 4 stars\"; \"and dune too pls\".",
+          "expected": "Owned books recognised.",
+          "actual": "\"dune back\" and \"Klara and the Sun yesterday, loved it\" were searched as titles and not found.",
+          "root_cause": "The deterministic quick-command parser kept \"back\" in the book name for put/move commands, and when a score followed the title it let everything between the title and the score (\"yesterday, loved it\") stay in the title.",
+          "fix": "\"back\" after a title in a shelf command is dropped; with a score, the title now ends at the first comma and the words between it and the score become the review comment. Unit tests added for both. The bare follow-up \"and dune too pls\" has no verb or context the strict parser can trust, so it still goes to the model (deliberately not widened).",
+          "files": [
+            "backend/src/modules/assistant/domains/books/conversation/quickCommands.ts",
+            "backend/tests/assistant-books-unit.spec.ts"
+          ],
+          "status": "Fixed (follow-up fragment left to the model by design)"
+        },
+        {
+          "id": "R11-04",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"Undo that\" reverses an earlier change without saying which",
+          "steps": "Move a book, send a message that changes nothing, then \"undo that\".",
+          "expected": "Names what it undoes.",
+          "actual": "\"Undone: I put Dune's shelves back as they were.\" It does name the action, but the change was several messages old.",
+          "root_cause": "Undo targets the last recorded change, not the last message; the reply already states the action.",
+          "fix": "Not changed: the reply already names the undone action, and undoing the last real change is the intended behaviour.",
+          "files": [],
+          "status": "Not fixed (by design)"
+        },
+        {
+          "id": "R11-05",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "Assistant moves a shelved book without asking; \"cozy\" ignored in recommendations",
+          "steps": "\"put dune on comfort reads as well\"; \"what should i read next? something cozy\".",
+          "expected": "Ask first; honour the mood.",
+          "actual": "Move reported after the fact; recommendation was not cozy.",
+          "root_cause": "Moving a book between shelves and reporting it (undoable) is the specified assistant behaviour; the recommendation mood is model-side.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (by design / model-side)"
+        },
+        {
+          "id": "R11-06",
+          "area": "assistant_chat",
+          "severity": "polish",
+          "title": "Consent screen less complete than Settings",
+          "steps": "Open the assistant with consent off.",
+          "expected": "Same facts as Settings.",
+          "actual": "The daily cap appeared only in Settings.",
+          "root_cause": "ConsentGate rendered the disclosure without the daily limit that AiSettingsCard appends.",
+          "fix": "ConsentGate now appends \"Limited to N requests a day.\" from /ai/status.",
+          "files": [
+            "frontend/src/features/assistant/ConsentGate.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-07",
+          "area": "reading_experience",
+          "severity": "major",
+          "title": "\"Original Layout\": unclear label, blank while loading",
+          "steps": "Reader > Original Layout.",
+          "expected": "Clear label, loading indicator.",
+          "actual": "Desktop label unclear; empty black page for 15-20 s with no spinner.",
+          "root_cause": "The spinner was a normal-flow flex child squeezed beside the full-width epub container inside an overflow-hidden box, so it was never visible; the toolbar label was only \"Original Layout\".",
+          "fix": "Toolbar label now \"Original file\"; the spinner is an absolutely positioned overlay reading \"Opening the original file...\". Render time itself is unchanged, and returning to the reading view keeps the reflow position (that view tracks its own).",
+          "files": [
+            "frontend/src/features/reader/EpubReader.tsx",
+            "frontend/src/features/reader/FlowReaderPage.tsx"
+          ],
+          "status": "Fixed (render time unchanged)"
+        },
+        {
+          "id": "R11-08",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "Page count shifts with panels/font/last page",
+          "steps": "Open Chapters, change font.",
+          "expected": "Stable count.",
+          "actual": "\"of 9\" became \"of 15\" etc.",
+          "root_cause": "Pages are computed from the available box, which resizes with panels and font -- inherent to paginated reflow.",
+          "fix": "Not changed; place is preserved each time.",
+          "files": [],
+          "status": "Not fixed (inherent)"
+        },
+        {
+          "id": "R11-09",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Selection popup not dismissed by Escape",
+          "steps": "Select text, press Escape.",
+          "expected": "Popup closes.",
+          "actual": "Only the small x closed it.",
+          "root_cause": "The Escape handler closed panels but did not clear the active selection.",
+          "fix": "Escape now also clears the active selection.",
+          "files": [
+            "frontend/src/features/reader/FlowReaderPage.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-10",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Sub-rows labelled \"Fantasy\"/\"More Books\" with no explanation",
+          "steps": "Open Shelves.",
+          "expected": "Understandable labels.",
+          "actual": "\"More Books\" meant nothing to the reader.",
+          "root_cause": "groupWorksForShelf labels the ungrouped remainder \"More Books\" whenever a series/genre row exists above it.",
+          "fix": "Renamed to \"Other books\".",
+          "files": [
+            "frontend/src/features/shelves/group-works.ts",
+            "frontend/src/features/shelves/group-works.spec.ts"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-11",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Duplicate shelf names allowed; new shelf jumps off-screen",
+          "steps": "New Shelf > \"sci-fi\" next to \"Sci-Fi\".",
+          "expected": "A warning; see where the shelf went.",
+          "actual": "Second shelf created; the alphabetically placed new shelf was off-screen with no signal.",
+          "root_cause": "Uniqueness was exact-match only; nothing scrolled to a new shelf.",
+          "fix": "createShelf now refuses a case-insensitive duplicate (trimmed) with a 409 naming the existing shelf, and saves the name trimmed; the page scrolls a newly created shelf into view. Backend test added; verified live (\"You already have a shelf called \"Sci-Fi\".\").",
+          "files": [
+            "backend/src/modules/shelves/shelves.service.ts",
+            "backend/tests/library.spec.ts",
+            "frontend/src/features/shelves/ShelvesPage.tsx",
+            "frontend/src/features/shelves/ShelfSection.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-12",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Bookcase search adds a not-owned book at once with no feedback",
+          "steps": "Search book > click a \"not in your library yet\" result.",
+          "expected": "A confirmation.",
+          "actual": "Added to library and shelf with no toast.",
+          "root_cause": "AddToShelfDialog created and assigned without surfacing the added-book toast the Add-a-book flow shows.",
+          "fix": "The dialog now reports the new book via onAddedExternal so the same \"added\" toast (Add a copy / View details) appears. The immediate one-step add is intentional (T-118).",
+          "files": [
+            "frontend/src/features/shelves/AddToShelfDialog.tsx",
+            "frontend/src/features/shelves/ShelvesPage.tsx"
+          ],
+          "status": "Fixed (feedback); one-step add kept by design"
+        },
+        {
+          "id": "R11-13",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Moves via bookcase search have no undo toast",
+          "steps": "Move Dune via search.",
+          "expected": "Offer to reverse.",
+          "actual": "No toast.",
+          "root_cause": "The inline \"picking it moves it here\" note is the designed guard; no undo path exists for shelf moves.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R11-14",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Phone layout: permanent x on covers, hidden reorder arrows",
+          "steps": "375px Shelves.",
+          "expected": "Less accident-prone.",
+          "actual": "Large x circles on every cover.",
+          "root_cause": "Hover-only controls are permanent on touch devices; pre-existing.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R11-15",
+          "area": "shelves_organizing",
+          "severity": "polish",
+          "title": "Sort dropdown never shows the chosen sort",
+          "steps": "Choose Title.",
+          "expected": "Control shows it.",
+          "actual": "Still read \"Sort by...\".",
+          "root_cause": "The select showed a static placeholder.",
+          "fix": "Placeholder reworded \"Arrange by...\" (it is a menu of arrangements, not a persisted choice).",
+          "files": [
+            "frontend/src/features/shelves/ShelvesPage.tsx"
+          ],
+          "status": "Fixed (wording)"
+        },
+        {
+          "id": "R11-16",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "Extra \"Done\" modals in the Journal",
+          "steps": "Log or edit a session.",
+          "expected": "Fewer clicks.",
+          "actual": "Each needs a Done click.",
+          "root_cause": "Confirmation modals use the shared success dialog.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R11-17",
+          "area": "notes_highlights_reviews",
+          "severity": "minor",
+          "title": "Book notes cannot be edited",
+          "steps": "Book page > Notes.",
+          "expected": "An edit affordance.",
+          "actual": "Only a trash icon (click-to-edit text existed but was undiscoverable).",
+          "root_cause": "NotesPanel only offered click-the-text editing.",
+          "fix": "Added an explicit Edit (pencil) button beside delete.",
+          "files": [
+            "frontend/src/features/notes/NotesPanel.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-18",
+          "area": "library_adding_finding_books",
+          "severity": "polish",
+          "title": "Toast text truncated",
+          "steps": "Add \"My Grandmother's Zine\".",
+          "expected": "Full \"added.\" visible.",
+          "actual": "\"My Grandmother's Zin...\"",
+          "root_cause": "The whole sentence sat in one truncating element.",
+          "fix": "The title truncates alone; \"added.\" is its own non-shrinking span.",
+          "files": [
+            "frontend/src/features/library/AddedBookToast.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R11-19",
+          "area": "book_page_and_details",
+          "severity": "polish",
+          "title": "Book page opens scrolled partway down",
+          "steps": "Quick peek > View book details.",
+          "expected": "Opens at top.",
+          "actual": "Kept the previous scroll position.",
+          "root_cause": "The scrolling container is <main>, which React Router does not reset.",
+          "fix": "AppShell scrolls window and <main> to top on every pathname change.",
+          "files": [
+            "frontend/src/components/layout/AppShell.tsx"
+          ],
+          "status": "Fixed"
         }
       ]
     }

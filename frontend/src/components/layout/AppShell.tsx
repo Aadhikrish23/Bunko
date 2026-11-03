@@ -1,6 +1,6 @@
 import { BookOpen, LogOut, NotebookPen, Rows3, Settings as SettingsIcon, TrendingUp } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { getSyncStatus, subscribeSyncStatus } from '../../lib/offline/outbox';
 import { AssistantDrawer } from '../../features/assistant/AssistantDrawer';
 import { AssistantLauncher } from '../../features/assistant/AssistantLauncher';
@@ -27,6 +27,13 @@ export function AppShell() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const pending = useSyncExternalStore(subscribeSyncStatus, () => getSyncStatus().pending);
+
+  // A new page opens at its top, not wherever the previous one was scrolled (R11-19).
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.querySelector('main')?.scrollTo(0, 0);
+  }, [pathname]);
 
   // Signing out deletes this device's offline data, including changes not
   // yet synced — warn first when there are any (T-072).

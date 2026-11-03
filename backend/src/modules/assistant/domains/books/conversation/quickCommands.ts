@@ -116,13 +116,15 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
     return [intent(BookIntent.OrganizeShelf, [shelfT(clean(m[2]!)), bookT(clean(m[1]!))], [{ type: IntentParameterType.Boolean, value: false }])];
   }
   if ((m = text.match(/^(?:please\s+)?(?:put|add|move|shelve|file)\s+(.+?)\s+(?:on|onto|to|in|into|under)\s+(?:my\s+|the\s+)?(.+?)\s+shelf$/i))) {
-    return [intent(BookIntent.OrganizeShelf, [shelfT(clean(m[2]!)), bookT(clean(m[1]!))])];
+    return [intent(BookIntent.OrganizeShelf, [shelfT(clean(m[2]!)), bookT(clean(m[1]!.replace(/\s+back$/i, '')))])];
   }
   // "put circe on comfort reads", "add circe to comfort reads": a shelf without the word
   // "shelf". "add" needs a shelf the reader has (otherwise "add X to Y" may be a title);
   // a status ("put it on hold", "move it to reading") is a status.
   if ((m = text.match(/^(?:please\s+)?(put|shelve|file|move|add)\s+(.+?)\s+(on|onto|to|in|into|under)\s+(?:my\s+|the\s+)?(.+)$/i))) {
-    const [, verb, book, prep, place] = m as unknown as [string, string, string, string, string];
+    const [, verb, rawBook, prep, place] = m as unknown as [string, string, string, string, string];
+    // "put dune back on sci-fi": "back" is filler, not part of the title (R11-03).
+    const book = rawBook.replace(/\s+back$/i, '');
     const status = toStatus(place);
     const paused = isPausedWord(`${prep} ${place}`);
     const known = matchShelf(place, shelfNames.map((name) => ({ name })));
@@ -173,8 +175,11 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
     const scored = rest.match(/^(.*?)[,.;:-]?\s*(?:it'?s\s+(?:a\s+)?|gave it\s+(?:a\s+)?)?\d+(?:\.\d+)?\s*(?:\/\s*(?:5|10)|out of (?:5|10)|stars?)\s*[,.;:!-]*\s*(.*)$/i);
     let comment: string | undefined;
     if (score && scored) {
-      rest = scored[1]!;
-      comment = scored[2]?.trim() || undefined;
+      // "finished klara yesterday, loved it, 4 stars": the title stops at the first comma too;
+      // what sits between it and the score is part of the comment, not the title (R11-03).
+      const [title, ...between] = scored[1]!.split(/\s*[,;]\s*/);
+      rest = title ?? scored[1]!;
+      comment = [...between, scored[2]?.trim()].filter(Boolean).join(', ') || undefined;
     } else {
       // "finished circe, loved it": the title stops at the comma.
       rest = rest.split(/\s*[,;]\s*/)[0] ?? rest;

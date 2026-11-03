@@ -63,7 +63,7 @@ test.describe('groupWorksForShelf', () => {
       mockWork('5', 'E', { seriesName: 'A Series' }),
     ];
     const groups = groupWorksForShelf(works);
-    expect(groups.map((g) => g.label)).toEqual(['A Series', 'Fantasy', 'More Books']);
+    expect(groups.map((g) => g.label)).toEqual(['A Series', 'Fantasy', 'Other books']);
     expect(groups[2]!.works.map((w) => w.id)).toEqual(['3']);
   });
 
@@ -87,7 +87,7 @@ test.describe('groupWorksForShelf', () => {
     const groups = groupWorksForShelf(works);
     expect(groups.map((g) => [g.label, g.works.map((w) => w.title)])).toEqual([
       ['Science Fiction', ['The Left Hand of Darkness', 'Hyperion']],
-      ['More Books', ['Dune', 'Circe']],
+      ['Other books', ['Dune', 'Circe']],
     ]);
   });
 
