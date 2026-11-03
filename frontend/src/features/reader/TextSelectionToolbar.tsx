@@ -55,7 +55,9 @@ export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onCl
               type="button"
               onClick={() => {
                 setSelectedColor(c);
-                handleHighlight(c);
+                // With the note box open, a colour only picks the colour — "Save Highlight & Note"
+                // saves, so a half-written note isn't thrown away by a stray tap (R12-06).
+                if (!showNoteInput) handleHighlight(c);
               }}
               style={{ backgroundColor: COLOR_HEX_MAP[c].bg, borderColor: COLOR_HEX_MAP[c].border }}
               className="h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 focus:outline-none shadow-sm flex items-center justify-center"

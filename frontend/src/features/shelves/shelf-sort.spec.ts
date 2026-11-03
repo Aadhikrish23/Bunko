@@ -34,6 +34,15 @@ test.describe('sortWorksForOption', () => {
     expect(sortWorksForOption(works, 'author').map((w) => w.id)).toEqual(['a', 'b']);
   });
 
+  test('author sorts by surname, not first name (R12-04)', () => {
+    const works = [
+      mockWork({ id: 'miller', authors: ['Madeline Miller'] }),
+      mockWork({ id: 'clarke', authors: ['Susanna Clarke'] }),
+      mockWork({ id: 'bunko', authors: ['Bunko Sample Press'] }),
+    ];
+    expect(sortWorksForOption(works, 'author').map((w) => w.id)).toEqual(['clarke', 'miller', 'bunko']);
+  });
+
   test('addedAt sorts newest first', () => {
     const works = [
       mockWork({ id: 'old', addedAt: '2025-01-01T00:00:00.000Z' }),

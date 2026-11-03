@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Button } from '../../components/ui/Button';
 
 /**
@@ -18,14 +19,21 @@ export function AddedBookToast({
   onViewDetails: () => void;
   onDismiss: () => void;
 }) {
+  // It has done its job after a few seconds; the book is already on its shelf (R12-02).
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+  useEffect(() => {
+    const timer = setTimeout(() => dismissRef.current(), 12000);
+    return () => clearTimeout(timer);
+  }, [title]);
+
   return (
     <div
       role="status"
       className="fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-paper-300 bg-paper-50 px-4 py-2.5 text-sm shadow-lg sm:bottom-6"
     >
-      <p className="flex min-w-0 flex-1 items-baseline gap-1 text-paper-800">
-        <span className="truncate font-medium">{title}</span>
-        <span className="shrink-0">added.</span>
+      <p className="line-clamp-3 min-w-0 flex-1 break-words text-paper-800">
+        <span className="font-medium">{title}</span> added.
       </p>
       <div className="flex shrink-0 items-center gap-1">
         <Button size="sm" variant="ghost" onClick={onAddCopy}>

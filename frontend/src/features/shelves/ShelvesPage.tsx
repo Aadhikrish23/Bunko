@@ -72,9 +72,15 @@ export function ShelvesPage() {
   const [query, setQuery] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from `error` (which renders at the top of the page) so a refused name shows up
+  // beside the name field instead of off-screen (R12-01).
+  const [createError, setCreateError] = useState<string | null>(null);
   const [quickActionWorkId, setQuickActionWorkId] = useState<string | null>(null);
   const [deleteShelfTarget, setDeleteShelfTarget] = useState<{ id: string; name: string } | null>(null);
   const [sortSignal, setSortSignal] = useState<SortSignal | null>(null);
+  // The select resets after each use (it re-applies on re-pick), so the last arrangement is
+  // named beside it instead (R12-04).
+  const [activeSort, setActiveSort] = useState<SortOption | null>(null);
   // A just-added book stays on the page in its shelf row (T-119) — this is an optional next
   // step, not a forced detour like the old auto-opened BookQuickActionModal.
   const [addedBook, setAddedBook] = useState<{ workId: string; title: string } | null>(null);
@@ -107,7 +113,7 @@ export function ShelvesPage() {
   // at the top of the page — on success it just becomes a normal row once the shelves list
   // refetches, with no forced navigation since there's no "active tab" left to jump to.
   async function handleCreateShelf(name: string) {
-    setError(null);
+    setCreateError(null);
     try {
       const created = await createShelf.mutateAsync(name);
       setIsCreating(false);
@@ -117,7 +123,7 @@ export function ShelvesPage() {
         document.getElementById(`shelf-${created.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 300);
     } catch (err) {
-      setError(errorMessage(err, 'Could not create this shelf.'));
+      setCreateError(errorMessage(err, 'Could not create this shelf.'));
     }
   }
 
@@ -134,6 +140,7 @@ export function ShelvesPage() {
   }
 
   function handleApplySort(option: SortOption) {
+    setActiveSort(option);
     setSortSignal((prev) => ({ option, nonce: (prev?.nonce ?? 0) + 1 }));
   }
 
@@ -349,6 +356,11 @@ export function ShelvesPage() {
 
       {/* Page-level controls (T-116): apply to every shelf row below at once, rather than one shelf at a time */}
       <div className="flex flex-wrap items-center justify-end gap-3">
+        {activeSort && (
+          <span className="text-xs text-paper-600">
+            Arranged by {SORT_OPTIONS.find((o) => o.value === activeSort)?.label.toLowerCase()}
+          </span>
+        )}
         <select
           aria-label="Sort every shelf by"
           defaultValue=""
@@ -454,8 +466,12 @@ export function ShelvesPage() {
         {isCreating && (
           <NewShelfRow
             isCreating={createShelf.isPending}
+            error={createError}
             onCreate={handleCreateShelf}
-            onCancel={() => setIsCreating(false)}
+            onCancel={() => {
+              setIsCreating(false);
+              setCreateError(null);
+            }}
           />
         )}
       </div>

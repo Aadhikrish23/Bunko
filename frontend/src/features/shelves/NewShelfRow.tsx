@@ -10,10 +10,13 @@ export function NewShelfRow({
   onCreate,
   onCancel,
   isCreating,
+  error,
 }: {
   onCreate: (name: string) => void;
   onCancel: () => void;
   isCreating: boolean;
+  /** Why the last attempt failed (e.g. a shelf by that name exists) — shown beside the field, where the reader is looking (R12-01). */
+  error?: string | null;
 }) {
   const [name, setName] = useState('');
 
@@ -29,15 +32,23 @@ export function NewShelfRow({
         onSubmit={handleSubmit}
         className="flex flex-col gap-3 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
       >
-        <input
-          autoFocus
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Name this shelf…"
-          aria-label="New shelf name"
-          disabled={isCreating}
-          className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-paper-50 placeholder:text-wood-200/80 placeholder:not-italic sm:max-w-xs"
-        />
+        <div className="flex w-full flex-col gap-1.5 sm:max-w-xs">
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Name this shelf…"
+            aria-label="New shelf name"
+            aria-invalid={error ? true : undefined}
+            disabled={isCreating}
+            className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-paper-50 placeholder:text-wood-200/80 placeholder:not-italic"
+          />
+          {error && (
+            <p role="alert" className="text-xs font-medium text-ember-400">
+              {error}
+            </p>
+          )}
+        </div>
         <div className="flex shrink-0 justify-end gap-2">
           <button
             type="button"

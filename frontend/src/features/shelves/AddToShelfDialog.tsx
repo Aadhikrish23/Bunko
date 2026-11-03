@@ -104,6 +104,11 @@ export function AddToShelfDialog({
         seriesName: candidate.seriesName || null,
       });
       await assign.mutateAsync({ shelfId, workId: work.id });
+      // Anything already ticked in "In your library" comes along rather than being silently
+      // dropped by this click (R12-03).
+      await Promise.all(
+        Array.from(chosen).map((workId) => assign.mutateAsync({ shelfId, workId, confirmMove: true })),
+      );
       onAddedExternal?.(work.id, work.title);
       onClose();
     } catch (err) {
@@ -181,6 +186,12 @@ export function AddToShelfDialog({
               )}
               {!search.isFetching && search.data?.length === 0 && (
                 <p className="py-2 text-sm text-paper-700">No matches found.</p>
+              )}
+              {addingExternalId !== null && (
+                <p role="status" className="flex items-center gap-2 py-1 text-sm text-paper-700">
+                  <Spinner /> Adding to {shelfName}
+                  {chosen.size > 0 ? ` along with the ${chosen.size} you ticked` : ''}…
+                </p>
               )}
               <ul className="flex flex-col gap-2">
                 {search.data?.map((candidate) => (

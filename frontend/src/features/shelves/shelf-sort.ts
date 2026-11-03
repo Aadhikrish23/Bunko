@@ -19,6 +19,12 @@ const STATUS_SORT_RANK: Record<ReadingStatus, number> = {
   DID_NOT_FINISH: 3,
 };
 
+function surnameKey(author: string | undefined): string {
+  const name = (author ?? '').trim();
+  const last = name.split(/\s+/).pop() ?? '';
+  return `${last} ${name}`;
+}
+
 export function sortWorksForOption(works: Work[], option: SortOption): Work[] {
   const sorted = [...works];
   switch (option) {
@@ -26,7 +32,8 @@ export function sortWorksForOption(works: Work[], option: SortOption): Work[] {
       sorted.sort((a, b) => a.title.localeCompare(b.title));
       break;
     case 'author':
-      sorted.sort((a, b) => (a.authors[0] ?? '').localeCompare(b.authors[0] ?? ''));
+      // By surname, the way a library files authors: "Madeline Miller" sits under M (R12-04).
+      sorted.sort((a, b) => surnameKey(a.authors[0]).localeCompare(surnameKey(b.authors[0])));
       break;
     case 'addedAt':
       sorted.sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());

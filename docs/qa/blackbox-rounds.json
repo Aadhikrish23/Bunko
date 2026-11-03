@@ -2660,6 +2660,227 @@
           "status": "Fixed"
         }
       ]
+    },
+    {
+      "round": 12,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. Fresh account; verifies the round-11 fixes and broad free exploration at 1280x800 and 375x812.",
+      "scores": {
+        "library_adding_finding_books": {
+          "score": 7,
+          "reason": "Short add flow, but the toast truncated long titles and catalogue data/search are rough -- toast fixed; catalogue quality is external."
+        },
+        "shelves_organizing": {
+          "score": 8,
+          "reason": "Stacked bookcases, spines, filters and the move hints are strong; docked for an off-screen duplicate-name error and a sort control that never says what is active -- both fixed."
+        },
+        "tracking_journal_statistics": {
+          "score": 8,
+          "reason": "Start, cancel, end, edit, delete all worked and Statistics matched the Journal at every step."
+        },
+        "reading_experience": {
+          "score": 7,
+          "reason": "Lovely reader; returning from Original file left a single-page layout -- root-caused and fixed; corner-drag not reproduced."
+        },
+        "assistant_chat": {
+          "score": 8,
+          "reason": "Complete consent screen; typos understood; every command did what it said; undo worked. Cozy recommendation weak (model-side)."
+        },
+        "notes_highlights_reviews": {
+          "score": 7,
+          "reason": "Notes and reviews work; picking a highlight colour discarded an open note -- fixed."
+        },
+        "look_and_feel": {
+          "score": 9,
+          "reason": "Warm, bookish, not generic."
+        },
+        "speed_reliability": {
+          "score": 7,
+          "reason": "Snappy except catalogue search (~10 s) and slow external add; the reader layout glitch is fixed."
+        },
+        "overall": {
+          "score": 8,
+          "reason": "Would use daily; remaining issues were feedback and clarity gaps."
+        }
+      },
+      "verifications": {
+        "R11-01_new_shelf_text_visible": "PASS",
+        "R11-02_no_match_filter_empty_state": "PASS",
+        "R11-03_assistant_casual_phrasing": "PASS (put dune back..., finsihed piranesi yesterday, loved it, 4 stars)",
+        "R11-06_consent_daily_limit": "PASS",
+        "R11-07_original_file_loading_indicator": "PASS",
+        "R11-09_escape_closes_selection_popup": "PASS",
+        "R11-11_duplicate_shelf_name": "PASS (rejected; message was off-screen -> R12-01 fixed)",
+        "R11-19_book_page_opens_at_top": "PASS"
+      },
+      "praise": [
+        "The one-shelf rule is explained at every point: the \"picking it moves it here\" hint, the move dialog with Cancel / Move it, and Shelves agreeing afterwards.",
+        "The no-match filter shows a proper empty state with Clear filters, and typing a shelf name shows that whole shelf.",
+        "The assistant was accurate and honest: it said Dune was already on the shelf rather than pretending, understood a typo, and \"undo that\" really removed a shelf it had just made.",
+        "Reading sessions, Journal and Statistics agreed to the minute through cancel, end, edit and delete.",
+        "The mobile layout is properly adapted: bottom tab bar, bottom-sheet assistant, reader overflow menu."
+      ],
+      "issues": [
+        {
+          "id": "R12-01",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Duplicate shelf name error appears off-screen",
+          "steps": "New Shelf (draft rack at the bottom) > type \"SCI-FI\" > Create.",
+          "expected": "A visible message next to the field.",
+          "actual": "Nothing visible; the refusal rendered in the page-level banner at the top, scrolled out of view.",
+          "root_cause": "handleCreateShelf wrote create failures into the same error state that renders at the top of the page.",
+          "fix": "Create failures now have their own state, passed to NewShelfRow and shown under the name field (role=\"alert\"). Verified live.",
+          "files": [
+            "frontend/src/features/shelves/NewShelfRow.tsx",
+            "frontend/src/features/shelves/ShelvesPage.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R12-02",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "\"Added\" toast truncates the title and never goes away",
+          "steps": "Add a book with a very long title.",
+          "expected": "Reads fully or wraps; clears itself.",
+          "actual": "\"The Remarkabl... added.\" and it stayed 30 s+ until dismissed.",
+          "root_cause": "R11-18 kept the title on one line with truncation, and the toast had no timeout.",
+          "fix": "The sentence now wraps (up to 3 lines) and the toast dismisses itself after 12 s.",
+          "files": [
+            "frontend/src/features/library/AddedBookToast.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R12-03",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "Clicking a catalogue result in a bookcase search silently drops ticked library books",
+          "steps": "Search book on a shelf > tick two library books > click a \"not in your library yet\" result.",
+          "expected": "Ticked books kept, or a warning.",
+          "actual": "Only the catalogue book was added; the ticked ones were ignored with no message; ~4 s with only a dimmed dialog.",
+          "root_cause": "handleAddExternal only assigned the new work; the ticked set was only used by the footer button.",
+          "fix": "The ticked books are now assigned along with the new one (moves confirmed, as the footer button does), and a status line \"Adding to <shelf> along with the N you ticked...\" shows while it works.",
+          "files": [
+            "frontend/src/features/shelves/AddToShelfDialog.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R12-04",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Sort control never shows the chosen sort; author sort is by first name",
+          "steps": "Arrange by... > Author.",
+          "expected": "The active sort is visible; authors in surname order.",
+          "actual": "Control still read \"Arrange by...\"; Author order was Bunko, Madeline Miller, Susanna Clarke.",
+          "root_cause": "The select resets after each use, and the author sort compared the full first-author string.",
+          "fix": "A small \"Arranged by <option>\" note now sits beside the control, and author sort keys on the surname. Unit test added.",
+          "files": [
+            "frontend/src/features/shelves/ShelvesPage.tsx",
+            "frontend/src/features/shelves/shelf-sort.ts",
+            "frontend/src/features/shelves/shelf-sort.spec.ts"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R12-05",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "Dragging a page corner does not turn the page",
+          "steps": "Drag from a page corner leftward in the reader.",
+          "expected": "A page curl and turn.",
+          "actual": "Selected text instead.",
+          "root_cause": "Corner-drag worked in the developer's live check (T-114) and in tester round 11; this tester's browser tool may not send intermediate mouse moves (mouse drag-and-drop of books also failed for the same tool, while the same buttons worked). Not reproduced.",
+          "fix": "No code change.",
+          "files": [],
+          "status": "Not reproduced (probable tool limit)"
+        },
+        {
+          "id": "R12-06",
+          "area": "notes_highlights_reviews",
+          "severity": "minor",
+          "title": "Picking a highlight colour saves instantly and discards the open note box",
+          "steps": "Select text > open the note box > click a colour dot > type.",
+          "expected": "Colour only changes the colour; \"Save Highlight & Note\" saves.",
+          "actual": "Highlight saved at once and the popup closed; the typed note went nowhere.",
+          "root_cause": "Colour swatches always called save-and-close, even with the note field open.",
+          "fix": "With the note box open a colour now only selects the colour; the Save button saves.",
+          "files": [
+            "frontend/src/features/reader/TextSelectionToolbar.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R12-07",
+          "area": "reading_experience",
+          "severity": "major",
+          "title": "Reader layout is odd after returning from Original file",
+          "steps": "Reader > Original file > Back to reading view.",
+          "expected": "The same two-page spread.",
+          "actual": "A single-page portrait layout, top clipped, \"Page 3 of 5\" instead of \"Pages 5-6 of 9\"; a reload fixed it.",
+          "root_cause": "A cleanup effect disconnected the container ResizeObserver during React StrictMode's dev mount/unmount/mount check; the callback ref never re-attached it, so the reader stayed at its 600x800 placeholder size and the flipbook initialised as a single portrait page. It only shows when the container exists on first render (cached data), which is exactly the return trip.",
+          "fix": "Removed the redundant cleanup effect (the callback ref already disconnects on detach), and the book no longer renders until the container has been measured once. Verified live: two-page spread after the round trip.",
+          "files": [
+            "frontend/src/features/reader/FlowReaderPage.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R12-08",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "Reading position reset once; not reproducible",
+          "steps": "Read to 22%, Original file and back, end session, open on phone width.",
+          "expected": "Same place.",
+          "actual": "Opened at 0% once; later clean attempts kept 41%.",
+          "root_cause": "Not confirmed. The stale single-page layout of R12-07 is the likely trigger (a mis-sized flipbook reporting page 0), but it was not shown to write a position.",
+          "fix": "No separate change; R12-07 removes the likely cause. Re-test next round.",
+          "files": [],
+          "status": "Open (likely resolved by R12-07)"
+        },
+        {
+          "id": "R12-09",
+          "area": "assistant_chat",
+          "severity": "polish",
+          "title": "Cozy recommendation is weak",
+          "steps": "Ask for something cozy for a rainy Sunday.",
+          "expected": "A cozy pick.",
+          "actual": "Suggested a bleak sci-fi novel.",
+          "root_cause": "Recommendation reasoning is model-side and only draws on the want-to-read list.",
+          "fix": "Not changed.",
+          "files": [],
+          "status": "Not fixed (model-side)"
+        },
+        {
+          "id": "R12-10",
+          "area": "shelves_organizing",
+          "severity": "polish",
+          "title": "Silent shelf moves in the bookcase dialog; heavy mobile cover buttons",
+          "steps": "Tick a book on another shelf and Add.",
+          "expected": "Feedback after.",
+          "actual": "No toast; always-visible x on phone.",
+          "root_cause": "Same as R11-13/R11-14.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R12-11",
+          "area": "book_page_and_details",
+          "severity": "polish",
+          "title": "Catalogue data and cover quality",
+          "steps": "Add Project Hail Mary from search.",
+          "expected": "Right cover and author.",
+          "actual": "Wrong cover; The Hobbit credited to an odd author.",
+          "root_cause": "Third-party catalogue data quality.",
+          "fix": "Not changed.",
+          "files": [],
+          "status": "Not fixed (external data)"
+        }
+      ]
     }
   ]
 }

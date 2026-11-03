@@ -264,6 +264,13 @@ export function FlowReaderPage() {
 
   const [containerSize, setContainerSize] = useState({ width: 600, height: 800 });
   const committedSizeRef = useRef({ width: 600, height: 800 });
+  // The book isn't laid out until the container has been measured once: mounting the flipbook
+  // at the placeholder size above made it initialise as a single portrait page, which then
+  // stayed that way after the real size arrived (R12-07) — most visibly on coming back from
+  // the original-file view, where everything else is already cached and the first render
+  // happens before any measurement.
+  const sizeMeasuredRef = useRef(false);
+  const [sizeMeasured, setSizeMeasured] = useState(false);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- react-pageflip's ref exposes an untyped pageFlip() instance
   const flipBookRef = useRef<any>(null);
@@ -332,7 +339,11 @@ export function FlowReaderPage() {
       if (!entry) return;
       const { width, height } = entry.contentRect;
       const committed = committedSizeRef.current;
-      if (Math.abs(width - committed.width) < 24 && Math.abs(height - committed.height) < 24) return;
+      // The first real measurement is always taken, however close it is to the placeholder
+      // size, and is what lets the book render at all (R12-07).
+      if (sizeMeasuredRef.current && Math.abs(width - committed.width) < 24 && Math.abs(height - committed.height) < 24) return;
+      sizeMeasuredRef.current = true;
+      setSizeMeasured(true);
       committedSizeRef.current = { width, height };
       setContainerSize({ width: Math.max(200, width), height: Math.max(200, height) });
     });
@@ -340,7 +351,9 @@ export function FlowReaderPage() {
     resizeObserverRef.current = observer;
   }, []);
 
-  useEffect(() => () => resizeObserverRef.current?.disconnect(), []);
+  // No separate unmount effect to disconnect the observer: the callback ref above already does
+  // when React detaches it, and an extra cleanup effect also fired during StrictMode's
+  // mount/unmount/mount check, disconnecting an observer nothing re-created (R12-07).
 
   useEffect(
     () => () => {
@@ -1550,7 +1563,7 @@ export function FlowReaderPage() {
       )}
 
       <div ref={containerCallbackRef} className="flex flex-1 flex-col overflow-hidden">
-      {!positionResolved ? (
+      {!positionResolved || !sizeMeasured ? (
         <div className="flex flex-1 items-center justify-center">
           <PageSpinner />
         </div>
