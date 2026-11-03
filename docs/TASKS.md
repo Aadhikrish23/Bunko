@@ -1225,8 +1225,8 @@ Depends on: none
 ### T-116 — Shelves page: always-visible multi-row view
 Depends on: T-115
 
-- [ ] Every shelf (plus unshelved books) renders as its own row, always, instead of picking one tab to view
-- [ ] The status buttons (All books/Currently Reading/Want to Read/Finished) filter every row simultaneously; a row with zero matches after the filter is hidden
+- [x] Every shelf (plus unshelved books) renders as its own row, always, instead of picking one tab to view
+- [x] The status buttons (All books/Currently Reading/Want to Read/Finished) filter every row simultaneously; a row with zero matches after the filter is hidden
 
 ### T-117 — New Shelf creation moves into the bookcase
 Depends on: T-116

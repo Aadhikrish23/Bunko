@@ -1120,8 +1120,13 @@ prior shelf membership rather than adding to it, with the reader
 asked to confirm the move. See the Change Log.* The Shelves page
 shows every shelf as its own row, always, rather than one shelf
 selected at a time; the default collections in §15.1 act as a filter
-applied across every row simultaneously, not a separate view. *Added
-2026-11-03 (Phase 14, T-116). See the Change Log.*
+applied across every row simultaneously, not a separate view. A book
+on no custom shelf still appears, in a synthetic "Unshelved" row, so
+nothing becomes invisible under this model. A row — a real shelf or
+Unshelved — is hidden only when the active filter or search narrows
+it to zero books; an empty shelf with no filter active still shows,
+so a newly created shelf doesn't disappear. *Added 2026-11-03 (Phase
+14, T-116). See the Change Log.*
 
 ## 15.3 Tags
 

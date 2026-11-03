@@ -67,11 +67,14 @@ export interface ShelfArrangement {
 
 // A reader's drag-reorder of one Shelves view, synced so it follows the
 // account across devices — localStorage (shelf-order.ts) stays as the
-// instant-write optimistic cache in front of this.
-export function useShelfArrangement(tabKey: string) {
+// instant-write optimistic cache in front of this. `enabled: false` for a
+// synthetic view with no server-side arrangement to fetch (the Shelves
+// page's "Unshelved" row, T-116) — it stays local-only (shelf-order.ts).
+export function useShelfArrangement(tabKey: string, enabled = true) {
   return useQuery({
     queryKey: ['shelf-arrangement', tabKey],
     queryFn: () => api.get<ShelfArrangement>(`/shelves/arrangement/${encodeURIComponent(tabKey)}`),
+    enabled,
   });
 }
 
