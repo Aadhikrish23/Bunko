@@ -1661,9 +1661,15 @@ export function FlowReaderPage() {
             flippingTime={useInstantPageTurns ? 1 : 700}
             maxShadowOpacity={0.5}
             showPageCorners={false}
-            disableFlipByClick
-            // Mouse and touch go to the text (selecting, highlighting); pages
-            // turn with the buttons, the arrow keys, or a swipe (R2-08).
+            // Mouse and touch go to the text (selecting, highlighting) rather than flipping
+            // the page, which useMouseEvents={false} alone achieves (R2-08) — `disableFlipByClick`
+            // must stay off: page-flip's flipNext()/flipPrev() are implemented as a synthetic
+            // flip() at a computed corner point, and `disableFlipByClick: true` makes that same
+            // point-on-corner check gate flip() itself, not just real click/drag input. With it
+            // set, the Prev/Next buttons (and the corner-drag hotzones below) called a real
+            // flipNext()/flipPrev() that silently did nothing whenever that synthetic point
+            // missed the library's own corner hit-zone — this is what made page-turning appear
+            // to work once and then stop (T-114 follow-up).
             useMouseEvents={false}
             className="rounded-sm shadow-[0_25px_60px_rgba(0,0,0,0.35)]"
             style={{}}
