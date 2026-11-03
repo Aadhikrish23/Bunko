@@ -1147,17 +1147,17 @@ change — see the plan this phase was drafted from for the full rationale.
 ### T-106 — Migrate ai-service generation (ask/summary/insights/recommendations) from Claude to NVIDIA NIM
 Depends on: T-096
 
-- [ ] `ai-service/app/llm.py`'s `Llm` interface (`generate_json`, `generate_text`, `.available`, `.model`) now calls NVIDIA NIM's OpenAI-compatible chat-completions endpoint instead of Anthropic's Claude API
-- [ ] `generate_json` (used by `ask`/`summarize_work`/`insights`/`recommendations` in `features.py`) parses and retries once on malformed JSON rather than depending solely on strict JSON mode
-- [ ] `ai-service/requirements.txt` drops `anthropic`; `docker-compose.yml`'s `ai-service` env drops `ANTHROPIC_API_KEY`
-- [ ] `docs/ARCHITECTURE.md` §8, `docs/AI_DATA_POLICY.md` §2, and the in-app disclosure (`frontend/src/features/ai/ai-disclosure.ts`) name NVIDIA NIM instead of Claude for generated insights; `AI_POLICY_VERSION` bumped
-- [ ] `features.py`/`prompts.py` unchanged
+- [x] `ai-service/app/llm.py`'s `Llm` interface (`generate_json`, `generate_text`, `.available`, `.model`) now calls NVIDIA NIM's OpenAI-compatible chat-completions endpoint instead of Anthropic's Claude API
+- [x] `generate_json` (used by `ask`/`summarize_work`/`insights`/`recommendations` in `features.py`) parses and retries once on malformed JSON rather than depending solely on strict JSON mode
+- [x] `ai-service/requirements.txt` drops `anthropic`; `docker-compose.yml`'s `ai-service` env drops `ANTHROPIC_API_KEY`
+- [x] `docs/ARCHITECTURE.md` §8, `docs/AI_DATA_POLICY.md` §2, and the in-app disclosure (`frontend/src/features/ai/ai-disclosure.ts`) name NVIDIA NIM instead of Claude for generated insights; `AI_POLICY_VERSION` bumped
+- [x] `features.py`/`prompts.py` unchanged
 
 ### T-107 — Migrate chapter translation from Claude to NVIDIA NIM
 Depends on: T-106, T-087 – T-092 · SRS: §20.5
 
-- [ ] `translate()`'s streamed-text path in `llm.py` calls NVIDIA NIM instead of Claude
-- [ ] `docs/AI_DATA_POLICY.md` §3 names NVIDIA NIM instead of Claude for chapter translation
+- [x] `translate()`'s streamed-text path in `llm.py` calls NVIDIA NIM instead of Claude
+- [x] `docs/AI_DATA_POLICY.md` §3 names NVIDIA NIM instead of Claude for chapter translation
 
 ### T-108 — Generic image-upload backend capability
 Depends on: T-024
@@ -1265,7 +1265,7 @@ Depends on: T-115
 | 10 — AI Layer | T-077 – T-086 (10) | **100% Complete** |
 | 11 — AI Chapter Translation | T-087 – T-092 (6) | **100% Complete** |
 | 12 — Library Assistant Chat | T-093 – T-105 (13) | **In Progress** |
-| 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **In Progress** |
+| 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **100% Complete** |
 | 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **100% Complete** |
 
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
