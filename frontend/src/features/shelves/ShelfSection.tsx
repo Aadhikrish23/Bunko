@@ -217,7 +217,7 @@ export function ShelfSection({
             onClick={onAddBooks}
             className="focus-visible:focus-ring inline-flex items-center gap-1.5 self-start rounded-md border border-wood-400/60 px-2.5 py-1 text-xs font-medium text-paper-100 hover:bg-white/10 sm:self-auto"
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add books
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Search book
           </button>
         )}
       </div>

@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Input } from '../../components/ui/Input';
@@ -10,18 +10,10 @@ import type { MetadataCandidate } from '../../lib/api/types';
 import { useCreateWork, useUpdateWorkStatus } from '../../lib/api/works';
 import type { ReadingStatus } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
+import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BookCover } from './BookCover';
+import { CandidateRow } from './CandidateRow';
 import { CoverPhotoUpload } from './CoverPhotoUpload';
-import { cleanSynopsis } from './synopsis';
-
-function useDebouncedValue(value: string, delayMs: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const handle = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(handle);
-  }, [value, delayMs]);
-  return debounced;
-}
 
 const LANGUAGES = [
   { code: 'all', label: 'All Languages' },
@@ -208,44 +200,7 @@ export function AddBookDialog({
               <ul className="flex flex-col gap-2.5">
                 {search.data?.map((candidate) => (
                   <li key={`${candidate.externalSource}-${candidate.externalId}`}>
-                    <button
-                      type="button"
-                      disabled={createWork.isPending}
-                      onClick={() => setSelectedCandidate(candidate)}
-                      className="focus-visible:focus-ring flex w-full items-start gap-3 rounded-lg border border-paper-200 p-3 text-left transition-all hover:border-moss-400 hover:bg-moss-50/50 disabled:opacity-50"
-                    >
-                      <div className="w-12 flex-shrink-0 pt-0.5">
-                        <BookCover title={candidate.title} coverImageUrl={candidate.coverImageUrl} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-serif text-sm font-bold text-paper-900 leading-tight">{candidate.title}</p>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs font-medium text-paper-600">
-                          {candidate.authors.join(', ') || 'Unknown author'}
-                          {candidate.firstPublishYear ? ` · ${candidate.firstPublishYear}` : ''}
-                        </p>
-
-                        {/* One quiet line, not coloured chips (R4-08). */}
-                        {(candidate.originalLanguage || candidate.partsCount || candidate.chaptersCount) && (
-                          <p className="mt-1 text-xs text-paper-600">
-                            {[
-                              candidate.originalLanguage ? `Originally ${candidate.originalLanguage}` : null,
-                              candidate.partsCount ? `${candidate.partsCount} parts` : null,
-                              candidate.chaptersCount ? `${candidate.chaptersCount} chapters` : null,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </p>
-                        )}
-
-                        {candidate.description && (
-                          <p className="mt-1.5 line-clamp-2 text-xs text-paper-700 leading-relaxed">
-                            {cleanSynopsis(candidate.description)}
-                          </p>
-                        )}
-                      </div>
-                    </button>
+                    <CandidateRow candidate={candidate} disabled={createWork.isPending} onSelect={setSelectedCandidate} />
                   </li>
                 ))}
               </ul>

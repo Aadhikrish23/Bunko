@@ -1236,8 +1236,8 @@ Depends on: T-116
 ### T-118 — AddToShelfDialog: global search
 Depends on: T-115
 
-- [ ] Searching from a shelf shows both library matches and external (not-yet-added) results, same split as the main Add-a-book dialog; picking an external result adds it to the library and shelf in one step
-- [ ] Renamed from "Add books" to "Search book"
+- [x] Searching from a shelf shows both library matches and external (not-yet-added) results, same split as the main Add-a-book dialog; picking an external result adds it to the library and shelf in one step
+- [x] Renamed from "Add books" to "Search book"
 
 ### T-119 — Add-a-book flow simplification
 Depends on: T-115
