@@ -1205,8 +1205,8 @@ Depends on: T-102 · SRS: §20.6
 ### T-113 — Reading sessions: cancel and edit
 Depends on: none
 
-- [ ] An active/open reading session can be cancelled (discarded without being logged), not just ended; `PhysicalSessionPanel.tsx` offers this alongside "End Session"
-- [ ] An already-logged session's minutes/date/position/reflection can be edited, not just deleted; `JournalPage.tsx` gets an edit action per entry alongside the existing delete
+- [x] An active/open reading session can be cancelled (discarded without being logged), not just ended; `PhysicalSessionPanel.tsx` offers this alongside "End Session"
+- [x] An already-logged session's minutes/date/position/reflection can be edited, not just deleted; `JournalPage.tsx` gets an edit action per entry alongside the existing delete
 
 ### T-114 — Reader: clarify "View Original," fix drag-to-turn-page
 Depends on: none
