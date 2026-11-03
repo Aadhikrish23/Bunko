@@ -1211,8 +1211,10 @@ Depends on: none
 ### T-114 — Reader: clarify "View Original," fix drag-to-turn-page
 Depends on: none
 
-- [ ] Reproduced live with a real EPUB first, to confirm what's actually happening with page-turn-by-drag before changing anything
-- [ ] "View Original"'s label/copy is clear about what it does (navigates to the original-format reader) without needing to hover, and is unambiguous against the separate Translate-panel "original" wording
+- [x] Reproduced live with a real EPUB first, to confirm what's actually happening with page-turn-by-drag before changing anything — found that `useMouseEvents={false}` (set for R2-08, so mouse/touch select text instead of dragging) disables the library's own mouse drag page-by-page-wide, with no corner-only middle ground in `react-pageflip`
+- [x] Small bottom-corner drag hotzones (`FlowReaderPage.tsx`) restore "grab the corner and pull it over" without reopening R2-08 — text elsewhere stays selectable; verified live (a clean drag turns the page, dragging through ordinary text still selects it)
+- [x] "View Original" relabeled "Original Layout" (button, mobile menu, tooltip, and the file's own comment) — no longer collides with the Translate panel's own "— Original only —" (source-language) wording, and reads as a layout switch rather than a vague "original" without hovering
+- [x] Separate pre-existing bug found and spun off, not fixed here (out of scope — a pagination-remount issue, not a drag-to-flip one): after the *first* page turn in a reader session (by any method, arrow buttons included — reproduced with these changes fully reverted via `git stash`), further page turns silently do nothing. Diagnosis and repro steps are in the spawned task.
 
 ### T-115 — Exclusive shelf membership
 Depends on: none

@@ -15,7 +15,17 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type TouchEvent,
+} from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import HTMLFlipBookImport from 'react-pageflip';
 import 'page-flip/src/Style/stPageFlip.css';
@@ -147,7 +157,7 @@ function writeLocal(key: string, value: string): void {
 // whether the source was a PDF or an EPUB, since both feed it the same
 // shape (Chapter[] from GET /editions/:id/chapters). This is the primary
 // reading entry point; /read/:editionId (ReaderPage, format-specific
-// PdfReader/EpubReader) is kept as the "View Original" escape hatch for
+// PdfReader/EpubReader) is kept as the "Original Layout" escape hatch for
 // books this template handles badly (textbooks, technical docs — see the
 // chapter-extraction plan's documented scope).
 //
@@ -666,6 +676,39 @@ export function FlowReaderPage() {
     if (!canGoForward) return;
     if (useInstantPageTurns) showPage(adjacentView(1));
     else flipBookRef.current?.pageFlip()?.flipNext();
+  }
+
+  // Dragging the page's own corner to turn it (T-114, R2-08 follow-up): react-pageflip's
+  // built-in mouse drag is off everywhere else so clicking and dragging through the text
+  // selects it instead of flipping — but a reader expects to still be able to grab the page
+  // corner itself and pull it over, so these two small hotzones (bottom-right next, bottom-left
+  // prev) get their own pointer handling, independent of the library's useMouseEvents flag.
+  const CORNER_DRAG_COMMIT_PX = 28;
+  const cornerDragRef = useRef<{ x: number; corner: 'next' | 'prev' } | null>(null);
+
+  function handleCornerPointerDown(corner: 'next' | 'prev') {
+    return (event: ReactPointerEvent<HTMLDivElement>) => {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      cornerDragRef.current = { x: event.clientX, corner };
+    };
+  }
+
+  function handleCornerPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = cornerDragRef.current;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    // The next-page corner sits at the free (right) edge, so pulling it toward the spine is a
+    // leftward drag; the prev-page corner is the mirror image.
+    const committed = start.corner === 'next' ? dx < -CORNER_DRAG_COMMIT_PX : dx > CORNER_DRAG_COMMIT_PX;
+    if (!committed) return;
+    cornerDragRef.current = null;
+    if (start.corner === 'next') handleNextPage();
+    else handlePrevPage();
+  }
+
+  function handleCornerPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    cornerDragRef.current = null;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
   }
 
   // Arrow keys and Page Up/Down turn pages (R2-17) unless something else has the keyboard.
@@ -1257,12 +1300,16 @@ export function FlowReaderPage() {
           <button
             type="button"
             onClick={openOriginal}
-            aria-label="View original file"
-            title="View original file (for textbooks or technical docs this reflowed view isn't built for)"
+            aria-label="Switch to the original PDF or EPUB file"
+            title="Leaves this reflowed view for the book's original file layout — useful for textbooks or technical docs this view isn't built for"
             className={wideOnlyButton}
           >
             <BookOpen className="h-4 w-4" />
-            <span className="hidden sm:inline">View Original</span>
+            {/* "Original Layout," not "View Original" (T-114, R2-08 follow-up) — this
+                switches reading *view* (reflowed text vs. the source file's own pages),
+                not language, so it reads unambiguously next to the Translate panel's own
+                "— Original only —" (source-language) option. */}
+            <span className="hidden sm:inline">Original Layout</span>
           </button>
 
           <div className="relative sm:hidden">
@@ -1314,7 +1361,7 @@ export function FlowReaderPage() {
                   onClick={openOriginal}
                   className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
                 >
-                  <BookOpen className="h-4 w-4" aria-hidden="true" /> View original file
+                  <BookOpen className="h-4 w-4" aria-hidden="true" /> Original layout (source file)
                 </button>
                 {journeyId && (
                   <button
@@ -1599,7 +1646,7 @@ export function FlowReaderPage() {
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           style={{ backgroundImage: 'radial-gradient(ellipse at center, rgba(0,0,0,0.06) 0%, transparent 70%)' }}
-          className="flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-4"
+          className="relative flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-4"
         >
           <HTMLFlipBook
             key={`${pages.length}-${bookWidth}-${bookHeight}-${pagesPerView}-${jumpNonce}`}
@@ -1658,6 +1705,40 @@ export function FlowReaderPage() {
               )
             )}
           </HTMLFlipBook>
+          {canGoForward && (
+            <div
+              role="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              title="Drag to turn the page"
+              onPointerDown={handleCornerPointerDown('next')}
+              onPointerMove={handleCornerPointerMove}
+              onPointerUp={handleCornerPointerUp}
+              onPointerCancel={handleCornerPointerUp}
+              className="absolute bottom-0 right-0 z-10 h-10 w-10 cursor-grab touch-none select-none active:cursor-grabbing sm:h-12 sm:w-12"
+              style={{
+                clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
+                background: `linear-gradient(135deg, transparent 50%, ${theme.border}66 50%)`,
+              }}
+            />
+          )}
+          {canGoBack && (
+            <div
+              role="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              title="Drag to turn the page back"
+              onPointerDown={handleCornerPointerDown('prev')}
+              onPointerMove={handleCornerPointerMove}
+              onPointerUp={handleCornerPointerUp}
+              onPointerCancel={handleCornerPointerUp}
+              className="absolute bottom-0 left-0 z-10 h-10 w-10 cursor-grab touch-none select-none active:cursor-grabbing sm:h-12 sm:w-12"
+              style={{
+                clipPath: 'polygon(0 0, 100% 100%, 0 100%)',
+                background: `linear-gradient(225deg, transparent 50%, ${theme.border}66 50%)`,
+              }}
+            />
+          )}
         </div>
       )}
       </div>
