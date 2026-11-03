@@ -1242,8 +1242,8 @@ Depends on: T-115
 ### T-119 — Add-a-book flow simplification
 Depends on: T-115
 
-- [ ] Status and shelf are both chosen in the same dialog as the initial add, in one submit
-- [ ] Adding a book no longer auto-opens the quick-action modal's "no copy yet" detour
+- [x] Status and shelf are both chosen in the same dialog as the initial add, in one submit
+- [x] Adding a book no longer auto-opens the quick-action modal's "no copy yet" detour
 
 ---
 
@@ -1266,7 +1266,7 @@ Depends on: T-115
 | 11 — AI Chapter Translation | T-087 – T-092 (6) | **100% Complete** |
 | 12 — Library Assistant Chat | T-093 – T-105 (13) | **In Progress** |
 | 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **In Progress** |
-| 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **In Progress** |
+| 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **100% Complete** |
 
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module

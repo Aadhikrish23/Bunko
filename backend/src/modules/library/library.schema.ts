@@ -5,8 +5,20 @@ const readingStatusEnum = z.enum(['WANT_TO_READ', 'READING', 'FINISHED', 'DID_NO
 // Two shapes: add an existing Work by id (used for "add this sibling
 // from the series" — reusing the row rather than creating a duplicate
 // with a matching title, which wouldn't dedupe the way externalId does),
-// or the normal new-book/search-candidate shape.
-const addExistingWorkSchema = z.object({ workId: z.string().uuid() }).strict();
+// or the normal new-book/search-candidate shape. Both take an optional
+// status and shelfId (T-119) so the reader's single "Add" submit sets
+// both at creation instead of a follow-up PATCH /works/:id and a
+// separate POST /shelves/:shelfId/works.
+const addExistingWorkSchema = z
+  .object({
+    workId: z.string().uuid(),
+    status: readingStatusEnum.optional(),
+    // Only meaningful alongside status: 'FINISHED'; null means "don't know when" (SRS §18.2),
+    // same as a follow-up PATCH /works/:id would default to for a book added as already read.
+    finishedAt: z.coerce.date().nullable().optional(),
+    shelfId: z.string().uuid().optional(),
+  })
+  .strict();
 
 const newWorkSchema = z
   .object({
@@ -29,6 +41,9 @@ const newWorkSchema = z
     language: z.string().nullable().optional(),
     partsCount: z.number().int().min(0).nullable().optional(),
     chaptersCount: z.number().int().min(0).nullable().optional(),
+    status: readingStatusEnum.optional(),
+    finishedAt: z.coerce.date().nullable().optional(),
+    shelfId: z.string().uuid().optional(),
   })
   .strict();
 

@@ -1,6 +1,6 @@
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext, useSearchParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import type { AppShellContext } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -17,6 +17,8 @@ import { NewShelfRow } from './NewShelfRow';
 import { ShelfSection, type SortSignal } from './ShelfSection';
 
 import { AddBookDialog } from '../library/AddBookDialog';
+import { AddedBookToast } from '../library/AddedBookToast';
+import { AddEditionDialog } from '../library/AddEditionDialog';
 import { BookQuickActionModal } from '../library/BookQuickActionModal';
 import { AddToShelfDialog } from './AddToShelfDialog';
 
@@ -29,6 +31,7 @@ const STATUS_FILTERS: { status: ReadingStatus; label: string }[] = [
 
 export function ShelvesPage() {
   const { openAssistant } = useOutletContext<AppShellContext>();
+  const navigate = useNavigate();
   const works = useWorks({ pageSize: 100 });
   const shelves = useShelves();
   const createShelf = useCreateShelf();
@@ -71,6 +74,10 @@ export function ShelvesPage() {
   const [quickActionWorkId, setQuickActionWorkId] = useState<string | null>(null);
   const [deleteShelfTarget, setDeleteShelfTarget] = useState<{ id: string; name: string } | null>(null);
   const [sortSignal, setSortSignal] = useState<SortSignal | null>(null);
+  // A just-added book stays on the page in its shelf row (T-119) — this is an optional next
+  // step, not a forced detour like the old auto-opened BookQuickActionModal.
+  const [addedBook, setAddedBook] = useState<{ workId: string; title: string } | null>(null);
+  const [addingCopyTo, setAddingCopyTo] = useState<string | null>(null);
 
   // One shared measurement of the page's own width (T-116), reused by every shelf row's rack-
   // chunking — one ResizeObserver for the whole page, not one per shelf cabinet.
@@ -228,13 +235,30 @@ export function ShelvesPage() {
           <AddBookDialog
             initialQuery={addQuery}
             onClose={closeAddBook}
-            onAdded={(workId) => {
+            onAdded={(workId, title) => {
               closeAddBook();
-              setQuickActionWorkId(workId);
+              setAddedBook({ workId, title });
             }}
           />
         )}
         {quickActionWorkId && <BookQuickActionModal workId={quickActionWorkId} onClose={() => setQuickActionWorkId(null)} />}
+        {addedBook && (
+          <AddedBookToast
+            title={addedBook.title}
+            onAddCopy={() => {
+              setAddingCopyTo(addedBook.workId);
+              setAddedBook(null);
+            }}
+            onViewDetails={() => {
+              navigate(`/library/${addedBook.workId}`);
+              setAddedBook(null);
+            }}
+            onDismiss={() => setAddedBook(null)}
+          />
+        )}
+        {addingCopyTo && (
+          <AddEditionDialog workId={addingCopyTo} onClose={() => setAddingCopyTo(null)} onAdded={() => setAddingCopyTo(null)} />
+        )}
       </div>
     );
   }
@@ -410,9 +434,9 @@ export function ShelvesPage() {
         <AddBookDialog
           initialQuery={addQuery}
           onClose={closeAddBook}
-          onAdded={(workId) => {
+          onAdded={(workId, title) => {
             closeAddBook();
-            setQuickActionWorkId(workId);
+            setAddedBook({ workId, title });
           }}
         />
       )}
@@ -422,6 +446,24 @@ export function ShelvesPage() {
           workId={quickActionWorkId}
           onClose={() => setQuickActionWorkId(null)}
         />
+      )}
+
+      {addedBook && (
+        <AddedBookToast
+          title={addedBook.title}
+          onAddCopy={() => {
+            setAddingCopyTo(addedBook.workId);
+            setAddedBook(null);
+          }}
+          onViewDetails={() => {
+            navigate(`/library/${addedBook.workId}`);
+            setAddedBook(null);
+          }}
+          onDismiss={() => setAddedBook(null)}
+        />
+      )}
+      {addingCopyTo && (
+        <AddEditionDialog workId={addingCopyTo} onClose={() => setAddingCopyTo(null)} onAdded={() => setAddingCopyTo(null)} />
       )}
 
       {addingBooksTo && (

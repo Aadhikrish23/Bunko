@@ -1,0 +1,47 @@
+import { X } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+
+/**
+ * A book was just added (T-119) — the book already appears in its shelf row behind this; "Add a
+ * copy" and "View details" are optional next steps, not a forced detour like the old
+ * auto-opened BookQuickActionModal (which this replaces for the add flow specifically —
+ * BookQuickActionModal itself is unchanged for clicking a book cover from a shelf).
+ */
+export function AddedBookToast({
+  title,
+  onAddCopy,
+  onViewDetails,
+  onDismiss,
+}: {
+  title: string;
+  onAddCopy: () => void;
+  onViewDetails: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-paper-300 bg-paper-50 px-4 py-2.5 text-sm shadow-lg sm:bottom-6"
+    >
+      <p className="min-w-0 flex-1 truncate text-paper-800">
+        <span className="font-medium">{title}</span> added.
+      </p>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button size="sm" variant="ghost" onClick={onAddCopy}>
+          Add a copy
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onViewDetails}>
+          View details
+        </Button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="focus-visible:focus-ring rounded-md p-1.5 text-paper-500 hover:bg-paper-100"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}

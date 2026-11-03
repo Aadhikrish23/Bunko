@@ -2161,12 +2161,19 @@ components:
         Either { workId } to add an existing Work already known to Bunko
         (e.g. a series sibling from another book's page — reuses that
         row rather than creating a title-matching duplicate), or the
-        normal new-book/search-candidate shape below.
+        normal new-book/search-candidate shape below. Either shape takes
+        an optional status and shelfId (T-119) so a non-default status
+        and a shelf are both set at creation, in this one request,
+        instead of a follow-up PATCH /works/:id and a separate
+        POST /shelves/:shelfId/works.
       oneOf:
         - type: object
           required: [workId]
           properties:
             workId: { type: string, format: uuid }
+            status: { $ref: "#/components/schemas/ReadingStatus" }
+            finishedAt: { type: string, format: date-time, nullable: true, description: "Only meaningful with status FINISHED; null means don't know when (SRS §18.2), same default a follow-up PATCH would have" }
+            shelfId: { type: string, format: uuid }
         - type: object
           required: [title]
           properties:
@@ -2197,6 +2204,9 @@ components:
             language: { type: string, nullable: true }
             partsCount: { type: integer, nullable: true }
             chaptersCount: { type: integer, nullable: true }
+            status: { $ref: "#/components/schemas/ReadingStatus" }
+            finishedAt: { type: string, format: date-time, nullable: true, description: "Only meaningful with status FINISHED; null means don't know when (SRS §18.2), same default a follow-up PATCH would have" }
+            shelfId: { type: string, format: uuid, description: "Puts the book straight on this shelf (T-115 exclusive membership applies; a shelfId already holding something else for this book can't happen for a work being created here, so this never conflicts)" }
 
     UserResponse:
       type: object

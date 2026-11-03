@@ -7,13 +7,14 @@ import { Modal } from '../../components/ui/Modal';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
 import type { MetadataCandidate } from '../../lib/api/types';
-import { useCreateWork, useUpdateWorkStatus } from '../../lib/api/works';
+import { useCreateWork } from '../../lib/api/works';
 import type { ReadingStatus } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BookCover } from './BookCover';
 import { CandidateRow } from './CandidateRow';
 import { CoverPhotoUpload } from './CoverPhotoUpload';
+import { ShelfPicker } from './ShelfPicker';
 
 const LANGUAGES = [
   { code: 'all', label: 'All Languages' },
@@ -32,7 +33,7 @@ export function AddBookDialog({
   initialQuery = '',
 }: {
   onClose: () => void;
-  onAdded: (workId: string) => void;
+  onAdded: (workId: string, title: string) => void;
   // Prefilled search, e.g. a recommendation's "title author" (T-085).
   initialQuery?: string;
 }) {
@@ -54,9 +55,12 @@ export function AddBookDialog({
 
   const search = useMetadataSearch(debouncedQuery, selectedLang);
   const createWork = useCreateWork();
-  const updateStatus = useUpdateWorkStatus();
   const [addAs, setAddAs] = useState<ReadingStatus>('WANT_TO_READ');
+  const [shelfId, setShelfId] = useState<string | null>(null);
 
+  // Status and shelf are both decided before this single submit (T-119) — createWork sets both
+  // at creation server-side, collapsing what used to be this call plus a follow-up
+  // PATCH /works/:id and a separate POST /shelves/:shelfId/works into one request.
   async function addFromCandidate(candidate: MetadataCandidate) {
     setError(null);
     try {
@@ -75,11 +79,10 @@ export function AddBookDialog({
         partsCount: candidate.partsCount ?? null,
         chaptersCount: candidate.chaptersCount ?? null,
         seriesName: candidate.seriesName || null,
+        ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
+        ...(shelfId ? { shelfId } : {}),
       });
-      if (addAs !== 'WANT_TO_READ') {
-        await updateStatus.mutateAsync({ workId: work.id, status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) });
-      }
-      onAdded(work.id);
+      onAdded(work.id, work.title);
     } catch (err) {
       setError(errorMessage(err, 'Could not add this book.'));
     }
@@ -100,11 +103,10 @@ export function AddBookDialog({
         coverImageUrl: manualCoverUrl,
         coverImageSource: manualCoverUrl ? 'upload' : undefined,
         spineImageUrl: manualSpineUrl,
+        ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
+        ...(shelfId ? { shelfId } : {}),
       });
-      if (addAs !== 'WANT_TO_READ') {
-        await updateStatus.mutateAsync({ workId: work.id, status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) });
-      }
-      onAdded(work.id);
+      onAdded(work.id, work.title);
     } catch (err) {
       setError(errorMessage(err, 'Could not add this book.'));
     }
@@ -151,12 +153,13 @@ export function AddBookDialog({
             </div>
 
             <AddAsChooser value={addAs} onChange={setAddAs} />
+            <ShelfPicker value={shelfId} onChange={setShelfId} />
 
             <div className="flex gap-2 pt-2 border-t border-paper-200">
               <Button variant="secondary" onClick={() => setSelectedCandidate(null)}>
                 Back to search
               </Button>
-              <Button onClick={() => addFromCandidate(selectedCandidate)} isLoading={createWork.isPending || updateStatus.isPending}>
+              <Button onClick={() => addFromCandidate(selectedCandidate)} isLoading={createWork.isPending}>
                 Add to library
               </Button>
             </div>
@@ -277,6 +280,7 @@ export function AddBookDialog({
               />
             </div>
             <AddAsChooser value={addAs} onChange={setAddAs} />
+            <ShelfPicker value={shelfId} onChange={setShelfId} />
             <div className="flex gap-2 pt-2">
               <Button variant="secondary" onClick={() => setShowManual(false)}>
                 Back to search

@@ -8,6 +8,7 @@ import { logger } from '../../lib/logger';
 import { PUBLIC_PREFIX } from '../images/images.service';
 import { generateSpineArt } from '../images/spine-art-client';
 import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata } from '../metadata/metadata.service';
+import { assignWorkToShelf } from '../shelves/shelves.service';
 import type { CreateWorkInput, ListWorksQuery, UpdateWorkInput } from './library.schema';
 
 export interface SeriesSiblingDto {
@@ -344,6 +345,7 @@ export async function createWork(
     if (!existingMembership) {
       await prisma.userWork.create({ data: { userId, workId: existingWork.id } });
     }
+    await applyStatusAndShelf(userId, existingWork.id, input.status, input.finishedAt, input.shelfId);
     return { dto: await getUserWorkOrThrow(userId, existingWork.id), alreadyInLibrary: Boolean(existingMembership) };
   }
 
@@ -461,8 +463,25 @@ export async function createWork(
   if (!existingMembership) {
     await prisma.userWork.create({ data: { userId, workId: work.id } });
   }
+  await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
 
   return { dto: await getUserWorkOrThrow(userId, work.id), alreadyInLibrary: Boolean(existingMembership) };
+}
+
+// Sets a non-default status and/or shelves a book right at creation (T-119) — the reader's one
+// "Add" submit collapses what used to be a follow-up PATCH /works/:id and a separate
+// POST /shelves/:shelfId/works into a single request. Reuses updateWork's own finishedAt
+// dating and assignWorkToShelf's own exclusive-membership conflict handling rather than
+// duplicating either.
+async function applyStatusAndShelf(
+  userId: string,
+  workId: string,
+  status?: UpdateWorkInput['status'],
+  finishedAt?: UpdateWorkInput['finishedAt'],
+  shelfId?: string,
+): Promise<void> {
+  if (status) await updateWork(userId, workId, { status, finishedAt });
+  if (shelfId) await assignWorkToShelf(userId, shelfId, { workId });
 }
 
 export async function listWorks(

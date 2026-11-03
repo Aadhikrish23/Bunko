@@ -27,7 +27,7 @@ export function useWork(workId: string | undefined) {
 }
 
 export type CreateWorkInput =
-  | { workId: string }
+  | { workId: string; status?: ReadingStatus; finishedAt?: string | null; shelfId?: string }
   | {
       title: string;
       authors?: string[];
@@ -45,6 +45,12 @@ export type CreateWorkInput =
       language?: string | null;
       partsCount?: number | null;
       chaptersCount?: number | null;
+      /** Set at creation (T-119) instead of a follow-up PATCH /works/:id. */
+      status?: ReadingStatus;
+      /** Only meaningful with status: 'FINISHED'; null means "don't know when" (SRS §18.2). */
+      finishedAt?: string | null;
+      /** Puts the book straight on this shelf at creation (T-119/T-115); exclusive — one shelf. */
+      shelfId?: string;
     };
 
 export function useCreateWork() {

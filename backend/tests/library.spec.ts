@@ -69,6 +69,41 @@ test.describe('POST /works', () => {
     expect((await response.json()).data.authors).toContain('Some Author');
   });
 
+  // T-119: status and shelfId set at creation, collapsing what used to be a follow-up
+  // PATCH /works/:id and a separate POST /shelves/:shelfId/works into one request.
+  test('status and shelfId can be set at creation time', async ({ authedRequest }) => {
+    const shelf = await authedRequest.post('/api/v1/shelves', { data: { name: `At-Creation Shelf ${randomUUID()}` } });
+    const shelfId = (await shelf.json()).data.id;
+
+    const created = await authedRequest.post('/api/v1/works', {
+      data: { title: 'Set At Creation', authors: ['Some Author'], status: 'READING', shelfId },
+    });
+    expect(created.status()).toBe(201);
+    const body = (await created.json()).data;
+    expect(body.status).toBe('READING');
+    expect(body.shelfIds).toEqual([shelfId]);
+  });
+
+  test('a FINISHED status at creation is dated now, same as a follow-up PATCH would be', async ({ authedRequest }) => {
+    const created = await authedRequest.post('/api/v1/works', {
+      data: { title: 'Finished At Creation', status: 'FINISHED' },
+    });
+    expect(created.status()).toBe(201);
+    const body = (await created.json()).data;
+    expect(body.status).toBe('FINISHED');
+    expect(body.finishedAt).toBeTruthy();
+  });
+
+  test('an explicit finishedAt: null at creation means "don\'t know when" (not dated today)', async ({ authedRequest }) => {
+    const created = await authedRequest.post('/api/v1/works', {
+      data: { title: 'Finished Long Ago', status: 'FINISHED', finishedAt: null },
+    });
+    expect(created.status()).toBe(201);
+    const body = (await created.json()).data;
+    expect(body.status).toBe('FINISHED');
+    expect(body.finishedAt).toBeNull();
+  });
+
   test('exposes addedAt and the caller\'s own rating, for sorting (T-111)', async ({ authedRequest }) => {
     const created = await authedRequest.post('/api/v1/works', {
       data: { title: 'A Sortable Book', authors: ['Some Author'] },
