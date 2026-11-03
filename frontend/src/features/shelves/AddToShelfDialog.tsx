@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Modal } from '../../components/ui/Modal';
-import { useAssignWorkToShelf } from '../../lib/api/shelves';
+import { useAssignWorkToShelf, useShelves } from '../../lib/api/shelves';
 import type { Work } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
 import { BookCover } from '../library/BookCover';
@@ -21,10 +21,17 @@ export function AddToShelfDialog({
   onClose: () => void;
 }) {
   const assign = useAssignWorkToShelf();
+  const shelves = useShelves();
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const shelfNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of shelves.data ?? []) map.set(s.id, s.name);
+    return map;
+  }, [shelves.data]);
 
   const candidates = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -46,8 +53,10 @@ export function AddToShelfDialog({
   async function handleAdd() {
     setSaving(true);
     setError(null);
+    // A book can only be on one shelf at a time (T-115) — picking it here, with the shelf
+    // it's already on shown right on its row, is the confirmation to move it.
     const results = await Promise.allSettled(
-      Array.from(chosen).map((workId) => assign.mutateAsync({ shelfId, workId })),
+      Array.from(chosen).map((workId) => assign.mutateAsync({ shelfId, workId, confirmMove: true })),
     );
     setSaving(false);
     const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
@@ -99,7 +108,12 @@ export function AddToShelfDialog({
                       </div>
                       <span className="min-w-0">
                         <span className="block truncate font-display text-sm text-paper-900">{work.title}</span>
-                        <span className="block truncate text-xs text-paper-700">{work.authors.join(', ') || 'Unknown author'}</span>
+                        <span className="block truncate text-xs text-paper-700">
+                          {work.authors.join(', ') || 'Unknown author'}
+                          {work.shelfIds[0] && shelfNameById.get(work.shelfIds[0]) && (
+                            <span className="text-amber-700"> · on &quot;{shelfNameById.get(work.shelfIds[0])}&quot; — picking it moves it here</span>
+                          )}
+                        </span>
                       </span>
                     </label>
                   </li>

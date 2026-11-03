@@ -39,6 +39,10 @@ export async function deleteShelf(userId: string, shelfId: string): Promise<void
   await prisma.shelf.delete({ where: { id: shelfId } });
 }
 
+// A book belongs to at most one custom shelf at a time (SRS §15.2, T-115). Assigning it to a
+// shelf it's already on is a no-op; assigning it to a *different* shelf is a 409 naming the
+// shelf it's already on, unless confirmMove says to move it — which replaces the old membership
+// with the new one in a single transaction, never leaving it on both.
 export async function assignWorkToShelf(userId: string, shelfId: string, input: AssignWorkInput): Promise<void> {
   await requireOwnShelf(userId, shelfId);
 
@@ -49,11 +53,29 @@ export async function assignWorkToShelf(userId: string, shelfId: string, input: 
     throw new AppError('NOT_FOUND', 'Work not found in your library');
   }
 
-  await prisma.shelfWork.upsert({
-    where: { shelfId_userWorkId: { shelfId, userWorkId: userWork.id } },
-    create: { shelfId, userWorkId: userWork.id },
-    update: {},
+  const existing = await prisma.shelfWork.findUnique({
+    where: { userWorkId: userWork.id },
+    include: { shelf: true },
   });
+
+  if (existing && existing.shelfId === shelfId) return; // already here
+
+  if (existing && !input.confirmMove) {
+    throw new AppError('CONFLICT', `Already on "${existing.shelf.name}" — move it here?`, undefined, [
+      { field: 'shelfId', issue: existing.shelfId },
+      { field: 'shelfName', issue: existing.shelf.name },
+    ]);
+  }
+
+  if (existing) {
+    await prisma.$transaction([
+      prisma.shelfWork.delete({ where: { shelfId_userWorkId: { shelfId: existing.shelfId, userWorkId: userWork.id } } }),
+      prisma.shelfWork.create({ data: { shelfId, userWorkId: userWork.id } }),
+    ]);
+    return;
+  }
+
+  await prisma.shelfWork.create({ data: { shelfId, userWorkId: userWork.id } });
 }
 
 export async function removeWorkFromShelf(userId: string, shelfId: string, workId: string): Promise<void> {

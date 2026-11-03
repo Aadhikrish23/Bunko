@@ -1219,8 +1219,8 @@ Depends on: none
 ### T-115 — Exclusive shelf membership
 Depends on: none
 
-- [ ] A book can be on at most one custom shelf at a time (schema constraint); adding it to a second shelf while already on one prompts to move it rather than silently allowing both
-- [ ] `ShelfAssignmentPanel.tsx` is single-select; the Assistant's shelf tool has the same move-not-duplicate behavior
+- [x] A book can be on at most one custom shelf at a time (schema constraint); adding it to a second shelf while already on one prompts to move it rather than silently allowing both
+- [x] `ShelfAssignmentPanel.tsx` is single-select; the Assistant's shelf tool has the same move-not-duplicate behavior
 
 ### T-116 — Shelves page: always-visible multi-row view
 Depends on: T-115

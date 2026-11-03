@@ -22,6 +22,9 @@ export const shelfWorkParamsSchema = z
 export const assignWorkSchema = z
   .object({
     workId: z.string().uuid(),
+    // A book already on a different shelf is a 409 CONFLICT naming that shelf (T-115) unless
+    // the caller confirms the move, which replaces the old membership with this one.
+    confirmMove: z.boolean().optional(),
   })
   .strict();
 

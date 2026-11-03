@@ -302,6 +302,11 @@ paths:
   /shelves/{shelfId}/works:
     post:
       summary: Assign a work (already in the caller's library) to a shelf
+      description: >-
+        A book belongs to at most one custom shelf at a time (T-115). Assigning one already on
+        this shelf is a no-op. Assigning one already on a *different* shelf returns 409 naming
+        that shelf, unless confirmMove is true, which replaces the old membership with this one
+        in a single step (never leaving it on both).
       parameters:
         - $ref: "#/components/parameters/ShelfId"
       requestBody:
@@ -313,9 +318,29 @@ paths:
               required: [workId]
               properties:
                 workId: { type: string, format: uuid }
+                confirmMove: { type: boolean, description: "Move the book from its current shelf to this one" }
       responses:
         "204": { description: Assigned }
         "404": { description: Shelf or work not found }
+        "409":
+          description: "Already on a different shelf; details names it: shelfId and shelfName fields"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code: { type: string, example: CONFLICT }
+                      message: { type: string }
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            field: { type: string }
+                            issue: { type: string }
 
   /shelves/{shelfId}/works/{workId}:
     delete:

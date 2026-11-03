@@ -141,7 +141,7 @@ test.describe('shelves (T-016)', () => {
     expect(second.status()).toBe(409);
   });
 
-  test('assigning/removing a work from one shelf does not affect another', async ({ authedRequest }) => {
+  test('removing a work from one shelf does not affect another shelf', async ({ authedRequest }) => {
     const work = await authedRequest.post('/api/v1/works', { data: { title: 'Shelved Book' } });
     const workId = (await work.json()).data.id;
 
@@ -151,17 +151,53 @@ test.describe('shelves (T-016)', () => {
     const shelfBId = (await shelfB.json()).data.id;
 
     await authedRequest.post(`/api/v1/shelves/${shelfAId}/works`, { data: { workId } });
+    await authedRequest.delete(`/api/v1/shelves/${shelfAId}/works/${workId}`);
     await authedRequest.post(`/api/v1/shelves/${shelfBId}/works`, { data: { workId } });
 
-    await authedRequest.delete(`/api/v1/shelves/${shelfAId}/works/${workId}`);
-
-    const stillOnB = await authedRequest.get(`/api/v1/works?shelfId=${shelfBId}`);
-    const body = await stillOnB.json();
+    const onB = await authedRequest.get(`/api/v1/works?shelfId=${shelfBId}`);
+    const body = await onB.json();
     expect(body.data.some((w: { id: string }) => w.id === workId)).toBe(true);
 
-    const removedFromA = await authedRequest.get(`/api/v1/works?shelfId=${shelfAId}`);
-    const removedBody = await removedFromA.json();
-    expect(removedBody.data.some((w: { id: string }) => w.id === workId)).toBe(false);
+    const notOnA = await authedRequest.get(`/api/v1/works?shelfId=${shelfAId}`);
+    const notOnABody = await notOnA.json();
+    expect(notOnABody.data.some((w: { id: string }) => w.id === workId)).toBe(false);
+  });
+
+  // T-115: a book belongs to at most one custom shelf at a time.
+  test('assigning a book already on a different shelf is a 409 naming it, unless confirmMove moves it', async ({
+    authedRequest,
+  }) => {
+    const work = await authedRequest.post('/api/v1/works', { data: { title: 'Exclusive Shelf Book' } });
+    const workId = (await work.json()).data.id;
+
+    const shelfA = await authedRequest.post('/api/v1/shelves', { data: { name: `Shelf A ${randomUUID()}` } });
+    const shelfB = await authedRequest.post('/api/v1/shelves', { data: { name: `Shelf B ${randomUUID()}` } });
+    const shelfAId = (await shelfA.json()).data.id;
+    const shelfBId = (await shelfB.json()).data.id;
+    const shelfAName = (await shelfA.json()).data.name;
+
+    expect((await authedRequest.post(`/api/v1/shelves/${shelfAId}/works`, { data: { workId } })).status()).toBe(204);
+
+    // Already on A, no shelfId in the request — assigning to A again is a no-op, not a conflict.
+    expect((await authedRequest.post(`/api/v1/shelves/${shelfAId}/works`, { data: { workId } })).status()).toBe(204);
+
+    const conflict = await authedRequest.post(`/api/v1/shelves/${shelfBId}/works`, { data: { workId } });
+    expect(conflict.status()).toBe(409);
+    const conflictBody = await conflict.json();
+    expect(conflictBody.error.details).toContainEqual({ field: 'shelfId', issue: shelfAId });
+    expect(conflictBody.error.details).toContainEqual({ field: 'shelfName', issue: shelfAName });
+
+    // Declining the move (no confirmMove) leaves it on A.
+    const stillOnA = await authedRequest.get(`/api/v1/works?shelfId=${shelfAId}`);
+    expect((await stillOnA.json()).data.some((w: { id: string }) => w.id === workId)).toBe(true);
+
+    const moved = await authedRequest.post(`/api/v1/shelves/${shelfBId}/works`, { data: { workId, confirmMove: true } });
+    expect(moved.status()).toBe(204);
+
+    const onB = await authedRequest.get(`/api/v1/works?shelfId=${shelfBId}`);
+    expect((await onB.json()).data.some((w: { id: string }) => w.id === workId)).toBe(true);
+    const noLongerOnA = await authedRequest.get(`/api/v1/works?shelfId=${shelfAId}`);
+    expect((await noLongerOnA.json()).data.some((w: { id: string }) => w.id === workId)).toBe(false);
   });
 });
 

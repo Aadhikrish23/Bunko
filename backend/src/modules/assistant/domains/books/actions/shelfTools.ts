@@ -66,14 +66,23 @@ export class AddToShelfTool extends BaseTool<ShelfMove, { title: string; workId:
       shelf = await createShelf(context.userId, { name });
       created = true;
     }
-    const already = await prisma.shelfWork.findFirst({ where: { shelfId: shelf.id, userWorkId: own.id } });
+    // A book can only be on one custom shelf at a time (T-115) — if it's elsewhere, move it
+    // rather than refusing or silently leaving it on both, and say so in the reply.
+    const current = await prisma.shelfWork.findUnique({ where: { userWorkId: own.id }, include: { shelf: true } });
     const data = { title: own.work.title, workId: own.workId, shelf: shelf.name };
-    if (already) return this.success(data, `${own.work.title} is already on your "${shelf.name}" shelf.`, { alreadyOnShelf: true });
-    await assignWorkToShelf(context.userId, shelf.id, { workId: own.workId });
+    if (current?.shelfId === shelf.id) {
+      return this.success(data, `${own.work.title} is already on your "${shelf.name}" shelf.`, { alreadyOnShelf: true });
+    }
+    const movedFrom = current?.shelf.name ?? null;
+    await assignWorkToShelf(context.userId, shelf.id, { workId: own.workId, confirmMove: true });
     return this.success(
       data,
-      created ? `I've created the shelf "${shelf.name}" and put ${own.work.title} on it.` : `I've put ${own.work.title} on your "${shelf.name}" shelf.`,
-      { shelfId: shelf.id, createdShelf: created },
+      created
+        ? `I've created the shelf "${shelf.name}" and put ${own.work.title} on it.`
+        : movedFrom
+          ? `${own.work.title} was on your "${movedFrom}" shelf — I've moved it to "${shelf.name}".`
+          : `I've put ${own.work.title} on your "${shelf.name}" shelf.`,
+      { shelfId: shelf.id, createdShelf: created, movedFrom },
     );
   }
 }
