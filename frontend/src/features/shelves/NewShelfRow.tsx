@@ -1,0 +1,63 @@
+import { useState, type FormEvent } from 'react';
+import { ShelfRow } from './ShelfRow';
+
+// A new, mostly-empty rack at the bottom of the bookcase (T-117) — "New Shelf" appends one of
+// these rather than opening a form at the top of the page. The name goes directly into an edit
+// box at the top of the rack, styled like the existing "Filter this rack…" search input; on
+// success this row is simply gone (the real ShelfSection for it mounts once the shelves list
+// refetches), with no forced navigation since there's no "active tab" to jump to anymore.
+export function NewShelfRow({
+  onCreate,
+  onCancel,
+  isCreating,
+}: {
+  onCreate: (name: string) => void;
+  onCancel: () => void;
+  isCreating: boolean;
+}) {
+  const [name, setName] = useState('');
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    onCreate(name.trim());
+  }
+
+  return (
+    <div className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card">
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-3 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name this shelf…"
+          aria-label="New shelf name"
+          disabled={isCreating}
+          className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-wood-100 placeholder:text-wood-200/60 placeholder:not-italic sm:max-w-xs"
+        />
+        <div className="flex shrink-0 justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isCreating}
+            className="focus-visible:focus-ring rounded-md px-2.5 py-1 text-xs font-medium text-wood-200/85 hover:bg-white/10 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isCreating || !name.trim()}
+            className="focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md border border-wood-400/60 px-2.5 py-1 text-xs font-medium text-paper-100 hover:bg-white/10 disabled:opacity-50"
+          >
+            {isCreating ? 'Creating…' : 'Create'}
+          </button>
+        </div>
+      </form>
+
+      <ShelfRow works={[]} onMoveBook={() => undefined} orderedWorkIds={[]} onOpen={() => undefined} />
+    </div>
+  );
+}

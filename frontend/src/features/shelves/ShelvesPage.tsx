@@ -5,7 +5,6 @@ import type { AppShellContext } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
-import { Input } from '../../components/ui/Input';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useShelves } from '../../lib/api/shelves';
 import { useWorks } from '../../lib/api/works';
@@ -14,6 +13,7 @@ import { NetworkError } from '../../lib/api/client';
 import { errorMessage } from '../../lib/error-message';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 import { SORT_OPTIONS, type SortOption } from './shelf-sort';
+import { NewShelfRow } from './NewShelfRow';
 import { ShelfSection, type SortSignal } from './ShelfSection';
 
 import { AddBookDialog } from '../library/AddBookDialog';
@@ -67,7 +67,6 @@ export function ShelvesPage() {
   }
   const [query, setQuery] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const [newShelfName, setNewShelfName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [quickActionWorkId, setQuickActionWorkId] = useState<string | null>(null);
   const [deleteShelfTarget, setDeleteShelfTarget] = useState<{ id: string; name: string } | null>(null);
@@ -96,12 +95,13 @@ export function ShelvesPage() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  async function handleCreateShelf() {
-    if (!newShelfName.trim()) return;
+  // The new shelf appears as its own new rack at the bottom of the bookcase (T-117), not a form
+  // at the top of the page — on success it just becomes a normal row once the shelves list
+  // refetches, with no forced navigation since there's no "active tab" left to jump to.
+  async function handleCreateShelf(name: string) {
     setError(null);
     try {
-      await createShelf.mutateAsync(newShelfName.trim());
-      setNewShelfName('');
+      await createShelf.mutateAsync(name);
       setIsCreating(false);
     } catch (err) {
       setError(errorMessage(err, 'Could not create this shelf.'));
@@ -241,7 +241,7 @@ export function ShelvesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Page Title & New Shelf Inline Creator */}
+      {/* Page Title */}
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
@@ -251,26 +251,6 @@ export function ShelvesPage() {
         <Button onClick={() => setIsAddBookOpen(true)}>
           <Plus className="h-4 w-4" /> Add a book
         </Button>
-
-        {isCreating && (
-          <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <Input
-              autoFocus
-              placeholder="Shelf name…"
-              value={newShelfName}
-              onChange={(e) => setNewShelfName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreateShelf()}
-            />
-            <div className="flex items-center gap-2">
-              <Button size="sm" onClick={handleCreateShelf} isLoading={createShelf.isPending}>
-                Create
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setIsCreating(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Status filter — cross-cutting across every shelf row below, not a view to switch to (T-116) */}
@@ -414,6 +394,14 @@ export function ShelvesPage() {
             cabinetWidth={cabinetWidth}
             sortSignal={sortSignal}
             onOpen={openBook}
+          />
+        )}
+
+        {isCreating && (
+          <NewShelfRow
+            isCreating={createShelf.isPending}
+            onCreate={handleCreateShelf}
+            onCancel={() => setIsCreating(false)}
           />
         )}
       </div>

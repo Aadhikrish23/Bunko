@@ -1231,7 +1231,7 @@ Depends on: T-115
 ### T-117 — New Shelf creation moves into the bookcase
 Depends on: T-116
 
-- [ ] "New Shelf" opens a new rack at the bottom of the bookcase with an inline name field, instead of a form at the top of the page
+- [x] "New Shelf" opens a new rack at the bottom of the bookcase with an inline name field, instead of a form at the top of the page
 
 ### T-118 — AddToShelfDialog: global search
 Depends on: T-115
