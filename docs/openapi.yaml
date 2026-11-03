@@ -1570,14 +1570,38 @@ paths:
 
   /reading-sessions/{sessionId}:
     delete:
-      summary: Delete a finished session logged by mistake
-      description: "ENDED sessions only (an open session is ended instead). Highlights and notes made during it are kept and lose their session link."
+      summary: Delete a reading session (T-113)
+      description: "A finished session logged by mistake, or an ACTIVE/PAUSED session being cancelled outright instead of forced through \"End Session\" first. Either way it's a hard delete; highlights and notes made during it are kept and lose their session link."
       parameters:
         - $ref: "#/components/parameters/SessionId"
       responses:
         "204": { description: Deleted }
         "404": { description: "Not one of the caller's sessions" }
-        "409": { description: "The session is still open" }
+    patch:
+      summary: Edit an already-logged session (T-113)
+      description: "ENDED sessions only. Any field omitted keeps its current value. Reuses the same \"most recent session for its journey\" guard as logging: the canonical reading position only moves if this is still that journey's most recent ENDED session."
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                endedAt: { type: string, format: date-time, description: "Can't be in the future" }
+                minutes: { type: integer, minimum: 1, maximum: 720 }
+                startPosition: { type: string, nullable: true }
+                endPosition: { type: string, nullable: true }
+                reflection: { type: string, nullable: true, maxLength: 5000 }
+      responses:
+        "200":
+          description: "The edited session"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReadingSessionResponse" }
+        "400": { description: "Invalid input or a future end time" }
+        "404": { description: "Not one of the caller's sessions" }
+        "409": { description: "The session isn't logged (ENDED) yet" }
 
   /reading-sessions/{sessionId}/end:
     post:

@@ -1113,7 +1113,15 @@ Users shall be able to create custom shelves such as:
 -   To Reread
 -   Books I Own
 
-A book may belong to multiple shelves.
+A book belongs to at most one custom shelf at a time. *Updated
+2026-11-03 (Phase 14, T-115) — previously a book could belong to
+multiple shelves; moving it to a different shelf now replaces its
+prior shelf membership rather than adding to it, with the reader
+asked to confirm the move. See the Change Log.* The Shelves page
+shows every shelf as its own row, always, rather than one shelf
+selected at a time; the default collections in §15.1 act as a filter
+applied across every row simultaneously, not a separate view. *Added
+2026-11-03 (Phase 14, T-116). See the Change Log.*
 
 ## 15.3 Tags
 
@@ -2765,3 +2773,21 @@ implementation.
         overlay. The chat's behavior, consent, and provider (§20.6) are
         unchanged — only where it is presented. Text only; no voice
         input.
+
+-   **2026-11-03 — Exclusive shelf membership and an always-visible,
+    multi-row Shelves page (§15.2).** Reading-behaviour change, dictated
+    and approved by the product owner in session against the seeded
+    demo app (Phase 14, `docs/TASKS.md` T-115/T-116). What changes:
+    -   *Membership.* §15.2 previously allowed "a book may belong to
+        multiple shelves." It now belongs to at most one custom shelf at
+        a time. Moving it to a different shelf replaces its prior
+        membership instead of adding to it, and the reader is asked to
+        confirm the move when the book is already shelved elsewhere.
+        Having no shelf at all is unaffected and remains valid.
+    -   *Layout.* The Shelves page drops its single-selected-tab model.
+        Every shelf is shown as its own row, always, stacked vertically.
+        The default collections in §15.1 (All books/Currently
+        Reading/Want to Read/Finished) stop being a "pick one shelf to
+        view" choice and become a filter applied across every row
+        simultaneously; a row with no books matching the active filter
+        is hidden rather than shown empty.

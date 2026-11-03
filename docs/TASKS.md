@@ -1198,6 +1198,53 @@ Depends on: T-102 · SRS: §20.6
 
 ---
 
+## Phase 14 — Shelves Redesign, Session Management & Reader Fixes
+
+*Added 2026-11-03 by requirement change — the product owner reviewed the live app against seeded demo data and gave 6 rounds of feedback. See the SRS Change Log.*
+
+### T-113 — Reading sessions: cancel and edit
+Depends on: none
+
+- [ ] An active/open reading session can be cancelled (discarded without being logged), not just ended; `PhysicalSessionPanel.tsx` offers this alongside "End Session"
+- [ ] An already-logged session's minutes/date/position/reflection can be edited, not just deleted; `JournalPage.tsx` gets an edit action per entry alongside the existing delete
+
+### T-114 — Reader: clarify "View Original," fix drag-to-turn-page
+Depends on: none
+
+- [ ] Reproduced live with a real EPUB first, to confirm what's actually happening with page-turn-by-drag before changing anything
+- [ ] "View Original"'s label/copy is clear about what it does (navigates to the original-format reader) without needing to hover, and is unambiguous against the separate Translate-panel "original" wording
+
+### T-115 — Exclusive shelf membership
+Depends on: none
+
+- [ ] A book can be on at most one custom shelf at a time (schema constraint); adding it to a second shelf while already on one prompts to move it rather than silently allowing both
+- [ ] `ShelfAssignmentPanel.tsx` is single-select; the Assistant's shelf tool has the same move-not-duplicate behavior
+
+### T-116 — Shelves page: always-visible multi-row view
+Depends on: T-115
+
+- [ ] Every shelf (plus unshelved books) renders as its own row, always, instead of picking one tab to view
+- [ ] The status buttons (All books/Currently Reading/Want to Read/Finished) filter every row simultaneously; a row with zero matches after the filter is hidden
+
+### T-117 — New Shelf creation moves into the bookcase
+Depends on: T-116
+
+- [ ] "New Shelf" opens a new rack at the bottom of the bookcase with an inline name field, instead of a form at the top of the page
+
+### T-118 — AddToShelfDialog: global search
+Depends on: T-115
+
+- [ ] Searching from a shelf shows both library matches and external (not-yet-added) results, same split as the main Add-a-book dialog; picking an external result adds it to the library and shelf in one step
+- [ ] Renamed from "Add books" to "Search book"
+
+### T-119 — Add-a-book flow simplification
+Depends on: T-115
+
+- [ ] Status and shelf are both chosen in the same dialog as the initial add, in one submit
+- [ ] Adding a book no longer auto-opens the quick-action modal's "no copy yet" detour
+
+---
+
 ## Ticket Count Summary
 
 | Phase | Tickets | Status |
@@ -1217,6 +1264,7 @@ Depends on: T-102 · SRS: §20.6
 | 11 — AI Chapter Translation | T-087 – T-092 (6) | **100% Complete** |
 | 12 — Library Assistant Chat | T-093 – T-105 (13) | **In Progress** |
 | 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **In Progress** |
+| 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **In Progress** |
 
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module

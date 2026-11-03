@@ -3,7 +3,7 @@ import { requestDeviceId } from '../../lib/device-id';
 import { requireUserId } from '../../lib/require-user';
 import { sendOk } from '../../lib/response';
 import * as sessionsService from './reading-sessions.service';
-import type { EndSessionInput, LogSessionInput, ReportProgressInput, StartSessionInput } from './reading-sessions.schema';
+import type { EditSessionInput, EndSessionInput, LogSessionInput, ReportProgressInput, StartSessionInput } from './reading-sessions.schema';
 
 export async function startSessionHandler(
   req: Request<unknown, unknown, StartSessionInput>,
@@ -92,6 +92,19 @@ export async function endSessionHandler(
       new Date(),
       requestDeviceId(req),
     );
+    sendOk(res, dto);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function editSessionHandler(
+  req: Request<{ sessionId: string }, unknown, EditSessionInput>,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const dto = await sessionsService.editSession(requireUserId(req), req.params.sessionId, req.body);
     sendOk(res, dto);
   } catch (err) {
     next(err);

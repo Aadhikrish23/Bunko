@@ -1,4 +1,4 @@
-import { Highlighter, NotebookPen, Plus, Quote, StickyNote, Trash2 } from 'lucide-react';
+import { Highlighter, NotebookPen, Pencil, Plus, Quote, StickyNote, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -30,6 +30,7 @@ export function JournalPage() {
   const [logging, setLogging] = useState(false);
   const deleteSession = useDeleteSession();
   const [deleting, setDeleting] = useState<JournalEntry | null>(null);
+  const [editing, setEditing] = useState<JournalEntry | null>(null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -43,6 +44,7 @@ export function JournalPage() {
         </Button>
       </div>
       {logging && <LogSessionDialog onClose={() => setLogging(false)} />}
+      {editing && <LogSessionDialog session={editing} onClose={() => setEditing(null)} />}
       {deleteSession.isError && <ErrorBanner message={errorMessage(deleteSession.error, 'Could not delete that session.')} />}
       {deleting && (
         <ConfirmDialog
@@ -129,15 +131,26 @@ export function JournalPage() {
                   </ul>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setDeleting(entry)}
-                aria-label={`Delete this session of ${entry.book.title}`}
-                title="Delete this session"
-                className="focus-visible:focus-ring h-8 w-8 shrink-0 self-start rounded-md p-2 text-paper-500 hover:bg-paper-100 hover:text-ember-600"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="flex shrink-0 gap-1 self-start">
+                <button
+                  type="button"
+                  onClick={() => setEditing(entry)}
+                  aria-label={`Edit this session of ${entry.book.title}`}
+                  title="Edit this session"
+                  className="focus-visible:focus-ring h-8 w-8 rounded-md p-2 text-paper-500 hover:bg-paper-100 hover:text-moss-700"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleting(entry)}
+                  aria-label={`Delete this session of ${entry.book.title}`}
+                  title="Delete this session"
+                  className="focus-visible:focus-ring h-8 w-8 rounded-md p-2 text-paper-500 hover:bg-paper-100 hover:text-ember-600"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </li>
           ))}
         </ol>

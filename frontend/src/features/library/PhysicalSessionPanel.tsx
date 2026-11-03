@@ -1,8 +1,10 @@
-import { BookOpen, Check, NotebookPen } from 'lucide-react';
+import { BookOpen, Check, NotebookPen, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Input } from '../../components/ui/Input';
+import { useDeleteSession } from '../../lib/api/journal';
 import { useCreateNote } from '../../lib/api/notes';
 import { useEndSession, useOpenSession, usePauseActiveSession, useStartSession } from '../../lib/api/sessions';
 import { ApiError } from '../../lib/api/client';
@@ -38,11 +40,13 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ durationSeconds: number | null } | null>(null);
   const [showNoteComposer, setShowNoteComposer] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const startSession = useStartSession();
   const pauseActiveSession = usePauseActiveSession();
   const [conflict, setConflict] = useState<string | null>(null);
   const endSession = useEndSession();
+  const deleteSession = useDeleteSession();
   const createNote = useCreateNote(workId);
 
   async function handleStart(takeOver = false) {
@@ -58,6 +62,21 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) setConflict(err.message);
       else setError(errorMessage(err, 'Could not start a reading session.'));
+    }
+  }
+
+  // Discards an accidentally-started session outright (T-113) — nothing is saved, unlike
+  // "End Session" which always writes a logged entry.
+  async function handleCancel() {
+    if (!sessionId) return;
+    setError(null);
+    try {
+      await deleteSession.mutateAsync(sessionId);
+      setSessionId(null);
+      setStartedAt(null);
+      setConfirmCancel(false);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not cancel the session.'));
     }
   }
 
@@ -114,12 +133,15 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
             ? `Reading for ${Math.max(0, Math.round((now - startedAt.getTime()) / 60_000))} min · started ${startedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
             : 'Session in progress…'}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setIsEnding(true)}>
             End Session
           </Button>
           <Button variant="ghost" onClick={() => setShowNoteComposer(true)}>
             <NotebookPen className="h-4 w-4" /> Add a note
+          </Button>
+          <Button variant="danger" onClick={() => setConfirmCancel(true)}>
+            <X className="h-4 w-4" /> Cancel session
           </Button>
         </div>
         {showNoteComposer && (
@@ -131,6 +153,16 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
               createNote.mutate({ scope, body, sessionId }, { onSuccess: () => setShowNoteComposer(false) });
             }}
             onClose={() => setShowNoteComposer(false)}
+          />
+        )}
+        {confirmCancel && (
+          <ConfirmDialog
+            title="Cancel this session?"
+            message="This session won't be saved — any notes you added stay."
+            confirmLabel="Cancel session"
+            isConfirming={deleteSession.isPending}
+            onConfirm={handleCancel}
+            onClose={() => setConfirmCancel(false)}
           />
         )}
       </div>

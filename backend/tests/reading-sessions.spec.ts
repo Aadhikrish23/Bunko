@@ -320,11 +320,76 @@ test.describe('DELETE /reading-sessions/:id (R3-09)', () => {
     expect((await prisma.note.findUniqueOrThrow({ where: { id: note.id } })).sessionId).toBeNull();
   });
 
-  test("an open session is ended, not deleted; another reader's session is not found", async ({ authedRequest }) => {
-    const copyId = await createCopy(authedRequest);
-    const open = (await (await authedRequest.post('/api/v1/reading-sessions', { data: { copyId } })).json()).data;
-    expect((await authedRequest.delete(`/api/v1/reading-sessions/${open.id}`)).status()).toBe(409);
+  test("another reader's session is not found", async ({ authedRequest }) => {
     expect((await authedRequest.delete('/api/v1/reading-sessions/00000000-0000-0000-0000-000000000000')).status()).toBe(404);
+  });
+});
+
+// T-113: an accidentally-started session can be cancelled outright instead of forced
+// through "End Session" first, and an already-logged session's fields can be edited.
+test.describe('cancelling and editing sessions (T-113)', () => {
+  test('an ACTIVE session can be deleted directly, discarding it with nothing logged', async ({ authedRequest }) => {
+    const copyId = await createCopy(authedRequest);
+    const started = (await (await authedRequest.post('/api/v1/reading-sessions', { data: { copyId } })).json()).data;
+    expect((await authedRequest.delete(`/api/v1/reading-sessions/${started.id}`)).status()).toBe(204);
+
+    const journal = (await (await authedRequest.get('/api/v1/journal')).json()).data;
+    expect(journal.some((e: { id: string }) => e.id === started.id)).toBe(false);
+    await expect(prisma.readingSession.findUnique({ where: { id: started.id } })).resolves.toBeNull();
+  });
+
+  test('a PAUSED session can also be cancelled directly', async ({ authedRequest }) => {
+    const copyId = await createCopy(authedRequest);
+    const started = (await (await authedRequest.post('/api/v1/reading-sessions', { data: { copyId } })).json()).data;
+    expect((await authedRequest.post(`/api/v1/reading-sessions/${started.id}/pause`)).status()).toBe(200);
+    expect((await authedRequest.delete(`/api/v1/reading-sessions/${started.id}`)).status()).toBe(204);
+  });
+
+  test("editing a logged session updates its minutes, position and reflection", async ({ authedRequest }) => {
+    const copyId = await createCopy(authedRequest, 'PHYSICAL');
+    const logged = (await (await authedRequest.post('/api/v1/reading-sessions/log', {
+      data: { copyId, minutes: 20, endPosition: 'p. 50', reflection: 'first draft' },
+    })).json()).data;
+
+    const edited = await authedRequest.patch(`/api/v1/reading-sessions/${logged.id}`, {
+      data: { minutes: 35, endPosition: 'p. 70', reflection: 'actually, revised' },
+    });
+    expect(edited.status()).toBe(200);
+    const body = (await edited.json()).data;
+    expect(body).toMatchObject({ durationSeconds: 35 * 60, endPosition: 'p. 70', reflection: 'actually, revised' });
+
+    const stats = (await (await authedRequest.get('/api/v1/statistics?tz=UTC')).json()).data;
+    expect(stats.totalMinutesRead).toBeGreaterThanOrEqual(35);
+  });
+
+  test('editing a session that is not the most recent for its journey leaves the canonical position alone', async ({
+    authedRequest,
+  }) => {
+    const copyId = await createCopy(authedRequest, 'PHYSICAL');
+    const older = (await (await authedRequest.post('/api/v1/reading-sessions/log', {
+      data: { copyId, minutes: 10, endedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), endPosition: 'p. 10' },
+    })).json()).data;
+    await authedRequest.post('/api/v1/reading-sessions/log', {
+      data: { copyId, minutes: 10, endedAt: new Date(Date.now() - 86_400_000).toISOString(), endPosition: 'p. 90' },
+    });
+
+    const edited = await authedRequest.patch(`/api/v1/reading-sessions/${older.id}`, { data: { endPosition: 'p. 20' } });
+    expect(edited.status()).toBe(200);
+
+    const work = await prisma.copy.findUniqueOrThrow({ where: { id: copyId }, include: { edition: true } });
+    const session = await prisma.readingSession.findUniqueOrThrow({ where: { id: older.id } });
+    const journey = await prisma.readingJourney.findUniqueOrThrow({
+      where: { userId_workId: { userId: session.userId, workId: work.edition.workId } },
+      include: { canonicalPosition: true },
+    });
+    expect(journey.canonicalPosition?.chapterLabel).toBe('p. 90');
+  });
+
+  test('cannot edit a session that is still open', async ({ authedRequest }) => {
+    const copyId = await createCopy(authedRequest);
+    const started = (await (await authedRequest.post('/api/v1/reading-sessions', { data: { copyId } })).json()).data;
+    const edited = await authedRequest.patch(`/api/v1/reading-sessions/${started.id}`, { data: { minutes: 10 } });
+    expect(edited.status()).toBe(409);
   });
 });
 

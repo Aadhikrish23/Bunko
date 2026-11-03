@@ -3,6 +3,7 @@ import { authMiddleware } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import * as controller from './reading-sessions.controller';
 import {
+  editSessionSchema,
   endSessionSchema,
   logSessionSchema,
   openSessionQuerySchema,
@@ -35,6 +36,13 @@ readingSessionsRouter.delete(
   authMiddleware,
   validate(sessionIdParamsSchema, 'params'),
   controller.deleteSessionHandler,
+);
+readingSessionsRouter.patch(
+  '/:sessionId',
+  authMiddleware,
+  validate(sessionIdParamsSchema, 'params'),
+  validate(editSessionSchema),
+  controller.editSessionHandler,
 );
 readingSessionsRouter.post(
   '/:sessionId/end',

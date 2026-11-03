@@ -364,6 +364,12 @@ model Shelf {
   @@unique([userId, name])
 }
 
+// At most one shelf per UserWork (SRS §15.2, updated 2026-11-03, Phase 14
+// T-115) — `@@unique([userWorkId])` caps membership at one row per book;
+// a book with no row is simply unshelved. Previously a book could sit on
+// several shelves at once (only `(shelfId, userWorkId)` was unique);
+// moving a book now deletes its prior row and inserts the new one in the
+// same transaction instead of adding alongside it.
 model ShelfWork {
   shelfId    String
   userWorkId String
@@ -371,6 +377,7 @@ model ShelfWork {
   userWork   UserWork @relation(fields: [userWorkId], references: [id])
 
   @@id([shelfId, userWorkId])
+  @@unique([userWorkId])
 }
 
 // A reader's custom drag-reorder of one Shelves view, so it follows the

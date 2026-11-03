@@ -46,3 +46,17 @@ export const logSessionSchema = z
 export type LogSessionInput = z.infer<typeof logSessionSchema>;
 
 export const openSessionQuerySchema = z.object({ copyId: z.string().uuid() }).strict();
+
+// Editing an already-logged session (T-113) — same shape as logSessionSchema minus the
+// fixed copyId, all optional since an edit may touch just one field.
+export const editSessionSchema = z
+  .object({
+    endedAt: z.coerce.date().optional(),
+    minutes: z.number().int().min(1).max(720).optional(),
+    startPosition: z.string().trim().min(1).max(200).nullable().optional(),
+    endPosition: z.string().trim().min(1).max(200).nullable().optional(),
+    reflection: z.string().max(5_000).nullable().optional(),
+  })
+  .strict();
+
+export type EditSessionInput = z.infer<typeof editSessionSchema>;

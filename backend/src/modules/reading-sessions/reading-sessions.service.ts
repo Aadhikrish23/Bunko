@@ -5,7 +5,7 @@ import { AppError } from '../../lib/app-error';
 import { upsertCanonicalPosition, type CanonicalPositionData } from '../continuity/canonical-position';
 import { markReadingIfWanted } from '../library/library.service';
 import { findUnitByClosestPage, findUnitByStructuralId, type ChapterGraph } from '../reader/chapter-graph';
-import type { EndSessionInput, LogSessionInput, ReportProgressInput, StartSessionInput } from './reading-sessions.schema';
+import type { EditSessionInput, EndSessionInput, LogSessionInput, ReportProgressInput, StartSessionInput } from './reading-sessions.schema';
 
 export interface SessionDto {
   id: string;
@@ -166,19 +166,65 @@ export async function pauseSession(userId: string, sessionId: string, now = new 
 }
 
 /**
- * Removes a finished session the reader logged by mistake (R3-09). Only ENDED sessions: an
- * open one is closed, not deleted. Highlights and notes made during it stay, unlinked.
+ * Removes a reading session — a logged/finished one removed by mistake (R3-09), or an
+ * accidentally-started ACTIVE/PAUSED one being cancelled outright (T-113) rather than forced
+ * through "End Session" first. Either way it's a hard delete; highlights and notes made during
+ * it stay, unlinked.
  */
 export async function deleteSession(userId: string, sessionId: string): Promise<void> {
-  const session = await requireOwnSession(userId, sessionId);
-  if (session.status !== 'ENDED') {
-    throw new AppError('CONFLICT', 'End this reading session before deleting it');
-  }
+  await requireOwnSession(userId, sessionId);
   await prisma.$transaction([
     prisma.annotation.updateMany({ where: { sessionId }, data: { sessionId: null } }),
     prisma.note.updateMany({ where: { sessionId }, data: { sessionId: null } }),
     prisma.readingSession.delete({ where: { id: sessionId } }),
   ]);
+}
+
+/**
+ * Edits an already-logged session's minutes/date/positions/reflection (T-113) — the only
+ * knob on a logged session before this was re-calling `/end` to backfill a reflection once.
+ * Reuses logSession's guard: the canonical position only moves if this is still the most
+ * recent ENDED session for its journey, so editing an older entry can't rewind where the
+ * reader currently is.
+ */
+export async function editSession(
+  userId: string,
+  sessionId: string,
+  input: EditSessionInput,
+  now = new Date(),
+): Promise<SessionDto> {
+  const session = await requireOwnSession(userId, sessionId);
+  if (session.status !== 'ENDED') {
+    throw new AppError('CONFLICT', 'Only a logged session can be edited');
+  }
+
+  const endTime = input.endedAt ?? session.endTime ?? now;
+  if (endTime.getTime() > now.getTime() + 60_000) throw new AppError('VALIDATION_ERROR', "A logged session can't end in the future");
+  const minutes = input.minutes ?? (Math.round((session.durationSeconds ?? 0) / 60) || 1);
+  const startTime = new Date(endTime.getTime() - minutes * 60_000);
+
+  const updated = await prisma.readingSession.update({
+    where: { id: sessionId },
+    data: {
+      startTime,
+      endTime,
+      durationSeconds: minutes * 60,
+      startPosition: input.startPosition !== undefined ? input.startPosition : session.startPosition,
+      endPosition: input.endPosition !== undefined ? input.endPosition : session.endPosition,
+      reflection: input.reflection !== undefined ? input.reflection : session.reflection,
+    },
+  });
+
+  const newer = await prisma.readingSession.findFirst({
+    where: { journeyId: updated.journeyId, status: 'ENDED', endTime: { gt: updated.endTime! }, id: { not: updated.id } },
+    select: { id: true },
+  });
+  if (!newer) {
+    const position = await canonicalPositionForSession(updated);
+    if (position) await upsertCanonicalPosition(updated.journeyId, position, null);
+  }
+
+  return toSessionDto(updated);
 }
 
 /**
