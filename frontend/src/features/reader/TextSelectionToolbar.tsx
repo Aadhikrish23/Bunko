@@ -28,7 +28,7 @@ function popupTop(top: number, bottom: number, height: number): { top: number; a
   return { top: Math.min(below, Math.max(10, window.innerHeight - height - 10)), above: false };
 }
 
-const POPUP_WIDTH = 320;
+const POPUP_WIDTH = 344;
 
 interface TextSelectionToolbarProps {
   selectedText: string;
@@ -89,16 +89,18 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
     onClose();
   }
 
-  const left = Math.max(10, Math.min(x - POPUP_WIDTH / 2, window.innerWidth - POPUP_WIDTH - 10));
+  // Wide enough for the swatches, both icons and the Quote button on one row; on a narrow screen, the screen.
+  const width = Math.min(POPUP_WIDTH, window.innerWidth - 20);
+  const left = Math.max(10, Math.min(x - width / 2, window.innerWidth - width - 10));
   const place = popupTop(y, bottom ?? y, height);
   // A small arrow points at the selected words, wherever the popup had to sit.
-  const arrowLeft = Math.max(16, Math.min(x - left, POPUP_WIDTH - 16));
+  const arrowLeft = Math.max(16, Math.min(x - left, width - 16));
 
   return (
     <div
       ref={ref}
       data-selection-toolbar
-      style={{ left, top: place.top, width: POPUP_WIDTH }}
+      style={{ left, top: place.top, width }}
       className="fixed z-50 flex flex-col rounded-xl border border-paper-300 bg-paper-50 p-2 shadow-2xl"
     >
       <span
@@ -120,7 +122,7 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-1">
+      <div className="flex min-w-0 items-center justify-between gap-2 px-1">
         {/* Highlight Color Swatches */}
         <div className="flex items-center gap-1.5">
           {colors.map((c) => (
@@ -178,7 +180,7 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
           <button
             type="button"
             onClick={handleSaveQuote}
-            className="flex h-7 items-center gap-1 rounded-lg bg-moss-700 px-2.5 text-xs font-semibold text-paper-50 transition-colors hover:bg-moss-800"
+            className="flex h-7 shrink-0 items-center gap-1 rounded-lg bg-moss-700 px-2.5 text-xs font-semibold text-paper-50 transition-colors hover:bg-moss-800"
             title="Save as quote"
           >
             <Quote className="h-3.5 w-3.5" />
