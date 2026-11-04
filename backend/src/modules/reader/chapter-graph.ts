@@ -39,6 +39,14 @@ export interface ChapterUnit {
 // leading heading that repeats the chapter title.
 export const CURRENT_CHAPTER_GRAPH_VERSION = 4;
 
+/** Where reading a scanned PDF's pages into text (OCR, T-037a) has got to; the reader shows it. */
+export interface OcrState {
+  status: 'running' | 'done' | 'failed';
+  pagesDone: number;
+  totalPages: number;
+  updatedAt: string;
+}
+
 export interface ChapterGraph {
   version: number;
   format: 'EPUB' | 'PDF';
@@ -47,6 +55,8 @@ export interface ChapterGraph {
   // mapping capability for that edition is limited to the page-fallback
   // table (T-026).
   hasTextLayer: boolean;
+  /** Only on a scanned PDF that OCR has been started for. */
+  ocr?: OcrState;
 }
 
 export function findUnitByStructuralId(graph: ChapterGraph, structuralId: string): ChapterUnit | null {

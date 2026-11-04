@@ -9,6 +9,7 @@ import * as sessionsService from '../reading-sessions/reading-sessions.service';
 import { CURRENT_CHAPTER_GRAPH_VERSION, type ChapterGraph } from './chapter-graph';
 import { indexEpub } from './epub-indexer';
 import { enqueueOcrBackfill } from './ocr-backfill.worker';
+import { needsOcr } from './ocr-state';
 import { indexPdf } from './pdf-indexer';
 
 const FILE_URL_EXPIRY_SECONDS = 3600;
@@ -34,6 +35,8 @@ export interface ChapterDto {
 export interface ChaptersResponseDto {
   format: 'EPUB' | 'PDF';
   hasTextLayer: boolean;
+  /** A scanned PDF being read into text: how far along it is (the pages read so far already have text). */
+  ocr?: { status: 'running' | 'done' | 'failed'; pagesDone: number; totalPages: number };
   chapters: ChapterDto[];
 }
 
@@ -218,9 +221,20 @@ export async function getChapters(userId: string, editionId: string): Promise<Ch
 
   const chapterGraph = await ensureIndexed(copy.edition, copy.digitalFile);
 
+  // A scanned PDF that has no text yet (or whose reading stalled) is read into text in the
+  // background; opening it is what starts that, not only the first import.
+  let ocr = chapterGraph.ocr && { status: chapterGraph.ocr.status, pagesDone: chapterGraph.ocr.pagesDone, totalPages: chapterGraph.ocr.totalPages };
+  if (needsOcr(chapterGraph)) {
+    enqueueOcrBackfill(copy.edition.id).catch((err) => {
+      logger.warn({ err, editionId: copy.edition.id }, 'Failed to enqueue OCR backfill');
+    });
+    ocr = { status: 'running', pagesDone: 0, totalPages: chapterGraph.units.length };
+  }
+
   return {
     format: chapterGraph.format,
     hasTextLayer: chapterGraph.hasTextLayer,
+    ...(ocr ? { ocr } : {}),
     chapters: chapterGraph.units.map((unit) => ({
       structuralId: unit.structuralId,
       label: unit.label,

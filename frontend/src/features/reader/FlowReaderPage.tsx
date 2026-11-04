@@ -33,7 +33,7 @@ import { AssistantDrawer } from '../assistant/AssistantDrawer';
 import { AssistantLauncher } from '../assistant/AssistantLauncher';
 import { useAssistantPageBook } from '../assistant/AssistantPageContext';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
-import { PageSpinner } from '../../components/ui/Spinner';
+import { PageSpinner, Spinner } from '../../components/ui/Spinner';
 import { ApiError, api } from '../../lib/api/client';
 import { useChapters, useReaderManifest } from '../../lib/api/reader';
 import { useEndSession, usePauseActiveSession, useReportProgress } from '../../lib/api/sessions';
@@ -1493,6 +1493,30 @@ export function FlowReaderPage() {
           </div>
         </div>
       </header>
+
+      {/* A scanned book has no text until it has been read page by page (OCR); say so, and how far along it is. */}
+      {chapters.data?.ocr && chapters.data.ocr.status !== 'done' && (
+        <div
+          role="status"
+          style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs"
+        >
+          {chapters.data.ocr.status === 'running' ? (
+            <>
+              <Spinner className="h-3.5 w-3.5" />
+              <span>
+                This is a scanned book. Bunko is reading its pages into text
+                {chapters.data.ocr.pagesDone > 0
+                  ? `: ${chapters.data.ocr.pagesDone.toLocaleString()} of ${chapters.data.ocr.totalPages.toLocaleString()} pages so far`
+                  : '…'}
+                . Pages appear here as they are ready.
+              </span>
+            </>
+          ) : (
+            <span>This is a scanned book, and Bunko could not read its pages into text. Open it again later to retry.</span>
+          )}
+        </div>
+      )}
 
 
       {(showBookmarks || showMore) && (

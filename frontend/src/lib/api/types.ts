@@ -133,6 +133,8 @@ export interface Chapter {
 export interface ChaptersResponse {
   format: 'EPUB' | 'PDF';
   hasTextLayer: boolean;
+  /** A scanned book being read into text: the pages done so far already have their text. */
+  ocr?: { status: 'running' | 'done' | 'failed'; pagesDone: number; totalPages: number };
   chapters: Chapter[];
 }
 

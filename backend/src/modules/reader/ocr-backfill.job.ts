@@ -3,7 +3,7 @@ import { createWorker } from 'tesseract.js';
 import { s3Client, S3_BUCKET } from '../../config/s3';
 import { prisma } from '../../config/prisma';
 import { logger } from '../../lib/logger';
-import type { ChapterGraph } from './chapter-graph';
+import type { ChapterGraph, ChapterUnit } from './chapter-graph';
 import { resolveOcrLanguage } from './ocr-language';
 import { indexPdf } from './pdf-indexer';
 
@@ -35,6 +35,8 @@ export async function runOcrBackfill(editionId: string): Promise<void> {
   // this edition's PDF turned out not to need OCR after all) — never
   // attempt OCR on a PDF that already has a text layer (T-037a).
   if (existingGraph?.hasTextLayer) return;
+  // The existing graph is what progress is merged into; without one there is nothing to show.
+  if (!existingGraph) return;
 
   const digitalFile = edition.copies[0]?.digitalFile;
   if (!digitalFile) return;
@@ -51,11 +53,27 @@ export async function runOcrBackfill(editionId: string): Promise<void> {
   const ocrLanguage = resolveOcrLanguage(edition.language, edition.work?.language, edition.work?.originalLanguage);
   const ocrWorker = await createWorker(ocrLanguage);
 
-  try {
-    const graph = await indexPdf(buffer, { ocrWorker });
+  // What the reader sees while this runs: the pages read so far have their text, the rest are
+  // still the empty units of the fast index, and the state says how far along it is.
+  const save = async (finished: ChapterUnit[], status: 'running' | 'done' | 'failed', pagesDone: number, totalPages: number) => {
+    const byId = new Map(finished.map((unit) => [unit.structuralId, unit]));
+    const units = existingGraph.units.map((unit) => byId.get(unit.structuralId) ?? unit);
+    const graph: ChapterGraph = { ...existingGraph, units, ocr: { status, pagesDone, totalPages, updatedAt: new Date().toISOString() } };
     await prisma.edition.update({ where: { id: editionId }, data: { chapterGraph: graph as object } });
+  };
+
+  try {
+    await save([], 'running', 0, existingGraph.units.length);
+    const graph = await indexPdf(buffer, {
+      ocrWorker,
+      onProgress: (finished, pagesDone, totalPages) => save(finished, 'running', pagesDone, totalPages),
+    });
     const unitsWithText = graph.units.filter((u) => u.text.length > 0).length;
+    await save(graph.units, unitsWithText > 0 ? 'done' : 'failed', graph.units.length, graph.units.length);
     logger.info({ editionId, ocrLanguage, totalUnits: graph.units.length, unitsWithText }, 'OCR backfill complete');
+  } catch (err) {
+    logger.error({ err, editionId }, 'OCR backfill failed');
+    await save([], 'failed', 0, existingGraph.units.length).catch(() => undefined);
   } finally {
     await ocrWorker.terminate();
   }

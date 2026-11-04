@@ -13,6 +13,9 @@ interface OutlineNode {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PdfJsDocument = any;
 
+// How often a long OCR run saves what it has read so far.
+const OCR_PROGRESS_EVERY_PAGES = 20;
+
 // pdf.js's own TextItem shape (not exported as a usable type from the
 // legacy build we dynamic-import) — the honest subset this file reads.
 export interface PdfTextItem {
@@ -164,8 +167,11 @@ async function renderPageToPng(doc: PdfJsDocument, pageNumber: number): Promise<
   // scanned page rendered too small loses enough detail to hurt
   // Tesseract's accuracy; much larger has diminishing returns for cost.
   const viewport = page.getViewport({ scale: 2 });
-  const canvas = napiCanvas.createCanvas(viewport.width, viewport.height);
-  const context = canvas.getContext('2d');
+  // The canvas comes from pdfjs's own factory. pdfjs-dist carries its own copy of the canvas
+  // library, and drawing its glyph paths onto a canvas made by this project's copy fails on
+  // every page of a book that draws its text as glyphs ("Value is none of these types String,
+  // Path"), which left such books with no text at all.
+  const { canvas, context } = doc.canvasFactory.create(viewport.width, viewport.height);
   await page.render({ canvas, canvasContext: context, viewport }).promise;
   return canvas.toBuffer('image/png');
 }
@@ -186,8 +192,12 @@ async function renderPageToPng(doc: PdfJsDocument, pageNumber: number): Promise<
 // OCR-free path used by the synchronous request/response indexing.
 export async function indexPdf(
   buffer: Buffer,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  options?: { ocrWorker?: any }
+  options?: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ocrWorker?: any;
+    /** Called every few pages of an OCR run with the units finished so far, so text can appear as it is read. */
+    onProgress?: (finished: ChapterUnit[], pagesDone: number, totalPages: number) => Promise<void>;
+  }
 ): Promise<ChapterGraph> {
   // pdfjs-dist v4 ships ESM only (no CJS build) — dynamic import is the
   // standard CJS->ESM interop, since this project's backend targets
@@ -317,6 +327,7 @@ export async function indexPdf(
         text: normalizePageText(text),
       });
       order += 1;
+      if (options?.ocrWorker && options.onProgress) await options.onProgress(units, Math.min(endPageExclusive - 1, pageCount), pageCount);
     }
   } else {
     // No bookmarks at all (common for scanned PDFs) — one unit per page,
@@ -335,6 +346,9 @@ export async function indexPdf(
         textAnchors: generateTextAnchors(normalizeText(text)),
         text: normalizePageText(text),
       });
+      if (options?.ocrWorker && options.onProgress && pageNumber % OCR_PROGRESS_EVERY_PAGES === 0) {
+        await options.onProgress(units, pageNumber, pageCount);
+      }
     }
   }
 

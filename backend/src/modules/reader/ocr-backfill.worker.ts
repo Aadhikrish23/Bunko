@@ -29,9 +29,14 @@ export function startOcrBackfillWorker(): Worker<OcrBackfillJobData> {
 // (e.g. the same scanned edition opened again before OCR finishes)
 // de-duplicates for free rather than queuing redundant OCR runs.
 export async function enqueueOcrBackfill(editionId: string): Promise<void> {
-  await ocrBackfillQueue.add(
-    'ocr-backfill',
-    { editionId },
-    { jobId: `ocr-backfill-${editionId}`, removeOnComplete: 20, removeOnFail: 20 },
-  );
+  const jobId = `ocr-backfill-${editionId}`;
+  // A finished or failed job still holds its id (the last 20 are kept), which would make this a
+  // silent no-op for an edition that needs another run; only a waiting or running one is left alone.
+  const previous = await ocrBackfillQueue.getJob(jobId);
+  if (previous) {
+    const state = await previous.getState();
+    if (state !== 'completed' && state !== 'failed') return;
+    await previous.remove();
+  }
+  await ocrBackfillQueue.add('ocr-backfill', { editionId }, { jobId, removeOnComplete: 20, removeOnFail: 20 });
 }

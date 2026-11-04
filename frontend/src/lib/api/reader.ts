@@ -59,5 +59,7 @@ export function useChapters(editionId: string | undefined) {
       ),
     enabled: Boolean(editionId),
     staleTime: 5 * 60 * 1000, // chapter text doesn't change once indexed
+    // ...except a scanned book still being read into text: pick up the new pages as they come.
+    refetchInterval: (query) => (query.state.data?.ocr?.status === 'running' ? 30_000 : false),
   });
 }
