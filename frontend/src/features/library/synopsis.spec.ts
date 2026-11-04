@@ -45,3 +45,18 @@ test.describe('cleanSynopsis (R2-27)', () => {
     expect(cleanSynopsis(`${story} 2 * 3 * 4 stays maths.`)).toBe(`${story} 2 * 3 * 4 stays maths.`);
   });
 });
+
+test.describe('cleanSynopsis, round 19', () => {
+  const story = "Piranesi's house is no ordinary building: its rooms are infinite, its corridors endless, its walls lined with thousands upon thousands of statues, each one different from all the others.";
+
+  test('a tagline about the author, a review quote and a magazine name are all dropped', () => {
+    const raw = `The spectacular new novel from the bestselling author of JONATHAN STRANGE & MR NORRELL, 'one of our greatest living authors' NEW YORK MAGAZINE ______ ${story}`;
+    expect(cleanSynopsis(raw)).toBe(story);
+  });
+
+  test('a film tie-in banner and its cast list are dropped', () => {
+    const dune = 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides, heir to a noble family tasked with ruling an inhospitable world where the only thing of value is the spice melange.';
+    const raw = `MAJOR MOTION PICTURE directed by Denis Villeneuve, starring Timothée Chalamet, Zendaya, Jason Momoa, Oscar Isaac, Rebecca Ferguson, and Javier Bardem. ${dune}`;
+    expect(cleanSynopsis(raw)).toBe(dune);
+  });
+});

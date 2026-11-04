@@ -64,7 +64,9 @@ export function positionToPagePoint(position: string, index: EditionIndex | null
     const spineIndex = cfiSpineIndex(position);
     const unit =
       index.byStructuralId.get(position) ?? (spineIndex !== null ? index.byOrder.get(spineIndex) : undefined);
-    return unit ? unit.charsBefore / ESTIMATED_CHARS_PER_PAGE : null;
+    if (unit) return unit.charsBefore / ESTIMATED_CHARS_PER_PAGE;
+    // A session logged by hand ("pages 10 to 50") gives plain page numbers, which count as they are.
+    return parsePageNumber(position);
   }
 
   const page = parsePageNumber(position);

@@ -14,6 +14,11 @@ test.describe('fuzzyMatches', () => {
     expect(fuzzyMatches('klaara', 'Klara and the Sun')).toBe(true);
   });
 
+  test('two swapped letters count as one slip', () => {
+    expect(fuzzyMatches('tolkein', 'The Hobbit', 'J.R.R. Tolkien')).toBe(true);
+    expect(fuzzyMatches('pirenasi', 'Piranesi')).toBe(true);
+  });
+
   test('does not match unrelated books, and short words must be exact', () => {
     expect(fuzzyMatches('dune', 'Piranesi', 'Susanna Clarke')).toBe(false);
     expect(fuzzyMatches('piranesy dune', 'Piranesi', 'Susanna Clarke')).toBe(false);

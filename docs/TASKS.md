@@ -1326,8 +1326,17 @@ Depends on: T-126
 - [x] Catalogue search: every optional lookup is capped, Open Library is retried once, fallback-only answers are cached for 90 s, essays about a book and author-less duplicates are dropped, the earliest year wins (and a recent stored year is re-checked once)
 - [x] Synopsis cleaner trims award lines, film tie-ins and review-quote walls; reader panels close each other; shelf chips tick at once; sort direction labels name the real order; the shelf filter forgives typos; the session-saved line fades
 
-### T-128 — Black-box round 19
+### T-128 — Black-box round 19 fixes (scores 8/6/6/8/6/7/8/5/9/5, overall 7)
 Depends on: T-127
+
+- [x] Assistant: a pronoun is never added as a book, "it" after a clause is the book that clause named, "favourite it", several books onto a brand-new shelf in one message, a reason after a command is ignored, "get rid of X", "undo all that, ...", two questions in one message, trilogy/sequel questions
+- [x] Statistics and journal: pages logged by hand count (any format) and show as "p. N"
+- [x] Catalogue search answered within 12 s (a typo gets the main catalogue's second try before the others are asked); ai-service gives a short passage a short patience per model
+- [x] Shelves: the title sort ignores leading articles again (a lost regex backslash had broken it; tests added), a picked sort keeps its order on every rack, swapped letters count as one typo in filters
+- [x] Synopsis taglines and film-cast banners trimmed; stale selection popup closed on chapter change; page locked behind dialogs
+
+### T-129 — Black-box round 20
+Depends on: T-128
 
 - [ ] Run the next round; every module must score at least 8
 

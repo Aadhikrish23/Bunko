@@ -24,9 +24,9 @@ function mockWork(overrides: Partial<Work> & { id: string }): Work {
 }
 
 test.describe('sortWorksForOption', () => {
-  test('title sorts alphabetically', () => {
-    const works = [mockWork({ id: 'b', title: 'Six of Crows' }), mockWork({ id: 'a', title: 'A Study in Scarlet' })];
-    expect(sortWorksForOption(works, 'title').map((w) => w.id)).toEqual(['a', 'b']);
+  test('title sorts alphabetically, leaving out a leading article', () => {
+    const works = [mockWork({ id: 'a', title: 'A Study in Scarlet' }), mockWork({ id: 'b', title: 'Six of Crows' }), mockWork({ id: 'c', title: 'The Hobbit' })];
+    expect(sortWorksForOption(works, 'title').map((w) => w.id)).toEqual(['c', 'b', 'a']);
   });
 
   test('author sorts by the first listed author', () => {
@@ -77,5 +77,15 @@ test.describe('sortWorksForOption', () => {
       mockWork({ id: 'five', rating: 5 }),
     ];
     expect(sortWorksForOption(works, 'rating').map((w) => w.id)).toEqual(['five', 'three', 'unrated']);
+  });
+});
+
+test.describe('titleSortKey', () => {
+  test('a leading article does not count, and a title that merely starts with one does', async () => {
+    const { titleSortKey } = await import('./shelf-sort');
+    expect(titleSortKey('The Lantern Keeper')).toBe('Lantern Keeper');
+    expect(titleSortKey('A Little Life')).toBe('Little Life');
+    expect(titleSortKey('Anathem')).toBe('Anathem');
+    expect(titleSortKey('Theory of Everything')).toBe('Theory of Everything');
   });
 });

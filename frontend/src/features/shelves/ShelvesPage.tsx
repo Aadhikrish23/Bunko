@@ -522,6 +522,7 @@ export function ShelvesPage() {
             isWideViewport={isWideViewport}
             cabinetWidth={cabinetWidth}
             sortSignal={sortSignal}
+            initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}
             drag={drag}
             onDragStartWork={setDrag}
             onDragEndWork={() => setDrag(null)}
@@ -544,6 +545,7 @@ export function ShelvesPage() {
           isWideViewport={isWideViewport}
           cabinetWidth={cabinetWidth}
           sortSignal={sortSignal}
+          initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}
           drag={drag}
           onDragStartWork={setDrag}
           onDragEndWork={() => setDrag(null)}

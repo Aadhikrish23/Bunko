@@ -42,7 +42,7 @@ function surnameKey(author: string | undefined): string {
 
 /** "The Hobbit" files under H: a leading article doesn't count. */
 export function titleSortKey(title: string): string {
-  return title.trim().replace(/^(the|a|an)s+/i, '');
+  return title.trim().replace(/^(the|a|an)\s+/i, '');
 }
 
 export function sortWorksForOption(works: Work[], option: SortOption): Work[] {

@@ -13,7 +13,7 @@ import { listJoin, norm } from '../text/match';
 
 /** Words that ask about a book itself. ("Who wrote X" is a fact the library holds, so the library answers it.) */
 const BOOK_TALK =
-  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what\b[^.?!]{0,60}\b(?:is|are|was|its|it's) about\b|what do you (?:know|think)|summar(?:y|iz\w*|is\w*)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
+  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what\b[^.?!]{0,60}\b(?:is|are|was|its|it's) about\b|what do you (?:know|think)|summar(?:y|iz\w*|is\w*)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|(?:first|second|third|last|next) (?:book |one )?(?:in|of)\b|trilog|duology|sequel|prequel|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
 
 /** Questions about the reader's own records, which the library answers (or the planner handles). */
 const ABOUT_MY_LIBRARY =

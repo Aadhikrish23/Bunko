@@ -36,6 +36,7 @@ const metadata: ToolCapability[] = [
     book,
     { name: 'rating', type: 'number', required: false },
     { name: 'reviewText', type: 'string', required: false },
+    { name: 'favourite', type: 'boolean', required: false },
   ]),
   meta('delete_review', "Deletes the reader's rating and review of a book", ['Book'], [book]),
   meta('add_note', 'Adds a note to a book', ['Book'], [book, { name: 'content', type: 'string', required: true }]),
@@ -118,6 +119,7 @@ function buildInput(step: ExecutionStep): Record<string, unknown> | undefined {
         bookId: bookId(),
         rating: rating === undefined || rating === null || rating === '' ? undefined : Number(rating),
         reviewText: text('reviewText'),
+        favourite: get('favourite', 'Boolean') === true ? true : undefined,
       };
     }
     case 'add_note':

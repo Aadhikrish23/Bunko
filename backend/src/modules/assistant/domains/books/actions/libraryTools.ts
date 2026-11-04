@@ -80,6 +80,10 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
   async execute(input: { bookName: string; status?: string }, context: AIToolContext): Promise<AIToolResult<BookResult>> {
     const asked = (input.bookName || '').trim();
     if (!asked) return this.failure('Which book should I add?');
+    // "it", "this", "that one" is the book just talked about, never a title to look up.
+    if (/^(?:it|this|that|them|those|these|this one|that one|the book|this book|that book)$/i.test(asked.replace(/[.!?]+$/, ''))) {
+      return this.failure("I'm not sure which book you mean by that. Tell me its title and I'll do it.");
+    }
 
     // Already on their shelves, perhaps under a typo or without the article: say so, never add a second copy.
     const owned = await loadLibrary(context.userId);

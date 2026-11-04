@@ -932,6 +932,10 @@ export function FlowReaderPage() {
   useEffect(() => {
     if (showSettingsDrawer || showTranslatePanel || assistantOpen) setActiveSelection(null);
   }, [showSettingsDrawer, showTranslatePanel, assistantOpen]);
+  // Going to another chapter leaves the old chapter's selection popup behind otherwise.
+  useEffect(() => {
+    setActiveSelection(null);
+  }, [currentStructuralId]);
 
   // A drag can end anywhere (below the page, over the counter); the selection is the page's all the same.
   const mouseUpRef = useRef<(event: MouseEvent) => void>(() => undefined);
@@ -1207,9 +1211,9 @@ export function FlowReaderPage() {
             cursor: 'pointer',
             // A note shows as a thick dotted underline, a saved quote as a double one; a plain highlight has neither.
             ...(run.mark.note
-              ? { textDecoration: 'underline dotted', textDecorationThickness: 2, textUnderlineOffset: 3 }
+              ? { textDecoration: 'underline dotted', textDecorationSkipInk: 'none', textDecorationThickness: 2, textUnderlineOffset: 3 }
               : run.mark.quote
-                ? { textDecoration: 'underline double', textUnderlineOffset: 3 }
+                ? { textDecoration: 'underline double', textDecorationSkipInk: 'none', textUnderlineOffset: 3 }
                 : {}),
           }}
         >

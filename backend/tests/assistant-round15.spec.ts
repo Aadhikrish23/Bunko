@@ -157,3 +157,36 @@ test.describe('round 18: compound notes, ok + a command, undo with a reason, "su
     expect(chapterSummaryAsk('ok turned it on, try summarizing chapter 2 of the lantern keeper again pls, nothing past it')).toEqual({ chapter: 2 });
   });
 });
+
+test.describe('round 19: "it" after a clause, new shelf with books, favourites, reasons', () => {
+  const titles = ['Circe', 'The Hobbit', 'Klara and the Sun', 'The Monsoon Letters Zine', 'Piranesi'];
+  const run = (m: string, shelves: string[] = []) => parseCommands(normalizeSlang(m), titles, shelves);
+
+  test('"rate it ... and note that ..." after "finished X" is about X', () => {
+    const intents = run('finsihed circe, rate it 4 stars and note that the ending made me cry');
+    expect(intents?.map((i) => i.type)).toEqual(['SetStatus', 'RateBook', 'AddNote']);
+    expect(intents?.every((i) => i.targets[0]?.name.toLowerCase() === 'circe')).toBe(true);
+  });
+
+  test('books onto a brand-new shelf: the shelf is made, then each book goes on it, and a reason is ignored', () => {
+    const intents = run("put the hobit and klara on a new shelf called book club, then mark klara as dnf'd bc it was too slow");
+    expect(intents?.map((i) => i.type)).toEqual(['CreateShelf', 'OrganizeShelf', 'OrganizeShelf', 'SetStatus']);
+  });
+
+  test('"favourite it" is a favourite on the book just named, not a comment or a book called it', () => {
+    const intents = run('just finished the hobbit! 5 stars, favourite it, and move it back to comfort reads', ['Comfort Reads']);
+    expect(intents?.map((i) => i.type)).toEqual(['SetStatus', 'RateBook', 'RateBook', 'OrganizeShelf']);
+    expect(intents?.[3]?.targets.map((t) => t.name)).toContain('the hobbit');
+  });
+
+  test('"get rid of X, dont need it" removes X', () => {
+    const intents = run('can you get rid of the monsoon letters zine, dont need it');
+    expect(intents?.map((i) => i.type)).toEqual(['RemoveBook']);
+    expect(intents?.[0]?.targets[0]?.name).toBe('the monsoon letters zine');
+  });
+
+  test('undo with "all that" and a reason; a trilogy question is book talk', () => {
+    expect(UNDO_ASK.test('undo all that, you added a random book i never mentioned')).toBe(true);
+    expect(isBookTalk('is the fifth season by jemisin the first book of a trilogy?')).toBe(true);
+  });
+});

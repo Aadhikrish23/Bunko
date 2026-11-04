@@ -35,6 +35,8 @@ interface ShelfSectionProps {
   isWideViewport: boolean;
   cabinetWidth: number;
   sortSignal: SortSignal | null;
+  /** The arrangement the page says is active: a shelf with no order of its own yet starts in it. */
+  initialSort?: { option: SortOption; descending: boolean } | null;
   drag: ShelfDrag | null;
   onDragStartWork: (drag: ShelfDrag) => void;
   onDragEndWork: () => void;
@@ -60,6 +62,7 @@ export function ShelfSection({
   isWideViewport,
   cabinetWidth,
   sortSignal,
+  initialSort,
   drag,
   onDragStartWork,
   onDragEndWork,
@@ -103,6 +106,18 @@ export function ShelfSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortSignal]);
 
+  // The page names an arrangement ("Title, A → Z"); a shelf that has no order of its own yet starts in it, so the label is true.
+  const noOrderYet = order.length === 0 && !hasLocalOrder;
+  const settled = !shelfId || !arrangementQuery.isLoading;
+  const savedOnServer = (arrangementQuery.data?.workIds?.length ?? 0) > 0;
+  useEffect(() => {
+    if (!initialSort || !noOrderYet || !settled || savedOnServer || works.length < 2) return;
+    const sorted = sortWorksForOption(works, initialSort.option);
+    if (initialSort.descending) sorted.reverse();
+    persistOrder(sorted.map((w) => w.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noOrderYet, settled, savedOnServer, works.length]);
+
   const orderedWorks = useMemo(() => sortWorksByOrder(works, order), [works, order]);
 
   const lowerQuery = query.trim().toLowerCase();
@@ -116,7 +131,9 @@ export function ShelfSection({
     [cabinetWidth, viewMode, isWideViewport],
   );
   const racks = useMemo(() => {
-    const groups = groupWorksForShelf(visibleWorks);
+    // With an arrangement picked (Title, Date added...) the books stand in that order on every rack; with none, they
+    // are grouped by series and genre the way a physical bookcase would be.
+    const groups = initialSort ? [] : groupWorksForShelf(visibleWorks);
     if (groups.length <= 1) {
       return chunkWorks(visibleWorks, booksPerRack).map((rackWorks) => ({ label: null as string | null, works: rackWorks }));
     }
@@ -126,7 +143,7 @@ export function ShelfSection({
         works: rackWorks,
       })),
     );
-  }, [visibleWorks, booksPerRack]);
+  }, [visibleWorks, booksPerRack, initialSort]);
 
   const draggedWorkId = drag?.workId ?? null;
   // A book picked up from a different row: dropping it here moves it onto this shelf.

@@ -461,7 +461,7 @@ async function searchOpenLibrary(query: string, targetLang?: string): Promise<Me
   const byTitle = await titleSearch;
   const general = await Promise.race([
     generalSearch,
-    new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), byTitle.length > 0 ? 1_200 : 8_000)),
+    new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), byTitle.length > 0 ? 1_200 : 5_000)),
   ]);
   const seen = new Set<string>();
   return [...byTitle, ...general].filter((c) => {
@@ -488,6 +488,8 @@ async function searchOpenLibraryBy(param: 'q' | 'title', query: string, targetLa
     } catch (err) {
       logger.warn({ err }, 'Open Library request failed');
       response = null;
+      // A request that timed out would only time out again; one that was dropped is worth a second try.
+      if (err instanceof Error && err.name === 'TimeoutError') break;
     }
   }
   if (!response?.ok) return [];
@@ -1377,14 +1379,15 @@ async function translateQuery(query: string, targetLang?: string): Promise<strin
 
 // How long each optional lookup may hold a search up. A search that finds nothing used to wait on every one of them
 // in turn; now none holds it past these.
-const UNIVERSE_BUDGET_MS = 5_000;
+const UNIVERSE_BUDGET_MS = 3_500;
 const FALLBACK_BUDGET_MS = 4_500;
 
 function withinMs<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([work, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
 }
 
-async function executeWaterfallSearch(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
+/** `lean`: a second try at a mistyped query asks only the main catalogue; the franchise and fallback catalogues already had their turn. */
+async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean = false): Promise<MetadataCandidate[]> {
   // With no paid provider configured, Open Library is the answer for almost every search, so it
   // starts now, alongside the franchise check below, instead of waiting for it (a search was
   // spending several seconds on that check before Open Library was even asked).
@@ -1398,7 +1401,7 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string): Pro
 
   // Tier 0: Universe / franchise check (e.g. "grishaverse", "camp half-blood", etc.)
   try {
-    const universeCandidates = await withinMs(searchUniverseWorks(trimmed), UNIVERSE_BUDGET_MS, []);
+    const universeCandidates = lean ? [] : await withinMs(searchUniverseWorks(trimmed), UNIVERSE_BUDGET_MS, []);
     if (universeCandidates.length >= 3) {
       const mapped = universeCandidates.map((c) => ({
         ...c,
@@ -1456,6 +1459,18 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string): Pro
     }
   } catch (err) {
     logger.warn({ err }, 'Open Library search failed; falling back to Wikipedia');
+  }
+
+  if (lean) return [];
+
+  // Nothing at all from the main catalogue for several words usually means a typo it cannot forgive
+  // ("left hand of darknes"): the rest of the title finds the book, and is far quicker than asking
+  // every other catalogue first. What comes back is still judged against what was typed.
+  const words = trimmed.split(/\s+/);
+  if (words.length >= 3) {
+    const shorter = words.slice(0, -1).join(' ');
+    const near = await withinMs(searchOpenLibrary(shorter, targetLang).catch(() => [] as MetadataCandidate[]), 5_000, []);
+    if (tidyResults(trimmed, rankByTitleMatch(trimmed, near, 'English')).length > 0) return enrichMissingCovers(near);
   }
 
   // Tiers 4-6 together. They are all fallbacks for a book Open Library did not know, and asking them one after
@@ -1524,15 +1539,22 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
       // fall through to a fresh search
     }
   }
-  const results = await searchBookMetadataUncached(trimmed, targetLang);
-  // Answers that came only from the fallback catalogues mean the main one was not answering: keep those briefly,
-  // so a bad moment is not served back for an hour.
-  const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover'].includes(c.externalSource));
-  if (results.length > 0) {
-    await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
-  }
-  return results;
+  // The reader waits at most SEARCH_DEADLINE_MS; a search still running after that finishes in the background and
+  // fills the cache, so asking again is instant.
+  const work = searchBookMetadataUncached(trimmed, targetLang).then(async (results) => {
+    // Answers that came only from the fallback catalogues mean the main one was not answering: keep those briefly,
+    // so a bad moment is not served back for an hour.
+    const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover'].includes(c.externalSource));
+    if (results.length > 0) {
+      await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
+    }
+    return results;
+  });
+  work.catch((err) => logger.warn({ err }, 'Catalogue search failed'));
+  return withinMs(work, SEARCH_DEADLINE_MS, []);
 }
+
+const SEARCH_DEADLINE_MS = 12_000;
 
 async function searchBookMetadataUncached(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
 
@@ -1573,7 +1595,7 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
   const shorter = trimmed.split(/\s+/).slice(0, -1).join(' ');
   const retry: MetadataCandidate[] = [];
   const seenRetry = new Set<string>();
-  for (const c of await executeWaterfallSearch(shorter, targetLang)) {
+  for (const c of await executeWaterfallSearch(shorter, targetLang, true)) {
     const key = `${c.title.toLowerCase()}-${(c.authors || []).join(',').toLowerCase()}`;
     if (!seenRetry.has(key)) {
       seenRetry.add(key);

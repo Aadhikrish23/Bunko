@@ -76,6 +76,7 @@ test.describe('journal position labels', () => {
   test('pages and typed positions', () => {
     expect(positionLabel('42', 'PDF', [])).toBe('p. 42');
     expect(positionLabel('p. 112', 'PHYSICAL', [])).toBe('p. 112');
+    expect(positionLabel('p. 50', 'EPUB', units)).toBe('p. 50');
     expect(positionLabel('unknown-id', 'EPUB', units)).toBeNull();
     expect(positionLabel(null, 'EPUB', units)).toBeNull();
   });

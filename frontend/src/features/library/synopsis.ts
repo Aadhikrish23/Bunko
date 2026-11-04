@@ -43,8 +43,9 @@ function stripPressQuote(text: string): string {
   return rest;
 }
 
-const ACCOLADE_LEAD = /^(?:winners? of|finalists? for|shortlisted for|longlisted for|nominated for|now a (?:major )?(?:motion picture|netflix|hbo|tv|film)|soon to be (?:a|an)\b|a major motion picture|the (?:major )?motion picture)\b/i;
-const FILM_LEAD = /^(?:(?:the\s+)?picture\s+)?(?:directed by|starring)\b/i;
+const ACCOLADE_LEAD = /^(?:winners? of|finalists? for|shortlisted for|longlisted for|nominated for|now a (?:major )?(?:motion picture|netflix|hbo|tv|film)|soon to be (?:a|an)\b|a major motion picture|the (?:major )?motion picture|the (?:\w+\s+){0,2}new (?:novel|book)\b|the (?:#?1\s+)?(?:international\s+|worldwide\s+)?bestsell)\b/i;
+// Optionally behind a shouted banner ("MAJOR MOTION PICTURE directed by ...").
+const FILM_LEAD = /^(?:\p{Lu}[\p{Lu}'’-]*\s+){0,4}(?:(?:[Tt]he\s+)?(?:PICTURE|[Pp]icture)\s+)?(?:[Dd]irected by|[Ss]tarring)\b/u;
 
 /** An opening award line or film tie-in ("Winner of the 2021 Prize A SUNDAY TIMES BESTSELLER", "PICTURE directed by ... starring ..."). */
 function stripAccolade(text: string): string {
@@ -53,7 +54,8 @@ function stripAccolade(text: string): string {
   const tokens = text.split(/\s+/);
   const isCaps = (t: string | undefined) => Boolean(t) && /^\p{Lu}{2,}/u.test(t!) && CAPS_TOKEN.test(t!);
   // Up to a shouted banner that follows, an ellipsis, or the end of the first sentence.
-  let cut = tokens.findIndex((t, i) => i > 0 && isCaps(t) && isCaps(tokens[i + 1]));
+  // (A film banner's own caps are part of what goes, so only a later banner ends it.)
+  let cut = tokens.findIndex((t, i) => i > (film ? 3 : 0) && isCaps(t) && isCaps(tokens[i + 1]));
   const stop = tokens.findIndex((t, i) => i > 0 && (/(?:…|\.\.\.)$/.test(t) || (/[.!?]["”’]?$/.test(t) && /^\p{Lu}/u.test(tokens[i + 1] ?? ''))));
   if (stop >= 0 && (cut < 0 || stop < cut)) cut = stop + 1;
   return cut > 0 ? tokens.slice(cut).join(' ') : text;

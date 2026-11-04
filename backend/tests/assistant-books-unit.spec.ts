@@ -183,7 +183,7 @@ test.describe('plain commands', () => {
     expect(shape('finished circe, 4 stars and put it on comfort reads')).toEqual([
       ['SetStatus', ['circe'], ['FINISHED']],
       ['RateBook', ['circe'], [4]],
-      ['OrganizeShelf', ['Comfort Reads', 'it'], []],
+      ['OrganizeShelf', ['Comfort Reads', 'circe'], []],
     ]);
     expect(shape('put piranesi on hold')).toEqual([['SetStatus', ['piranesi'], ['on hold']]]);
     expect(shape('add a guide to the galaxy')).toEqual([['AddBook', ['a guide to the galaxy'], []]]);

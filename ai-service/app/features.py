@@ -249,6 +249,7 @@ def chapter_summary(title: str, chapter_label: str, text: str, llm: Llm) -> dict
         system=prompts.CHAPTER_SUMMARY_SYSTEM,
         prompt=prompts.chapter_summary_prompt(title, chapter_label, text),
         max_tokens=2_000,
+        timeout=45.0,
     )
     return {"summary": prompts.unescape(summary).strip(), "model": llm.model}
 
@@ -260,7 +261,9 @@ def translate(text: str, target_language: str, llm: Llm) -> dict[str, Any]:
         translated = llm.generate_text(
             system=prompts.TRANSLATE_SYSTEM,
             prompt=prompts.translate_prompt(text, target_language),
-            timeout=TRANSLATION_READ_TIMEOUT,
+            # A paragraph is not given a chapter's patience: a model that has not answered in this long is
+            # slow today, and the next one is tried sooner.
+            timeout=min(TRANSLATION_READ_TIMEOUT, 15.0 + len(text) / 40.0),
             translation=True,
         )
         result = prompts.unescape(translated).strip()

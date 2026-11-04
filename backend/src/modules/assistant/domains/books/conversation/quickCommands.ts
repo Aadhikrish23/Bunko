@@ -112,6 +112,14 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:create|make|start|add)\s+(?:a\s+)?(?:new\s+)?shelf\s+(?:called|named)\s+(.+)$/i))) {
     return [intent(BookIntent.CreateShelf, [shelfT(clean(m[1]!))])];
   }
+  // "put the hobbit and klara on a new shelf called book club": the shelf is made, then the books go on it.
+  if ((m = text.match(/^(?:please\s+)?(?:put|add|move|shelve|file|stick)\s+(.+?)\s+(?:on|onto|to|in|into)\s+(?:a\s+)?new\s+(?:shelf|list|collection)\s+(?:called|named)\s+(.+)$/i))) {
+    const shelfName = clean(m[2]!);
+    return [
+      intent(BookIntent.CreateShelf, [shelfT(shelfName)]),
+      ...splitBookList(m[1]!, ownedTitles).map((book) => intent(BookIntent.OrganizeShelf, [shelfT(shelfName), bookT(clean(book))])),
+    ];
+  }
   // "put piranesi on winter tbr": a shelf the reader has, by its exact name, is a shelf even when its name reads like a
   // status ("tbr", "finished", "reading"). Checked before anything reads the words as a status.
   if ((m = text.match(/^(?:please\s+)?(?:put|add|move|shelve|file|stick)\s+(.+?)\s+(?:on|onto|to|in|into|under)\s+(?:my\s+|the\s+)?(.+?)(?:\s+shelf)?$/i))) {
@@ -148,6 +156,9 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:add\s+(?:a\s+)?note|note)\s+(?:for|on|to|about)\s+(.+?)\s*:\s*(.+)$/i))) {
     return [intent(BookIntent.AddNote, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Text, value: m[2]!.trim() }])];
   }
+  if ((m = text.match(/^(?:please\s+)?(?:favou?rite|star)\s+(.+)$/i)) || (m = text.match(/^(?:please\s+)?(?:mark|make|set)\s+(.+?)\s+(?:as\s+)?(?:a\s+)?favou?rite$/i))) {
+    return [intent(BookIntent.RateBook, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Boolean, value: true }])];
+  }
   if ((m = text.match(/^(?:please\s+)?(?:delete|remove|clear)\s+(?:my\s+)?(?:review|rating)\s+(?:of|for|on)\s+(.+)$/i))) {
     return [intent(BookIntent.DeleteReview, [bookT(clean(m[1]!))])];
   }
@@ -165,11 +176,11 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
       ]),
     ];
   }
-  if ((m = text.match(/^(?:please\s+)?(?:remove|delete)\s+(.+?)(?:\s+from\s+(?:my\s+)?library)?$/i)) && !/\b(review|rating|note|shelf)\b/i.test(text)) {
-    return [intent(BookIntent.RemoveBook, [bookT(clean(m[1]!))])];
+  if ((m = text.match(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:remove|delete|get rid of)\s+(.+?)(?:\s+from\s+(?:my\s+)?library)?$/i)) && !/\b(review|rating|note|shelf)\b/i.test(text)) {
+    return [intent(BookIntent.RemoveBook, [bookT(clean(m[1]!.replace(/,\s*(?:i\s+)?(?:don'?t|do not|no longer)\b.*$/i, '')))])];
   }
   if ((m = text.match(/^(?:please\s+)?(?:mark|set|move)\s+(.+?)\s+(?:as|to)\s+(.+)$/i))) {
-    const raw = m[2]!;
+    const raw = m[2]!.replace(/\s+(?:because|since)\b.*$/i, '');
     const status = toStatus(raw);
     if (status || isPausedWord(raw)) return [intent(BookIntent.SetStatus, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Status, value: status ?? raw }])];
   }
@@ -202,6 +213,11 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
       .sort((a, b) => b.key.length - a.key.length)[0];
     // "finished dune and circe": the other book after the "and" is not trailing words to drop.
     if (ownedLead && !/^and\s/i.test(said.slice(ownedLead.key.length).trim())) rest = ownedLead.t;
+    let favourite = false;
+    if (comment && FAVOURITE_IT.test(comment)) {
+      favourite = true;
+      comment = comment.replace(FAVOURITE_IT, '').trim() || undefined;
+    }
     const status = toStatus(verb.replace(/^'m /, ''));
     if (!status) return undefined;
     const out = [
@@ -218,6 +234,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
         ]),
       );
     }
+    if (favourite) out.push(intent(BookIntent.RateBook, [bookT(clean(rest))], [{ type: IntentParameterType.Boolean, value: true }]));
     return out;
   }
   if ((m = text.match(/^(?:please\s+)?(?:add|save|track)\s+(.+?)(?:\s+to\s+(?:my\s+)?(?:library|want to read list|reading list|list))?$/i)) && !/\bshelf\b/i.test(text)) {
@@ -249,7 +266,14 @@ export function splitClauses(message: string): string[] {
 // title + "to it"). Resolved deterministically here instead, with
 // cross-clause state parseSingle doesn't have.
 // "make a note that dana's first trip back is brutal": the note is about the book the clause before it named.
-const NOTE_THAT = /^(?:please\s+)?(?:make|add|leave|write|jot down|save)\s+(?:a\s+)?note\s+(?:that|saying|:)\s*(.+)$/i;
+const NOTE_THAT = /^(?:please\s+)?(?:(?:make|add|leave|write|jot down|save)\s+(?:a\s+)?)?note\s+(?:that|saying|:)\s*(.+)$/i;
+
+// A reason tacked on after a command ("... dont need it", "because it was too slow") is not a command.
+const JUST_A_REASON = /^(?:because\b.*|(?:i\s+)?(?:don'?t|do not|no longer) (?:need|want|like) (?:it|that|this|them)(?: anymore)?|it(?: was|'s| is) (?:too |so |really )?\w+(?: \w+)?|loved it|hated it)$/i;
+
+const PRONOUN_BOOK = /^(?:it|this|that|this one|that one|them)(?: back)?$/i;
+
+const FAVOURITE_IT = /(?:^|[,;]\s*)(?:and\s+)?favou?rite\s+(?:it|this|that)\b[\s,]*/i;
 
 const ADD_TO_IT = /^(?:please\s+)?(?:put|add|move|shelve|file)\s+(.+?)\s+(?:on it|onto it|to it|in it|into it|under it)\.?$/i;
 
@@ -272,8 +296,14 @@ export function parseCommands(message: string, ownedTitles: string[] = [], shelf
       out.push(intent(BookIntent.OrganizeShelf, [shelfT(lastCreatedShelf), bookT(clean(addToIt[1]!))]));
       continue;
     }
+    if (out.length > 0 && JUST_A_REASON.test(clean(clause))) continue;
     const parsed = parseCommand(clause, ownedTitles, shelfNames);
     if (!parsed) return undefined;
+    // "rate it 4 stars" after "finished circe": "it" is the book the clause before it named.
+    const lastBook = [...out].reverse().flatMap((i) => i.targets).find((t) => t.type === IntentTargetType.Book && !PRONOUN_BOOK.test(t.name))?.name;
+    if (lastBook) {
+      for (const i of parsed) i.targets = i.targets.map((t) => (t.type === IntentTargetType.Book && PRONOUN_BOOK.test(t.name) ? { ...t, name: lastBook } : t));
+    }
     out.push(...parsed);
     const created = parsed.find((i) => i.type === BookIntent.CreateShelf);
     if (created) lastCreatedShelf = created.targets.find((t) => t.type === IntentTargetType.Collection)?.name;

@@ -341,3 +341,15 @@ test.describe('GET /statistics/trends (T-055)', () => {
     expect(allTime.totals).toMatchObject({ minutesRead: 45, sessions: 2 });
   });
 });
+
+test.describe('pages logged by hand on an EPUB (round 19)', () => {
+  test('"p. 10" to "p. 50" is forty pages even though EPUB pages are otherwise estimated', async () => {
+    const { estimatePagesBySession } = await import('../src/modules/statistics/progress');
+    const index = { format: 'EPUB' as const, byStructuralId: new Map(), byOrder: new Map() };
+    const result = estimatePagesBySession(
+      [{ id: 's1', copyId: 'c1', startTime: new Date('2026-11-02T10:00:00Z'), startPosition: 'p. 10', endPosition: 'p. 50' }],
+      new Map([['c1', index]]),
+    );
+    expect(result.get('s1')).toBe(40);
+  });
+});

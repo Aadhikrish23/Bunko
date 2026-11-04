@@ -78,7 +78,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // "read dune for 20 mins yesterday": a session can only be logged in the Journal; say so, don't guess a status.
   // Only that part of the message: "finished circe, 5 stars. also read 40 mins of the hobbit" still does the first part.
   if (asksToLogSession(message)) {
-    const note = 'I can’t log a reading session from here yet: add it in the Journal with “Log a session”.';
+    const note = 'I can’t log a reading session from here yet: add it in the Journal with “Log reading”.';
     const rest = message.replace(/(?:[.;,]\s*|\s+)(?:and\s+|also\s+|plus\s+)*(?:read|reading|spent)\b[^.?!]*?\b\d+(?:\.\d+)?\s*(?:min|mins|minutes|hr|hrs|hours?)\b[^.?!]*$/i, '').trim();
     if (!rest || rest === message.trim() || asksToLogSession(rest)) return reply(`${note} Start a session from the book’s page, or tell me what else you’d like done.`);
     requestContext.rawMessage = rest;
@@ -86,6 +86,16 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     return inner.kind === 'reply'
       ? { ...inner, response: { ...inner.response, message: `${inner.response.message}\n\n${note}` } }
       : { ...inner, notice: `${inner.notice ?? ''}${note}\n\n` };
+  }
+
+  // Two questions in one message ("is it a trilogy? and who wrote piranesi"): each is answered, one after the other.
+  const twoQuestions = /^(.{6,}?\?)\s*(?:and\s+|also\s+)?((?:who|what|when|where|why|how|which|is|are|was|does|did|do|can)\b[^?]{4,}\??)$/i.exec(message.trim());
+  if (twoQuestions && !EXPLICIT_ACTION.test(message)) {
+    const first = await preRoute({ userId, requestId, message: twoQuestions[1]!, client, session, requestContext: { ...requestContext, rawMessage: twoQuestions[1]! }, model });
+    const second = await preRoute({ userId, requestId, message: twoQuestions[2]!, client, session, requestContext: { ...requestContext, rawMessage: twoQuestions[2]! }, model });
+    if (first.kind === 'reply' && second.kind === 'reply') {
+      return reply(`${first.response.message}\n\n${second.response.message}`);
+    }
   }
 
   // "remove the Winter tbr shelf": a shelf, not a book. Deleting one is done from the Shelves page.

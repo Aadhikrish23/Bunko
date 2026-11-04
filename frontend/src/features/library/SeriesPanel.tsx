@@ -18,7 +18,7 @@ const MAX_SIBLINGS = 8;
 function distinctSiblings(siblings: SeriesSibling[]): SeriesSibling[] {
   const byTitle = new Map<string, SeriesSibling>();
   for (const sibling of siblings) {
-    const key = sibling.title.toLowerCase().replace(/[^p{L}p{N}]+/gu, ' ').trim();
+    const key = sibling.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const kept = byTitle.get(key);
     if (!kept || (!kept.inLibrary && sibling.inLibrary)) byTitle.set(key, sibling);
   }

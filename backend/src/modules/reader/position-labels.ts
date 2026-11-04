@@ -30,7 +30,9 @@ export async function chapterLabels(editionIds: string[]): Promise<Map<string, U
 export function positionLabel(position: string | null, format: string, units: UnitLabel[]): string | null {
   if (!position) return null;
   if (format === 'PHYSICAL') return position;
-  if (/^\d+$/.test(position)) return `p. ${position}`;
+  // A bare number, or "p. 10" from a session logged by hand.
+  const page = /^(?:p(?:age)?\.?\s*)?(\d+)$/i.exec(position.trim());
+  if (page) return `p. ${page[1]}`;
   const cfi = /^epubcfi\(\/6\/(\d+)/.exec(position);
   const unit = cfi
     ? units.find((u) => u.order === Number(cfi[1]) / 2 - 1)

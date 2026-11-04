@@ -3916,6 +3916,185 @@
           "status": "Fixed"
         }
       ]
+    },
+    {
+      "round": 19,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account with one readable EPUB.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 8
+        },
+        "library_adding_finding_books": {
+          "score": 6
+        },
+        "book_page_and_details": {
+          "score": 6
+        },
+        "reading_experience": {
+          "score": 8
+        },
+        "tracking_journal_statistics": {
+          "score": 6
+        },
+        "shelves_organizing": {
+          "score": 7
+        },
+        "notes_highlights_reviews": {
+          "score": 8
+        },
+        "assistant_chat": {
+          "score": 5
+        },
+        "look_and_feel": {
+          "score": 9
+        },
+        "speed_reliability": {
+          "score": 5
+        },
+        "overall": {
+          "score": 7
+        }
+      },
+      "issues": [
+        {
+          "id": "R19-01",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "The word \"it\" was added to the library as a book",
+          "fix": "A pronoun is never a title to add; \"it\" after a clause is the book that clause named (\"rate it ...\", \"move it back to ...\"); \"favourite it\" marks a favourite.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-02",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "\"undo all that, you added ...\" not understood",
+          "fix": "\"all that\" and a spoken reason are an undo.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-03",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Compound requests partly parsed (new shelf with books; second question dropped)",
+          "fix": "\"put X and Y on a new shelf called Z\" makes the shelf and shelves both; a reason after a command (\"bc it was too slow\") is ignored; two questions in one message are both answered.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-04",
+          "area": "tracking_journal_statistics",
+          "severity": "major",
+          "title": "Pages from a logged session did not count; journal showed no pages",
+          "fix": "Hand-logged page numbers count on any format and show as \"p. N\" in the journal.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-05",
+          "area": "library_adding_finding_books",
+          "severity": "major",
+          "title": "Misses took 20-45 s",
+          "fix": "A mistyped title is retried against the main catalogue before the others are asked; the whole search is answered within 12 s (a longer one finishes in the background and is cached); the franchise check waits at most 3.5 s.",
+          "status": "Fixed (upstream latency remains)"
+        },
+        {
+          "id": "R19-06",
+          "area": "reading_experience",
+          "severity": "major",
+          "title": "Translating one paragraph took about 60 s",
+          "fix": "ai-service gives a short passage a short patience before trying the next model, and a chapter summary 45 s (live model speed varies).",
+          "status": "Partly fixed"
+        },
+        {
+          "id": "R19-07",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"get rid of X\" not understood; trilogy question not answered",
+          "fix": "\"get rid of\" removes; \"first book of a trilogy\" and similar are book talk; the Journal button is named correctly.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-09",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Title sort put \"The ...\" under T; sort label and grouping confusing",
+          "fix": "The article rule was broken by a lost backslash and is fixed with a test; with a sort picked, books stand in that order (no genre racks); a shelf with no order of its own starts in the active sort.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-10",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Move arrows did nothing under Title sort",
+          "fix": "Same cause as R19-09.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-11",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Author filter did not forgive \"tolkein\"",
+          "fix": "Two swapped letters count as one slip.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-12",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "Synopses lead with marketing text",
+          "fix": "Taglines (\"The spectacular new novel from ...\"), banners with film casts and review-quote walls are trimmed.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-13",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "Study of the book listed like the novel",
+          "fix": "Essays that hold another result's whole title are dropped (done in round 18).",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-15",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "Stale selection popup after jumping chapters",
+          "fix": "The popup closes when the chapter changes.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-16",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Quote underline looked glitchy",
+          "fix": "Underlines no longer skip over letters.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-18",
+          "area": "speed_reliability",
+          "severity": "polish",
+          "title": "Page behind a dialog scrolls",
+          "fix": "The page is locked while a dialog is open.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R19-14",
+          "area": "library_adding_finding_books",
+          "severity": "polish",
+          "title": "Validation message far from the field in the custom form",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R19-17",
+          "area": "book_page_and_details",
+          "severity": "polish",
+          "title": "Change cover is upload only; raw status labels in accessible names",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        }
+      ]
     }
   ]
 }

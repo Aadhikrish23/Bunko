@@ -16,13 +16,13 @@ export function toStars(raw: unknown, scale?: number): number | undefined {
   return Math.abs(stars - rounded) < 1e-9 && rounded >= 1 && rounded <= 5 ? rounded : undefined;
 }
 
-export class CreateReviewTool extends BaseTool<{ bookId: string; rating?: number; reviewText?: string; scale?: number }, BookResult> {
+export class CreateReviewTool extends BaseTool<{ bookId: string; rating?: number; reviewText?: string; scale?: number; favourite?: boolean }, BookResult> {
   readonly category = 'review';
   readonly name = 'create_review';
   readonly description = 'Rates a book (1-5 stars) and/or saves review text, keeping whatever part was not given.';
 
   async execute(
-    input: { bookId: string; rating?: number; reviewText?: string; scale?: number },
+    input: { bookId: string; rating?: number; reviewText?: string; scale?: number; favourite?: boolean },
     context: AIToolContext,
   ): Promise<AIToolResult<BookResult>> {
     const own = await ownBook(context.userId, input.bookId);
@@ -40,19 +40,21 @@ export class CreateReviewTool extends BaseTool<{ bookId: string; rating?: number
       const choice = low === high ? `${low} stars` : `${low} or ${high} stars`;
       return this.failure(`Ratings in Bunko are whole stars from 1 to 5, so I didn't rate ${title}. Would you like ${choice}?`);
     }
-    if (stars === undefined && !text) return this.failure(`What would you like to rate ${title}, from 1 to 5 stars?`);
+    const favourite = input.favourite === true ? true : undefined;
+    if (stars === undefined && !text && favourite === undefined) return this.failure(`What would you like to rate ${title}, from 1 to 5 stars?`);
 
     const before = await prisma.review.findUnique({ where: { userId_workId: { userId: context.userId, workId: own.workId } } });
     // Only the parts the reader gave change; an existing rating or review text is kept.
     await upsertReview(context.userId, own.workId, {
       rating: stars ?? before?.rating ?? null,
       body: text ?? before?.body ?? null,
-      isFavourite: before?.isFavourite ?? false,
+      isFavourite: favourite ?? before?.isFavourite ?? false,
       rereadIntention: before?.rereadIntention ?? false,
     });
     const parts = [
       stars !== undefined ? `rated ${title} ${stars} star${stars === 1 ? '' : 's'}` : undefined,
       text ? (stars !== undefined ? 'saved your review' : `saved your review of ${title}`) : undefined,
+      favourite ? (stars !== undefined || text ? 'marked it a favourite' : `marked ${title} a favourite`) : undefined,
     ].filter(Boolean);
     return this.success({ title, workId: own.workId }, `I've ${parts.join(' and ')}.`, {
       previousRating: before?.rating ?? null,
