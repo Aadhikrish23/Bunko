@@ -1,8 +1,42 @@
 import { test, expect } from '@playwright/test';
-import { readingTextFromLines, type OcrLine } from '../src/modules/reader/ocr-text';
+import { cleanWord, readingTextFromLines, type OcrLine } from '../src/modules/reader/ocr-text';
 
 // A scanned page: real lines are confident, illustrations come back as short low-confidence nonsense.
 const line = (text: string, confidence: number, x0 = 100, x1 = 900): OcrLine => ({ text, confidence, bbox: { x0, x1 } });
+
+test.describe('cleanWord', () => {
+  test('drops stray marks, lone digits, bars and doubtful fragments; keeps real words and page numbers', () => {
+    expect(cleanWord({ text: 'நிலைகொண்டது', confidence: 95 })).toBe('நிலைகொண்டது');
+    // A vowel sign that lost its letter is dropped, the word after it kept.
+    expect(cleanWord({ text: '்', confidence: 80 })).toBeNull();
+    expect(cleanWord({ text: '்நோக்கி', confidence: 80 })).toBe('நோக்கி');
+    expect(cleanWord({ text: '1', confidence: 70 })).toBeNull();
+    expect(cleanWord({ text: '8', confidence: 95 })).toBeNull();
+    expect(cleanWord({ text: '|', confidence: 95 })).toBeNull();
+    expect(cleanWord({ text: 'த்.|', confidence: 90 })).toBeNull();
+    expect(cleanWord({ text: '435', confidence: 96 })).toBe('435');
+    expect(cleanWord({ text: 'ஒரு', confidence: 50 })).toBeNull();
+    expect(cleanWord({ text: 'வ', confidence: 70 })).toBeNull();
+    expect(cleanWord({ text: 'நீ', confidence: 92 })).toBe('நீ');
+  });
+
+  test('a good line keeps its good words and loses the junk between them', () => {
+    const text = readingTextFromLines([
+      {
+        text: 'பெரும் 1 நீலன் சொன்னான்',
+        confidence: 88,
+        bbox: { x0: 100, x1: 900 },
+        words: [
+          { text: 'பெரும்', confidence: 93 },
+          { text: '1', confidence: 60 },
+          { text: 'நீலன்', confidence: 94 },
+          { text: 'சொன்னான்', confidence: 95 },
+        ],
+      },
+    ]);
+    expect(text).toBe('பெரும் நீலன் சொன்னான்');
+  });
+});
 
 test.describe('readingTextFromLines', () => {
   test('drops low-confidence lines (ornaments, illustrations)', () => {

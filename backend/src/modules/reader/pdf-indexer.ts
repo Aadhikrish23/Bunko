@@ -267,7 +267,14 @@ export async function indexPdf(
       const lines: OcrLine[] = [];
       for (const block of data.blocks ?? []) {
         for (const paragraph of block.paragraphs ?? []) {
-          for (const line of paragraph.lines ?? []) lines.push({ text: line.text ?? '', confidence: line.confidence ?? 0, bbox: line.bbox });
+          for (const line of paragraph.lines ?? []) {
+            lines.push({
+              text: line.text ?? '',
+              confidence: line.confidence ?? 0,
+              bbox: line.bbox,
+              words: (line.words ?? []).map((w: { text?: string; confidence?: number }) => ({ text: w.text ?? '', confidence: w.confidence ?? 0 })),
+            });
+          }
         }
       }
       return lines.length > 0 ? readingTextFromLines(lines) : data.text ?? '';

@@ -5,9 +5,10 @@ import type { ChapterGraph } from './chapter-graph';
 export const OCR_STALE_MS = 10 * 60 * 1000;
 export const OCR_RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
 
-// Bumped when reading scanned pages into text gets better (v2: only confident lines, joined into
+// Bumped when reading scanned pages into text gets better (v3: doubtful words inside a line dropped
+// too; v2: only confident lines, joined into
 // paragraphs), so a book read the old way is read again the next time it is opened.
-export const OCR_VERSION = 2;
+export const OCR_VERSION = 3;
 
 /** Whether this edition is a scanned PDF whose text OCR should now be started (or restarted) for. */
 export function needsOcr(graph: ChapterGraph, now: number = Date.now()): boolean {
