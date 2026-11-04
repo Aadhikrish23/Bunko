@@ -131,7 +131,7 @@ export function FloatingPanel({
       >
         <div className="flex items-center gap-2">
           {!isPhone && <GripHorizontal className="h-4 w-4 text-paper-500" aria-hidden="true" />}
-          <h3 className="text-sm font-bold uppercase tracking-wider text-paper-800">{title}</h3>
+          <h3 className="whitespace-nowrap text-xs font-bold uppercase tracking-wider text-paper-800">{title}</h3>
         </div>
         <button
           type="button"

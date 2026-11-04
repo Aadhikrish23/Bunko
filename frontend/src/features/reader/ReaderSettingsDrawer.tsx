@@ -81,7 +81,7 @@ export function ReaderSettingsDrawer({ settings, onChange, onClose }: ReaderSett
         {/* Color Theme Swatches */}
         <div>
           <label className="mb-2 block font-semibold text-paper-700">Reading Theme</label>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {themes.map((t) => {
               const active = settings.theme === t.id;
               const style = THEME_STYLES[t.id];
@@ -91,8 +91,9 @@ export function ReaderSettingsDrawer({ settings, onChange, onClose }: ReaderSett
                   type="button"
                   onClick={() => update('theme', t.id)}
                   style={{ backgroundColor: style.paperBg, color: style.text, borderColor: style.border }}
-                  className={`flex flex-col items-center justify-center rounded-lg border-2 py-3 font-semibold transition-all ${
-                    active ? 'ring-2 ring-moss-600 ring-offset-2 scale-105 shadow-md' : 'opacity-85 hover:opacity-100'
+                  aria-pressed={active}
+                  className={`flex h-11 items-center justify-center rounded-lg border-2 px-2 font-semibold transition-shadow ${
+                    active ? 'ring-2 ring-moss-600 ring-offset-2 ring-offset-paper-50' : 'opacity-85 hover:opacity-100'
                   }`}
                 >
                   <span>{t.label}</span>

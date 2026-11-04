@@ -898,6 +898,11 @@ export function FlowReaderPage() {
     );
   }
 
+  // Opening a panel or the assistant leaves the selection popup behind otherwise.
+  useEffect(() => {
+    if (showSettingsDrawer || showTranslatePanel || assistantOpen) setActiveSelection(null);
+  }, [showSettingsDrawer, showTranslatePanel, assistantOpen]);
+
   // A drag can end anywhere (below the page, over the counter); the selection is the page's all the same.
   const mouseUpRef = useRef<(event: MouseEvent) => void>(() => undefined);
   useEffect(() => {
@@ -916,6 +921,9 @@ export function FlowReaderPage() {
     if (!selection || !text) return;
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
+    const lines = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+    const firstLine = lines[0] ?? rect;
+    const lastLine = lines[lines.length - 1] ?? rect;
     // The chapter the selection is in (on a spread the two pages can be different chapters).
     const node = selection.anchorNode;
     const element = node instanceof Element ? node : node?.parentElement;
@@ -930,9 +938,9 @@ export function FlowReaderPage() {
     if (displayChapters.find((c) => c.structuralId === position)?.translated) return;
     setActiveSelection({
       text,
-      x: rect.left + rect.width / 2,
-      y: rect.top,
-      bottom: rect.bottom,
+      x: firstLine.left + firstLine.width / 2,
+      y: firstLine.top,
+      bottom: lastLine.bottom,
       position,
     });
   }
@@ -1163,6 +1171,24 @@ export function FlowReaderPage() {
         </mark>
       );
     });
+  }
+
+  // In a spread the page on the left is the odd one when there is a cover, the even one when there isn't.
+  const isLeftPage = (i: number) => (hasCoverPage ? i % 2 === 1 : i % 2 === 0);
+
+  // The pagination measured a text width of the book width less twice the margin, so the two
+  // horizontal margins must still add up to that. In a spread, give the outer edge a little more
+  // and the gutter in the middle a little less, so the two pages read as one open book.
+  function pagePadding(i: number) {
+    const pad = MARGIN_SIZE_FRACTION[settings.marginSize] * 100;
+    const outer = pagesPerView === 2 ? pad * 1.25 : pad;
+    const inner = pagesPerView === 2 ? pad * 0.75 : pad;
+    return {
+      paddingTop: `${pad}%`,
+      paddingBottom: `${pad}%`,
+      paddingLeft: `${isLeftPage(i) ? outer : inner}%`,
+      paddingRight: `${isLeftPage(i) ? inner : outer}%`,
+    };
   }
 
   function renderPageText(page: FlowPage) {
@@ -1736,12 +1762,22 @@ export function FlowReaderPage() {
                     style={{
                       backgroundColor: theme.paperBg,
                       color: theme.text,
-                      padding: `${MARGIN_SIZE_FRACTION[settings.marginSize] * 100}%`,
+                      ...pagePadding(i),
                       ...pageFilterStyle,
                     }}
-                    className="reader-pages flex h-full w-full flex-col overflow-hidden select-text"
+                    className="reader-pages relative flex h-full w-full flex-col overflow-hidden select-text"
                   >
                     {renderPageText(page)}
+                    {pagesPerView === 2 && (
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          [isLeftPage(i) ? 'right' : 'left']: 0,
+                          background: `linear-gradient(to ${isLeftPage(i) ? 'left' : 'right'}, rgba(0, 0, 0, ${isDarkPage ? 0.45 : 0.13}), transparent)`,
+                        }}
+                        className="pointer-events-none absolute inset-y-0 w-8"
+                      />
+                    )}
                   </div>
                 </div>
               )
@@ -1757,12 +1793,16 @@ export function FlowReaderPage() {
               onPointerMove={handleCornerPointerMove}
               onPointerUp={handleCornerPointerUp}
               onPointerCancel={handleCornerPointerUp}
-              className="absolute bottom-0 right-0 z-10 h-16 w-16 cursor-grab touch-none select-none active:cursor-grabbing sm:h-24 sm:w-24"
-              style={{
-                clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
-                background: `linear-gradient(135deg, transparent 50%, ${theme.border}99 50%)`,
-              }}
-            />
+              className="group absolute bottom-0 right-0 z-10 h-16 w-16 cursor-grab touch-none select-none active:cursor-grabbing sm:h-24 sm:w-24"
+            >
+              <span
+                className="absolute bottom-0 right-0 h-6 w-6 transition-all duration-150 group-hover:h-12 group-hover:w-12"
+                style={{
+                  clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
+                  background: `linear-gradient(135deg, transparent 50%, ${theme.border} 50%)`,
+                }}
+              />
+            </div>
           )}
           {canGoBack && (
             <div
@@ -1774,12 +1814,16 @@ export function FlowReaderPage() {
               onPointerMove={handleCornerPointerMove}
               onPointerUp={handleCornerPointerUp}
               onPointerCancel={handleCornerPointerUp}
-              className="absolute bottom-0 left-0 z-10 h-16 w-16 cursor-grab touch-none select-none active:cursor-grabbing sm:h-24 sm:w-24"
-              style={{
-                clipPath: 'polygon(0 0, 100% 100%, 0 100%)',
-                background: `linear-gradient(225deg, transparent 50%, ${theme.border}99 50%)`,
-              }}
-            />
+              className="group absolute bottom-0 left-0 z-10 h-16 w-16 cursor-grab touch-none select-none active:cursor-grabbing sm:h-24 sm:w-24"
+            >
+              <span
+                className="absolute bottom-0 left-0 h-6 w-6 transition-all duration-150 group-hover:h-12 group-hover:w-12"
+                style={{
+                  clipPath: 'polygon(0 0, 100% 100%, 0 100%)',
+                  background: `linear-gradient(225deg, transparent 50%, ${theme.border} 50%)`,
+                }}
+              />
+            </div>
           )}
           </div>
         </div>
@@ -1838,6 +1882,7 @@ export function FlowReaderPage() {
 
       <ReaderProgressScrubber
         currentProgressPercent={currentProgressPercent}
+        contentMaxWidth={isContinuous ? undefined : bookWidth * pagesPerView}
         locationLabel={currentChapter?.label ?? pages[0]?.chapterLabel}
         minutesLeft={minutesLeft}
         colors={{ background: chrome.paperBg, text: chrome.text, border: chrome.border }}

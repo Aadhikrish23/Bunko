@@ -11,6 +11,8 @@ interface ReaderProgressScrubberProps {
   // The reading theme's colours, so a dark page doesn't sit on a cream bar (R4-12).
   colors?: { background: string; text: string; border: string };
   onSeekPercent?: (percent: number) => void;
+  /** Keep the label, time and bar within this width (the book's own), instead of the whole screen. */
+  contentMaxWidth?: number;
 }
 
 export function ReaderProgressScrubber({
@@ -20,6 +22,7 @@ export function ReaderProgressScrubber({
   totalChaptersOrPages,
   colors,
   onSeekPercent,
+  contentMaxWidth,
 }: ReaderProgressScrubberProps) {
   const [guessedMinutesLeft, setGuessedMinutesLeft] = useState<number | null>(null);
 
@@ -39,6 +42,7 @@ export function ReaderProgressScrubber({
       style={colors ? { backgroundColor: colors.background, color: colors.text, borderColor: colors.border } : undefined}
       className={`sticky bottom-0 z-30 flex w-full flex-col border-t px-4 py-2 text-xs shadow-md ${colors ? '' : 'border-paper-200 bg-paper-50/95 text-paper-700 backdrop-blur'}`}
     >
+      <div className="mx-auto flex w-full flex-col" style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}>
       <div className="flex items-center justify-between font-semibold mb-1">
         <span className={`truncate max-w-[60%] ${colors ? '' : 'text-paper-800'}`}>
           {locationLabel || 'Reading progress'}
@@ -64,6 +68,7 @@ export function ReaderProgressScrubber({
         aria-label="Position in the book"
         className="h-1.5 w-full cursor-pointer accent-moss-600 rounded-lg bg-paper-200"
       />
+      </div>
     </div>
   );
 }

@@ -21,12 +21,14 @@ export interface SelectionTranslation {
 const MAX_TRANSLATABLE_SELECTION = 3_000;
 
 /** Above the selected text when there is room, below it when there isn't; never over it. */
-function popupTop(top: number, bottom: number, height: number): number {
-  const above = top - height - 10;
-  if (above >= 10) return above;
-  const below = bottom + 10;
-  return Math.min(below, Math.max(10, window.innerHeight - height - 10));
+function popupTop(top: number, bottom: number, height: number): { top: number; above: boolean } {
+  const above = top - height - 12;
+  if (above >= 10) return { top: above, above: true };
+  const below = bottom + 12;
+  return { top: Math.min(below, Math.max(10, window.innerHeight - height - 10)), above: false };
 }
+
+const POPUP_WIDTH = 320;
 
 interface TextSelectionToolbarProps {
   selectedText: string;
@@ -87,27 +89,38 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
     onClose();
   }
 
+  const left = Math.max(10, Math.min(x - POPUP_WIDTH / 2, window.innerWidth - POPUP_WIDTH - 10));
+  const place = popupTop(y, bottom ?? y, height);
+  // A small arrow points at the selected words, wherever the popup had to sit.
+  const arrowLeft = Math.max(16, Math.min(x - left, POPUP_WIDTH - 16));
+
   return (
     <div
       ref={ref}
       data-selection-toolbar
-      style={{ left: Math.max(10, Math.min(x - 144, window.innerWidth - 298)), top: popupTop(y, bottom ?? y, height) }}
-      className="fixed z-50 flex flex-col rounded-xl border border-paper-300 bg-paper-50/95 p-2 shadow-2xl backdrop-blur transition-all w-72"
+      style={{ left, top: place.top, width: POPUP_WIDTH }}
+      className="fixed z-50 flex flex-col rounded-xl border border-paper-300 bg-paper-50 p-2 shadow-2xl"
     >
+      <span
+        aria-hidden="true"
+        style={{ left: arrowLeft - 6, [place.above ? 'bottom' : 'top']: -7 }}
+        className={`absolute h-3 w-3 rotate-45 bg-paper-50 ${place.above ? 'border-b border-r border-paper-300' : 'border-l border-t border-paper-300'}`}
+      />
       <div className="flex items-center justify-between border-b border-paper-200 pb-1.5 mb-1.5 px-1">
-        <span className="text-[11px] font-bold text-paper-700 truncate max-w-[180px]">
+        <span className="min-w-0 flex-1 truncate pr-2 text-[11px] font-bold text-paper-700">
           &quot;{selectedText}&quot;
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="rounded p-0.5 text-paper-400 hover:text-paper-700 hover:bg-paper-100"
+          aria-label="Close"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-paper-500 hover:bg-paper-100 hover:text-paper-800"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-1">
+      <div className="flex items-center justify-between gap-3 px-1">
         {/* Highlight Color Swatches */}
         <div className="flex items-center gap-1.5">
           {colors.map((c) => (
@@ -121,7 +134,7 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
                 if (!showNoteInput) handleHighlight(c);
               }}
               style={{ backgroundColor: COLOR_HEX_MAP[c].bg, borderColor: COLOR_HEX_MAP[c].border }}
-              className="h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 focus:outline-none shadow-sm flex items-center justify-center"
+              className="flex h-6 w-6 items-center justify-center rounded-full border-2 shadow-sm transition-transform hover:scale-110 focus:outline-none"
               title={`Highlight ${c}`}
             >
               {selectedColor === c && <Check className="h-3 w-3 text-paper-900" />}
@@ -129,7 +142,7 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
           ))}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {/* Toggle Margin Note Input */}
           <button
             type="button"
@@ -137,8 +150,9 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
               setShowNoteInput((v) => !v);
               setShowTranslation(false);
             }}
-            className={`rounded-lg p-1.5 text-xs transition-colors ${
-              showNoteInput ? 'bg-moss-100 text-moss-900 font-bold' : 'text-paper-600 hover:bg-paper-100'
+            aria-label="Add margin note"
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs transition-colors ${
+              showNoteInput ? 'border-moss-300 bg-moss-100 text-moss-900' : 'border-paper-200 text-paper-700 hover:bg-paper-100'
             }`}
             title="Add margin note"
           >
@@ -150,8 +164,9 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
               type="button"
               onClick={toggleTranslation}
               aria-expanded={showTranslation}
-              className={`flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
-                showTranslation ? 'bg-moss-100 font-bold text-moss-900' : 'text-paper-600 hover:bg-paper-100'
+              aria-label="Translate the selected text"
+              className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs transition-colors ${
+                showTranslation ? 'border-moss-300 bg-moss-100 text-moss-900' : 'border-paper-200 text-paper-700 hover:bg-paper-100'
               }`}
               title="Translate the selected text"
             >
@@ -163,7 +178,7 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
           <button
             type="button"
             onClick={handleSaveQuote}
-            className="flex items-center gap-1 rounded-lg bg-moss-700 px-2 py-1 text-xs font-semibold text-paper-50 hover:bg-moss-800 transition-colors"
+            className="flex h-7 items-center gap-1 rounded-lg bg-moss-700 px-2.5 text-xs font-semibold text-paper-50 transition-colors hover:bg-moss-800"
             title="Save as quote"
           >
             <Quote className="h-3.5 w-3.5" />
