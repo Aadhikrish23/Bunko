@@ -1275,7 +1275,6 @@ Depends on: T-114
 - [x] Chapter translation segments are ~1,500 characters (were 6,000); ai-service skips a model the account cannot use (NIM 404), and rejects a translation far shorter than its source (retries once)
 - [x] An interrupted scanned-book read resumes from the pages it finished (and only those) instead of starting over
 - [x] Scanned PDFs (no usable text layer) read into text again: OCR had failed on every page of books that draw their text as glyphs (two copies of the canvas library); it now renders through pdfjs's own canvas, saves progress every 20 pages so text appears as it is read, restarts a stalled run when the book is opened, and the reader shows "reading its pages into text: N of M" instead of blank pages
-- [x] Scanned PDFs (no usable text layer) read into text again: OCR had failed on every page of books that draw their text as glyphs (two copies of the canvas library); it now renders through pdfjs's own canvas, saves progress every 20 pages so text appears as it is read, restarts a stalled run when the book is opened, and the reader shows "reading its pages into text: N of M" instead of blank pages
 - [x] Root cause of "The AI service could not complete this request": a listed-but-unusable fallback model and a primary model too slow for long passages (not chapter size alone)
 
 ### T-122 — Assistant: book questions, chapter summaries, in the reader
@@ -1320,8 +1319,15 @@ Depends on: T-125
 - [x] Catalogue search: the three fallback catalogues run together (10-14 s worst cases), an entry without an author loses to the same book with one; stored year is the earliest across entries, pages prefer Open Library, up to five genres
 - [x] Frontend: series list shows each title once (at most eight), logging/editing a session confirms with a toast, quotes are double-underlined and notes thick-dotted, dialogs sit above the assistant, title sort ignores leading articles, the book quick-action popup carries the shelf picker, cover/spine slots stack, sign-in says what Bunko is for, queries stay fresh for 20 s, clearer Statistics labels
 
-### T-127 — Black-box round 18
+### T-127 — Black-box round 18 fixes (scores 8/6/6/8/8/7/8/6/9/6, overall 7)
 Depends on: T-126
+
+- [x] Assistant: "gave X 4 stars and make a note that ..." does both, an "ok" before a command of its own no longer answers a pending question, "undo that, I haven't ..." is an undo, "summarizing" chapter asks, "im dnf'ing", a plain note when nothing on the list matches the mood asked for
+- [x] Catalogue search: every optional lookup is capped, Open Library is retried once, fallback-only answers are cached for 90 s, essays about a book and author-less duplicates are dropped, the earliest year wins (and a recent stored year is re-checked once)
+- [x] Synopsis cleaner trims award lines, film tie-ins and review-quote walls; reader panels close each other; shelf chips tick at once; sort direction labels name the real order; the shelf filter forgives typos; the session-saved line fades
+
+### T-128 — Black-box round 19
+Depends on: T-127
 
 - [ ] Run the next round; every module must score at least 8
 
