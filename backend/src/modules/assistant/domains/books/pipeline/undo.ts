@@ -15,7 +15,7 @@ import { listJoin, rankByTitle } from '../text/match';
 // (if still empty). One level: the last change only, for half an hour.
 
 export const UNDO_ASK =
-  /^\s*(?:(?:actually|ok(?:ay)?|oh|oops|wait|no|hmm|sorry|um|ugh)[,!.\s]+)*(?:please\s+)?(?:can you\s+)?(undo|undo (that|it|this|the last (one|change|thing))|revert( that| it)?|take (that|it) back|put it back|never ?mind,? undo)(?:\s+please)?[.!]*\s*$/i;
+  /^\s*(?:(?:actually|ok(?:ay)?|oh|oops|wait|no|hmm|sorry|um|ugh)[,!.\s]+)*(?:please\s+)?(?:can you\s+)?(undo|undo (that|it|this|the last (one|change|thing))|revert( that| it)?|take (that|it) back|put it back|never ?mind,? undo)(?:\s+please)?(?:[.!,;-]+\s*(?:i|it|that|this|because|cos|coz|i'm|im|my|not|wrong|didn'?t|haven'?t|hadn'?t)\b[^]*)?[.!]*\s*$/i;
 
 interface BookState {
   workId: string;

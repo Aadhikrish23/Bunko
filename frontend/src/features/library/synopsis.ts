@@ -43,6 +43,33 @@ function stripPressQuote(text: string): string {
   return rest;
 }
 
+const ACCOLADE_LEAD = /^(?:winners? of|finalists? for|shortlisted for|longlisted for|nominated for|now a (?:major )?(?:motion picture|netflix|hbo|tv|film)|soon to be (?:a|an)\b|a major motion picture|the (?:major )?motion picture)\b/i;
+const FILM_LEAD = /^(?:(?:the\s+)?picture\s+)?(?:directed by|starring)\b/i;
+
+/** An opening award line or film tie-in ("Winner of the 2021 Prize A SUNDAY TIMES BESTSELLER", "PICTURE directed by ... starring ..."). */
+function stripAccolade(text: string): string {
+  const film = FILM_LEAD.test(text);
+  if (!film && !ACCOLADE_LEAD.test(text)) return text;
+  const tokens = text.split(/\s+/);
+  const isCaps = (t: string | undefined) => Boolean(t) && /^\p{Lu}{2,}/u.test(t!) && CAPS_TOKEN.test(t!);
+  // Up to a shouted banner that follows, an ellipsis, or the end of the first sentence.
+  let cut = tokens.findIndex((t, i) => i > 0 && isCaps(t) && isCaps(tokens[i + 1]));
+  const stop = tokens.findIndex((t, i) => i > 0 && (/(?:…|\.\.\.)$/.test(t) || (/[.!?]["”’]?$/.test(t) && /^\p{Lu}/u.test(tokens[i + 1] ?? ''))));
+  if (stop >= 0 && (cut < 0 || stop < cut)) cut = stop + 1;
+  return cut > 0 ? tokens.slice(cut).join(' ') : text;
+}
+
+/** Leading review fragments ("'A marvel of imagination…' NEW YORK TIMES"): a quotation followed by a dash, a shouted source or another quotation. */
+function stripReviewQuotes(text: string): string {
+  let rest = text;
+  for (let guard = 0; guard < 12; guard++) {
+    const m = /^['‘“"]([^'‘’"“”]{5,300})['’”"]\s*(?=[-—–―]|\p{Lu}{2}|['‘“"])/u.exec(rest);
+    if (!m) break;
+    rest = rest.slice(m[0].length).replace(/^[-—–―]+\s*/, '');
+  }
+  return rest;
+}
+
 /** Markdown emphasis some catalogues send ("**From the *New York Times* bestselling...**"). */
 function stripMarkdown(text: string): string {
   return text
@@ -56,10 +83,12 @@ export function cleanSynopsis(text: string): string {
   const original = stripMarkdown(text.trim());
   let current = original;
   for (let i = 0; i < 4; i++) {
-    const next = stripCapsRun(stripPressQuote(current)).trim();
+    const next = stripCapsRun(stripAccolade(stripReviewQuotes(stripPressQuote(current)))).replace(/^[_\-–—•·.…\s]+/, '').trim();
     if (next === current) break;
     current = next;
   }
   // Never leave a stub: if most of it went, the "copy" was probably the description.
-  return current.length >= 80 && current.length >= original.length * 0.4 ? current : original;
+  const cleaned = current.length >= 80 && current.length >= original.length * 0.4 ? current : original;
+  // A catalogue's lowercase start ("a victorian epic") is a copy slip, not a style.
+  return cleaned.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 }

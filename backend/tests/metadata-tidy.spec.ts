@@ -54,3 +54,23 @@ test.describe('tidyResults', () => {
     expect(results.map((r) => r.title)).toEqual(['The Left Hand of Darkness']);
   });
 });
+
+test.describe('tidyResults, round 18', () => {
+  test('an essay about a book is not another copy of it', () => {
+    const results = tidyResults('kindred octavia', [
+      c({ title: 'Kindred', authors: ['Octavia E. Butler'] }),
+      c({ title: "Blood, Genes and Gender in Octavia Butler's Kindred and Dawn", authors: ['Nancy Jesser'], firstPublishYear: 1970 }),
+    ]);
+    expect(results.map((r) => r.title)).toEqual(['Kindred']);
+  });
+
+  test('a copy with no author never beats the same book with one, and the earliest year wins', () => {
+    const results = tidyResults('dune', [
+      c({ title: 'Dune', authors: [], firstPublishYear: 1965, coverImageUrl: 'x' }),
+      c({ title: 'Dune', authors: ['Frank Herbert'], firstPublishYear: 2021 }),
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.authors).toEqual(['Frank Herbert']);
+    expect(results[0]!.firstPublishYear).toBe(1965);
+  });
+});

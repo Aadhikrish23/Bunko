@@ -21,6 +21,10 @@ export async function handlePending(userId: string, message: string): Promise<Pe
   if (!pending) return { kind: "none" };
 
   const rest = pending.run ? yesAndMore(message) : undefined;
+  // "ok add a note to kindred: ...": a mild "ok" in front of a command of its own is not an answer to the question we asked.
+  if (rest && !pending.collection && /^(?:ok|okay|k|alright)\b/i.test(message.trim()) && /^(?:add|put|rate|mark|set|remove|delete|note|make|start|finish|move|summari[sz]e|log|review|create)\b/i.test(rest)) {
+    return { kind: "none" };
+  }
   // Offers run outside the plan runner, so "undo" can't put them back: don't let it reach past them.
   if (pending.run && (isConfirmReply(message) || rest)) domainPack().undo.forget(userId);
   if (isConfirmReply(message) && pending.run) {

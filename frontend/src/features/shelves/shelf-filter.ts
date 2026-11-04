@@ -1,4 +1,5 @@
 import type { ReadingStatus, Work } from '../../lib/api/types';
+import { fuzzyMatches } from '../../lib/fuzzy-match';
 
 /**
  * Which of a shelf's books survive the page-level status filter and search (T-116). A query that
@@ -16,6 +17,7 @@ export function filterShelfWorks(
   return works.filter((w) => {
     if (statusFilter !== 'all' && w.status !== statusFilter) return false;
     if (!q || nameMatches) return true;
-    return w.title.toLowerCase().includes(q) || w.authors.some((a) => a.toLowerCase().includes(q));
+    // Forgiving of a typo, like the search box above the bookcase ("klra sun" finds Klara and the Sun).
+    return fuzzyMatches(query, w.title, ...w.authors);
   });
 }

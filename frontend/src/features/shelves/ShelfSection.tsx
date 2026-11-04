@@ -264,7 +264,7 @@ export function ShelfSection({
     >
       <div className="flex items-center justify-between gap-2 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate font-display text-lg font-medium italic text-wood-200">{name}</h2>
+          <h2 className="truncate pr-1.5 font-display text-lg font-medium italic text-wood-200">{name}</h2>
           {onDeleteShelf && (
             <button
               type="button"

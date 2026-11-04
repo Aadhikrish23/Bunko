@@ -122,3 +122,38 @@ test.describe('what is it about', () => {
     expect(isBookTalk('what am i reading')).toBe(false);
   });
 });
+
+import { UNDO_ASK } from '../src/modules/assistant/domains/books/pipeline/undo';
+import { handlePending } from '../src/modules/assistant/pipeline/PendingStage';
+import pendingConfirmations from '../src/modules/assistant/conversation/PendingConfirmationStore';
+
+test.describe('round 18: compound notes, ok + a command, undo with a reason, "summarizing"', () => {
+  const titles = ['Kindred', 'The Fifth Season', 'Piranesi'];
+
+  test('"gave X 4 stars and make a note that ..." rates and notes the same book', () => {
+    const intents = parseCommands(normalizeSlang("gave kindred 4 stars and make a note that dana's first trip back is brutal"), titles, []);
+    expect(intents?.map((i) => i.type)).toEqual(['RateBook', 'AddNote']);
+    expect(intents?.[1]?.targets[0]?.name.toLowerCase()).toBe('kindred');
+  });
+
+  test('a note and a "dnf-ing" in one message are both done', () => {
+    const intents = parseCommands(normalizeSlang("ok add a note to kindred: dana's first trip back is brutal. and also im dnf'ing the fifth season, not for me"), titles, []);
+    expect(intents?.map((i) => i.type)).toEqual(['AddNote', 'SetStatus']);
+  });
+
+  test('"undo that, i haven\'t finished it" is an undo; "undo that. rate dune 4" is not', () => {
+    expect(UNDO_ASK.test("wait undo that, i havent actually finished it")).toBe(true);
+    expect(UNDO_ASK.test('undo')).toBe(true);
+    expect(UNDO_ASK.test('undo that. rate dune 4')).toBe(false);
+  });
+
+  test('"ok" in front of a command of its own does not confirm the pending offer', async () => {
+    pendingConfirmations.put('u-r18', { run: async () => 'marked', label: 'Kindred' });
+    const outcome = await handlePending('u-r18', "ok add a note to kindred: it's brutal");
+    expect(outcome.kind).toBe('none');
+  });
+
+  test('"try summarizing chapter 2 of X again" is a chapter ask', () => {
+    expect(chapterSummaryAsk('ok turned it on, try summarizing chapter 2 of the lantern keeper again pls, nothing past it')).toEqual({ chapter: 2 });
+  });
+});

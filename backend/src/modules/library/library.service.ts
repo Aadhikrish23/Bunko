@@ -260,7 +260,8 @@ async function getUserWorkOrThrow(userId: string, workId: string): Promise<WorkS
   if (!userWork.work.coverImageUrl) fillCoverInBackground(userWork.work.id, userWork.work.title, authorNames);
   // A book page with no synopsis gets one from the catalogues for next time (R15-15).
   const w = userWork.work;
-  if (!w.description || !w.pageCount || !w.firstPublishYear || w.genres.length === 0) {
+  // A recent year may be a reprint's (a film tie-in edition of a 1965 novel), so it is checked once too.
+  if (!w.description || !w.pageCount || !w.firstPublishYear || w.firstPublishYear >= 2000 || w.genres.length === 0) {
     fillDetailsInBackground(w.id, w.title, authorNames);
   }
   // A spine image only ever comes from an upload or generation (T-109) --
@@ -342,7 +343,10 @@ function fillDetailsInBackground(workId: string, title: string, authors: string[
     const genres = [...new Set(same.flatMap((c) => c.genres ?? []))].slice(0, 5);
     if (description) await prisma.work.updateMany({ where: { id: workId, description: null }, data: { description } });
     if (pageCount) await prisma.work.updateMany({ where: { id: workId, pageCount: null }, data: { pageCount } });
-    if (firstPublishYear) await prisma.work.updateMany({ where: { id: workId, firstPublishYear: null }, data: { firstPublishYear } });
+    // Empty, or later than the earliest year found (that was a reprint's).
+    if (firstPublishYear) {
+      await prisma.work.updateMany({ where: { id: workId, OR: [{ firstPublishYear: null }, { firstPublishYear: { gt: firstPublishYear } }] }, data: { firstPublishYear } });
+    }
     if (publisher) await prisma.work.updateMany({ where: { id: workId, publisher: null }, data: { publisher } });
     if (genres.length > 0) await prisma.work.updateMany({ where: { id: workId, genres: { isEmpty: true } }, data: { genres } });
   })().catch((err) => logger.warn({ err, workId }, 'Synopsis lookup failed'));

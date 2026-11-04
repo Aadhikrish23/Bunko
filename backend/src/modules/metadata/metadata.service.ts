@@ -479,18 +479,18 @@ async function searchOpenLibraryBy(param: 'q' | 'title', query: string, targetLa
     url += `&language=${encodeURIComponent(targetLang)}`;
   }
 
-  let response: globalThis.Response;
-  try {
-    response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  } catch (err) {
-    logger.warn({ err }, 'Open Library request failed');
-    return [];
+  // Open Library drops or stalls a request now and then; one more try is cheaper than falling to the other catalogues.
+  let response: globalThis.Response | null = null;
+  for (let attempt = 0; attempt < 2 && !response?.ok; attempt++) {
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      if (!response.ok) logger.warn({ status: response.status }, 'Open Library returned a non-2xx response');
+    } catch (err) {
+      logger.warn({ err }, 'Open Library request failed');
+      response = null;
+    }
   }
-
-  if (!response.ok) {
-    logger.warn({ status: response.status }, 'Open Library returned a non-2xx response');
-    return [];
-  }
+  if (!response?.ok) return [];
 
   try {
     const body = (await response.json()) as OpenLibrarySearchResponse;
@@ -1375,6 +1375,15 @@ async function translateQuery(query: string, targetLang?: string): Promise<strin
   }
 }
 
+// How long each optional lookup may hold a search up. A search that finds nothing used to wait on every one of them
+// in turn; now none holds it past these.
+const UNIVERSE_BUDGET_MS = 5_000;
+const FALLBACK_BUDGET_MS = 4_500;
+
+function withinMs<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([work, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
+}
+
 async function executeWaterfallSearch(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
   // With no paid provider configured, Open Library is the answer for almost every search, so it
   // starts now, alongside the franchise check below, instead of waiting for it (a search was
@@ -1389,7 +1398,7 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string): Pro
 
   // Tier 0: Universe / franchise check (e.g. "grishaverse", "camp half-blood", etc.)
   try {
-    const universeCandidates = await searchUniverseWorks(trimmed);
+    const universeCandidates = await withinMs(searchUniverseWorks(trimmed), UNIVERSE_BUDGET_MS, []);
     if (universeCandidates.length >= 3) {
       const mapped = universeCandidates.map((c) => ({
         ...c,
@@ -1457,20 +1466,32 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string): Pro
     language: targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : c.language || 'English',
   });
   const fallbacks = await Promise.all([
-    searchWikipediaBooks(trimmed).catch((err) => {
-      logger.warn({ err }, 'Wikipedia books search failed');
-      return [] as MetadataCandidate[];
-    }),
-    searchInventaire(trimmed)
-      .then((found) => found.filter((c) => isInventaireCandidateRelevant(c, trimmed)))
-      .catch((err) => {
-        logger.warn({ err }, 'Inventaire search failed');
+    withinMs(
+      searchWikipediaBooks(trimmed).catch((err) => {
+        logger.warn({ err }, 'Wikipedia books search failed');
         return [] as MetadataCandidate[];
       }),
-    searchWikidataBooks(trimmed).catch((err) => {
-      logger.warn({ err }, 'Wikidata fallback search failed');
-      return [] as MetadataCandidate[];
-    }),
+      FALLBACK_BUDGET_MS,
+      [],
+    ),
+    withinMs(
+      searchInventaire(trimmed)
+        .then((found) => found.filter((c) => isInventaireCandidateRelevant(c, trimmed)))
+        .catch((err) => {
+          logger.warn({ err }, 'Inventaire search failed');
+          return [] as MetadataCandidate[];
+        }),
+      FALLBACK_BUDGET_MS,
+      [],
+    ),
+    withinMs(
+      searchWikidataBooks(trimmed).catch((err) => {
+        logger.warn({ err }, 'Wikidata fallback search failed');
+        return [] as MetadataCandidate[];
+      }),
+      FALLBACK_BUDGET_MS,
+      [],
+    ),
   ]);
   for (const found of fallbacks) {
     if (found.length > 0) return enrichMissingCovers(found.map(asReaderLanguage));
@@ -1494,7 +1515,7 @@ const SEARCH_CACHE_SECONDS = 3600;
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v3:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v4:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1504,7 +1525,12 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
     }
   }
   const results = await searchBookMetadataUncached(trimmed, targetLang);
-  if (results.length > 0) await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', SEARCH_CACHE_SECONDS).catch(() => undefined);
+  // Answers that came only from the fallback catalogues mean the main one was not answering: keep those briefly,
+  // so a bad moment is not served back for an hour.
+  const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover'].includes(c.externalSource));
+  if (results.length > 0) {
+    await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
+  }
   return results;
 }
 
@@ -1610,13 +1636,32 @@ const surname = (author: string | undefined) => titleKey(author ?? '').split(' '
  * people, since a graphic-novel adaptation lists its adapters beside the author).
  */
 export function tidyResults<T extends MetadataCandidate>(query: string, ranked: T[]): T[] {
-  const relevant = ranked.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
+  const asked = ranked.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
+  // A long title that holds another result's whole title and is by someone else is writing about that book
+  // ("Blood, Genes and Gender in Octavia Butler's Kindred and Dawn"), not another edition of it.
+  const wordsOf = (t: string) => titleKey(t).split(' ').filter(Boolean);
+  const relevant = asked.filter((c) => {
+    const mine = wordsOf(c.title);
+    const key = ` ${mine.join(' ')} `;
+    return !asked.some((o) => {
+      if (o === c) return false;
+      const theirs = wordsOf(o.title);
+      return (
+        theirs.length >= 1 &&
+        mine.length >= theirs.length + 5 &&
+        key.includes(` ${theirs.join(' ')} `) &&
+        !c.authors.some((a) => o.authors.some((b) => surname(a) === surname(b)))
+      );
+    });
+  });
   const richness = (c: T) => (c.coverImageUrl ? 2 : 0) + (c.firstPublishYear ? 1 : 0) + (c.pageCount ? 1 : 0) + (c.description ? 1 : 0) + ((c.genres?.length ?? 0) > 0 ? 1 : 0);
   const kept: T[] = [];
   for (const c of relevant) {
     const key = editionKey(c);
     const twin = kept.findIndex((k) => {
       if (editionKey(k) !== key) return false;
+      // An entry that names nobody is the same title with a gap in its record.
+      if (k.authors.length === 0 || c.authors.length === 0) return true;
       const a = surname(k.authors[0]);
       const b = surname(c.authors[0]);
       // The same book: the same first author, or one credit list contains the other's author.
@@ -1628,7 +1673,10 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       const k = kept[twin]!;
       // Fewest credited people wins (an adaptation lists its adapters), but "no author" is a gap, not a short list.
       const credits = (x: T) => (x.authors.length === 0 ? 99 : x.authors.length);
-      if (credits(c) < credits(k) || (credits(c) === credits(k) && richness(c) > richness(k))) kept[twin] = c;
+      const winner = credits(c) < credits(k) || (credits(c) === credits(k) && richness(c) > richness(k)) ? c : k;
+      // The year a book was first published is the earliest any entry gives (a film tie-in edition says 2021 for a 1965 novel).
+      const years = [c.firstPublishYear, k.firstPublishYear].filter((y): y is number => typeof y === 'number' && y > 0);
+      kept[twin] = years.length > 0 ? { ...winner, firstPublishYear: Math.min(...years) } : winner;
     }
   }
   // Several credits for one title: when most of them agree on an author, the lone others are mislabelled

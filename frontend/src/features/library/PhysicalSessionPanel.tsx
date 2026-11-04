@@ -41,6 +41,12 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
   const [summary, setSummary] = useState<{ durationSeconds: number | null } | null>(null);
   const [showNoteComposer, setShowNoteComposer] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  // The "saved" line is a confirmation, not a state: after a few seconds the Start button is back.
+  useEffect(() => {
+    if (!summary) return;
+    const timer = setTimeout(() => setSummary(null), 6000);
+    return () => clearTimeout(timer);
+  }, [summary]);
 
   const startSession = useStartSession();
   const pauseActiveSession = usePauseActiveSession();
@@ -103,9 +109,9 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
   if (summary) {
     const minutes = summary.durationSeconds ? Math.round(summary.durationSeconds / 60) : 0;
     return (
-      <div className="flex items-center gap-2 rounded-md border border-moss-200 bg-moss-50 px-3 py-2.5 text-sm text-moss-700">
+      <div role="status" className="flex items-center gap-2 rounded-md border border-moss-200 bg-moss-50 px-3 py-2.5 text-sm text-moss-700">
         <Check className="h-4 w-4" />
-        Session saved — {minutes} min. Nice reading.
+        Session saved — {minutes < 1 ? 'under a minute' : `${minutes} min`}. Nice reading.
       </div>
     );
   }

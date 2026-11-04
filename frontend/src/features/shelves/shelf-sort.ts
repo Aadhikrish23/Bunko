@@ -10,6 +10,15 @@ export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: 'rating', label: 'Rating' },
 ];
 
+/** What the direction button says for each arrangement: [as arranged, once reversed]. */
+export const SORT_DIRECTION_LABELS: Record<SortOption, [string, string]> = {
+  title: ['A → Z', 'Z → A'],
+  author: ['A → Z by surname', 'Z → A by surname'],
+  addedAt: ['Newest first', 'Oldest first'],
+  status: ['Reading first', 'Finished first'],
+  rating: ['Highest first', 'Lowest first'],
+};
+
 // Reading-progress order, not alphabetical — a "sort by status" is meant
 // to read like a shelf of to-read, then in-progress, then done.
 const STATUS_SORT_RANK: Record<ReadingStatus, number> = {

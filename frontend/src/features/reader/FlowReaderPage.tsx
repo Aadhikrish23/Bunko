@@ -215,6 +215,20 @@ export function FlowReaderPage() {
   const [showSoundtrack, setShowSoundtrack] = useState(false);
   const [showTranslatePanel, setShowTranslatePanel] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  // One panel at a time over the book: opening one closes the others (the one that just opened stays).
+  const panelFlags = [showSettingsDrawer, showSearchDrawer, showAnnotationsDrawer, showChapterList, showBookmarks, showTranslatePanel];
+  const previousPanelFlags = useRef(panelFlags);
+  useEffect(() => {
+    const previous = previousPanelFlags.current;
+    previousPanelFlags.current = panelFlags;
+    const justOpened = panelFlags.findIndex((open, i) => open && !previous[i]);
+    if (justOpened < 0) return;
+    const closers = [setShowSettingsDrawer, setShowSearchDrawer, setShowAnnotationsDrawer, setShowChapterList, setShowBookmarks, setShowTranslatePanel];
+    closers.forEach((close, i) => {
+      if (i !== justOpened && panelFlags[i]) close(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, panelFlags);
   // A search match marked for a moment after jumping to it.
   const [flash, setFlash] = useState<{ structuralId: string; start: number; end: number } | null>(null);
   const flashTimerRef = useRef<number | null>(null);

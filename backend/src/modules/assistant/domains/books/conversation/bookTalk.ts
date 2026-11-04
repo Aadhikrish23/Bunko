@@ -13,7 +13,7 @@ import { listJoin, norm } from '../text/match';
 
 /** Words that ask about a book itself. ("Who wrote X" is a fact the library holds, so the library answers it.) */
 const BOOK_TALK =
-  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what\b[^.?!]{0,60}\b(?:is|are|was|its|it's) about\b|what do you (?:know|think)|summar(?:y|ize|ise)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
+  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what\b[^.?!]{0,60}\b(?:is|are|was|its|it's) about\b|what do you (?:know|think)|summar(?:y|iz\w*|is\w*)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
 
 /** Questions about the reader's own records, which the library answers (or the planner handles). */
 const ABOUT_MY_LIBRARY =
@@ -35,7 +35,7 @@ const NUMBER_WORDS: Record<string, number> = {
 
 const NUMBER = `(\\d{1,3}|${Object.keys(NUMBER_WORDS).join('|')})`;
 const CHAPTER_REF = new RegExp(`\\b(?:chapter|ch\\.?)\\s*${NUMBER}\\b|\\b${NUMBER}\\s+chapter\\b`, 'i');
-const SUMMARY_WORDS = /\b(summar(?:y|ize|ise)|recap|sum up|what (?:happens|happened|goes on|is it about|'?s it about)|tell me (?:what|about)|explain|go over|catch me up|gist)\b/i;
+const SUMMARY_WORDS = /\b(summar(?:y|iz\w*|is\w*)|recap|sum up|what (?:happens|happened|goes on|is it about|'?s it about)|tell me (?:what|about)|explain|go over|catch me up|gist)\b/i;
 
 export interface ChapterAsk {
   chapter?: number;

@@ -5,7 +5,7 @@ import conversationManager from '../../../conversation/ConversationManager';
 import { loadLibrary, loadShelves, type BookRecord } from '../data/library';
 import { STATUS_LABEL } from '../data/status';
 import { answerFromLibrary, searchBooks, titlesOf } from '../conversation/libraryAnswers';
-import { namedTitles, norm } from '../text/match';
+import { listJoin, namedTitles, norm } from '../text/match';
 
 export class SearchLibraryTool extends BaseTool<{ searchValue: string }, { titles: string[] }> {
   readonly category = 'library';
@@ -111,6 +111,8 @@ function rankToRead(books: BookRecord[], hint: string): Pick[] {
     .sort((a, b) => b.score - a.score);
 }
 
+const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones']);
+
 export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: string[] }> {
   readonly category = 'recommendation';
   readonly name = 'recommend_books';
@@ -127,6 +129,21 @@ export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: s
           : "Your Want to Read list is empty, so there's nothing on it to pick from yet. Add a few books you're curious about and ask again.",
       );
     }
+    // A mood or topic they asked for ("something cozy"): say plainly when nothing on the list is described that way.
+    const named = norm(namedTitles(input.query ?? '', books.map((b) => b.title)).join(' '));
+    const mood = /\b(?:like|similar|by)\b/i.test(input.query ?? '')
+      ? []
+      : norm(input.query ?? '')
+          .split(' ')
+          .filter((w) => w.length >= 4 && !MOOD_STOPWORDS.has(w) && !named.includes(w));
+    const matches = (p: Pick) => {
+      const fields = norm([p.book.title, ...p.book.authors, ...p.book.genres, p.book.seriesName ?? ''].join(' '));
+      return mood.some((w) => fields.includes(w));
+    };
+    const moodNote =
+      mood.length > 0 && !ranked.some(matches)
+        ? `None of your books is described as ${listJoin(mood.slice(0, 3))}, so I can't match that mood from your list; going by your taste instead.\n\n`
+        : '';
     const byLine = (p: Pick) => `${p.book.title}${p.book.authors[0] ? ` by ${p.book.authors[0]}` : ''}`;
     // Only real reasons are given; with none, say once why these ones.
     const reasoned = ranked.filter((p) => p.reason !== WAITING).slice(0, 3);
@@ -134,12 +151,12 @@ export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: s
       const others = ranked.filter((p) => p.reason === WAITING).slice(0, 6);
       const lines = reasoned.map((p) => `- ${byLine(p)}: ${p.reason}.`);
       const also = others.length ? `\n\nAlso waiting on your list: ${others.map((p) => p.book.title).join(', ')}.` : '';
-      return this.success({ titles: reasoned.map((p) => p.book.title) }, `From your Want to Read list, I'd start with:\n${lines.join('\n')}${also}`);
+      return this.success({ titles: reasoned.map((p) => p.book.title) }, `${moodNote}From your Want to Read list, I'd start with:\n${lines.join('\n')}${also}`);
     }
     const picks = ranked.slice(0, 3);
     return this.success(
       { titles: picks.map((p) => p.book.title) },
-      `Your ratings don't point at any of these yet, so here are the ones that have waited longest on your Want to Read list:\n${picks.map((p) => `- ${byLine(p)}`).join('\n')}`,
+      `${moodNote}Your ratings don't point at any of these yet, so here are the ones that have waited longest on your Want to Read list:\n${picks.map((p) => `- ${byLine(p)}`).join('\n')}`,
     );
   }
 }

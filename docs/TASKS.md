@@ -1275,6 +1275,7 @@ Depends on: T-114
 - [x] Chapter translation segments are ~1,500 characters (were 6,000); ai-service skips a model the account cannot use (NIM 404), and rejects a translation far shorter than its source (retries once)
 - [x] An interrupted scanned-book read resumes from the pages it finished (and only those) instead of starting over
 - [x] Scanned PDFs (no usable text layer) read into text again: OCR had failed on every page of books that draw their text as glyphs (two copies of the canvas library); it now renders through pdfjs's own canvas, saves progress every 20 pages so text appears as it is read, restarts a stalled run when the book is opened, and the reader shows "reading its pages into text: N of M" instead of blank pages
+- [x] Scanned PDFs (no usable text layer) read into text again: OCR had failed on every page of books that draw their text as glyphs (two copies of the canvas library); it now renders through pdfjs's own canvas, saves progress every 20 pages so text appears as it is read, restarts a stalled run when the book is opened, and the reader shows "reading its pages into text: N of M" instead of blank pages
 - [x] Root cause of "The AI service could not complete this request": a listed-but-unusable fallback model and a primary model too slow for long passages (not chapter size alone)
 
 ### T-122 — Assistant: book questions, chapter summaries, in the reader

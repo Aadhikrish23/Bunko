@@ -25,6 +25,20 @@ test.describe('cleanSynopsis (R2-27)', () => {
     );
   });
 
+  test('drops an award line and banner, a film tie-in, and a wall of review quotes (R18-09)', () => {
+    expect(cleanSynopsis(`Winner of the 2021 Women's Prize for Fiction A SUNDAY TIMES & NEW YORK TIMES BESTSELLER… ______ ${story}`)).toBe(story);
+    expect(cleanSynopsis(`PICTURE directed by Denis Villeneuve, starring Timothée Chalamet, Zendaya… ${story}`)).toBe(story);
+    expect(cleanSynopsis(`'A marvel of imagination…' NEW YORK TIMES 'Spellbinding' — THE NEW YORK TIMES BOOK REVIEW ${story}`)).toBe(story);
+    expect(cleanSynopsis('a victorian epic of one family across four generations, told with great warmth and a sharp, clear eye for detail.')).toBe(
+      'A victorian epic of one family across four generations, told with great warmth and a sharp, clear eye for detail.',
+    );
+  });
+
+  test('a description that opens with dialogue is left alone', () => {
+    const dialogue = '"Come here," she said, and the whole village turned to look at the girl who had walked out of the sea in the night.';
+    expect(cleanSynopsis(dialogue)).toBe(dialogue);
+  });
+
   test('markdown emphasis is shown as plain text (R3-05)', () => {
     const raw = `**From the *New York Times* bestselling author of *Jonathan Strange & Mr. Norrell*, an intoxicating, hypnotic novel.** ${story}`;
     expect(cleanSynopsis(raw)).toBe(`From the New York Times bestselling author of Jonathan Strange & Mr. Norrell, an intoxicating, hypnotic novel. ${story}`);

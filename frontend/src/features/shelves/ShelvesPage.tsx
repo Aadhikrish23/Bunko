@@ -12,7 +12,7 @@ import type { MetadataCandidate, ReadingStatus, Work } from '../../lib/api/types
 import { NetworkError } from '../../lib/api/client';
 import { errorMessage } from '../../lib/error-message';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
-import { SORT_OPTIONS, type SortOption } from './shelf-sort';
+import { SORT_DIRECTION_LABELS, SORT_OPTIONS, type SortOption } from './shelf-sort';
 import { NewShelfRow } from './NewShelfRow';
 import { filterShelfWorks } from './shelf-filter';
 import { LibrarySearchBox } from './LibrarySearchBox';
@@ -457,7 +457,7 @@ export function ShelvesPage() {
             title={sortDescending ? 'Arranged last to first; click for first to last' : 'Arranged first to last; click to reverse'}
             className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 px-2 py-1.5 text-xs font-medium text-paper-800 hover:bg-paper-100"
           >
-            {sortDescending ? 'Z → A / newest first' : 'A → Z / oldest first'}
+            {SORT_DIRECTION_LABELS[activeSort][sortDescending ? 1 : 0]}
           </button>
         )}
 

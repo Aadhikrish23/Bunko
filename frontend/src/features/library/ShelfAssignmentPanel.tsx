@@ -1,5 +1,5 @@
 import { Check, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import {
@@ -29,14 +29,20 @@ export function ShelfAssignmentPanel({ workId, shelfIds }: { workId: string; she
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<(ShelfMoveConflict & { targetShelfId: string; targetShelfName: string }) | null>(null);
 
-  const currentShelfId = shelfIds[0] ?? null;
+  // The chip ticks the moment it is clicked; the book list behind it catches up a moment later.
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const shelfKey = shelfIds.join(',');
+  useEffect(() => setChosen(undefined), [shelfKey]);
+  const currentShelfId = chosen !== undefined ? chosen : (shelfIds[0] ?? null);
 
   async function selectShelf(shelfId: string, shelfName: string, confirmMove = false) {
     setError(null);
+    setChosen(shelfId);
     try {
       await assign.mutateAsync({ shelfId, workId, confirmMove });
       setConflict(null);
     } catch (err) {
+      setChosen(undefined);
       const found = conflictFromError(err);
       if (found) {
         setConflict({ ...found, targetShelfId: shelfId, targetShelfName: shelfName });
@@ -48,7 +54,8 @@ export function ShelfAssignmentPanel({ workId, shelfIds }: { workId: string; she
 
   function toggle(shelfId: string, shelfName: string, isOn: boolean) {
     if (isOn) {
-      remove.mutate({ shelfId, workId });
+      setChosen(null);
+      remove.mutate({ shelfId, workId }, { onError: () => setChosen(undefined) });
     } else {
       selectShelf(shelfId, shelfName);
     }

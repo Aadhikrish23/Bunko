@@ -63,7 +63,7 @@ export async function summarizeChapter(userId: string, workId: string, selector:
   if (!consent?.translation) {
     throw new AppError(
       'FORBIDDEN',
-      'To summarize a chapter I have to send that chapter’s text to the AI service, which needs the book-text setting turned on first. You can switch it on in Settings (it’s listed as translation).',
+      'To summarize a chapter I have to send that chapter’s text to the AI service, which needs the book-text setting turned on first. You can switch it on in Settings, under “Translation and chapter summaries”.',
     );
   }
 

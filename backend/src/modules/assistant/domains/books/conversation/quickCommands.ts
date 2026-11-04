@@ -154,7 +154,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?review\s+(.+?)\s*:\s*(.+)$/i))) {
     return [intent(BookIntent.ReviewBook, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Text, value: m[2]!.trim() }])];
   }
-  if ((m = text.match(/^(?:please\s+)?(?:rate|give)\s+(.+?)\s+(?:a\s+)?(\d+(?:\.\d+)?)(?:\s*(?:\/\s*(?:5|10)|out of (?:5|10)|stars?))?(?:\s*[,.:;-]+\s*(.+))?$/i))) {
+  if ((m = text.match(/^(?:please\s+)?(?:i\s+)?(?:rate|rated|give|gave)\s+(.+?)\s+(?:a\s+)?(\d+(?:\.\d+)?)(?:\s*(?:\/\s*(?:5|10)|out of (?:5|10)|stars?))?(?:\s*[,.:;-]+\s*(.+))?$/i))) {
     const score = statedScore(text);
     const value = score ? (score.scale === 10 ? score.value / 2 : score.value) : Number(m[2]);
     const comment = m[3]?.trim();
@@ -248,6 +248,9 @@ export function splitClauses(message: string): string[] {
 // consistently dropped the shelf-add silently for an "and"-containing
 // title + "to it"). Resolved deterministically here instead, with
 // cross-clause state parseSingle doesn't have.
+// "make a note that dana's first trip back is brutal": the note is about the book the clause before it named.
+const NOTE_THAT = /^(?:please\s+)?(?:make|add|leave|write|jot down|save)\s+(?:a\s+)?note\s+(?:that|saying|:)\s*(.+)$/i;
+
 const ADD_TO_IT = /^(?:please\s+)?(?:put|add|move|shelve|file)\s+(.+?)\s+(?:on it|onto it|to it|in it|into it|under it)\.?$/i;
 
 /** Every clause of a message as intents, or undefined if any clause isn't a plain command. */
@@ -257,6 +260,13 @@ export function parseCommands(message: string, ownedTitles: string[] = [], shelf
   const out: AIIntent[] = [];
   let lastCreatedShelf: string | undefined;
   for (const clause of clauses) {
+    const noteThat = clause.match(NOTE_THAT);
+    if (noteThat) {
+      const book = [...out].reverse().flatMap((i) => i.targets).find((t) => t.type === IntentTargetType.Book);
+      if (!book) return undefined;
+      out.push(intent(BookIntent.AddNote, [bookT(book.name)], [{ type: IntentParameterType.Text, value: noteThat[1]!.trim() }]));
+      continue;
+    }
     const addToIt = clause.match(ADD_TO_IT);
     if (addToIt && lastCreatedShelf) {
       out.push(intent(BookIntent.OrganizeShelf, [shelfT(lastCreatedShelf), bookT(clean(addToIt[1]!))]));

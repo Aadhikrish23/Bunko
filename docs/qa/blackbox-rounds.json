@@ -3737,6 +3737,185 @@
           "status": "Fixed"
         }
       ]
+    },
+    {
+      "round": 18,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account with one readable EPUB.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 8
+        },
+        "library_adding_finding_books": {
+          "score": 6
+        },
+        "book_page_and_details": {
+          "score": 6
+        },
+        "reading_experience": {
+          "score": 8
+        },
+        "tracking_journal_statistics": {
+          "score": 8
+        },
+        "shelves_organizing": {
+          "score": 7
+        },
+        "notes_highlights_reviews": {
+          "score": 8
+        },
+        "assistant_chat": {
+          "score": 6
+        },
+        "look_and_feel": {
+          "score": 9
+        },
+        "speed_reliability": {
+          "score": 6
+        },
+        "overall": {
+          "score": 7
+        }
+      },
+      "issues": [
+        {
+          "id": "R18-01",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "A compound message dropped its note; \"ok\" in front of a command confirmed the earlier question",
+          "fix": "\"gave X 4 stars and make a note that ...\" does both; an \"ok\" followed by a command of its own no longer answers the pending question; \"im dnf'ing\" understood.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-02",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "\"wait undo that, i havent actually finished it\" did not undo",
+          "fix": "An undo with a reason after it is an undo (the snapshot already covers status, rating, review, notes and shelves).",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-03",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"try summarizing chapter 2 ... again\" not understood",
+          "fix": "\"summarizing\" and similar forms are chapter asks.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-04",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "Recommendations ignored the mood asked for",
+          "fix": "It says when nothing on the list matches the mood, then goes by taste.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-06",
+          "area": "speed_reliability",
+          "severity": "major",
+          "title": "Catalogue search 10-30 s",
+          "fix": "Every optional lookup is capped (franchise check 5 s, fallbacks 4.5 s), Open Library retried once, answers that came only from fallback catalogues are cached for 90 s, not an hour.",
+          "status": "Fixed (upstream latency remains)"
+        },
+        {
+          "id": "R18-07",
+          "area": "library_adding_finding_books",
+          "severity": "major",
+          "title": "Author search and noisy results",
+          "fix": "A bad-moment answer no longer sticks in the cache; essays about a book are dropped from results.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-08",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "No choice of cover",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R18-09",
+          "area": "book_page_and_details",
+          "severity": "major",
+          "title": "Synopses open with award lines, film tie-ins and review quotes",
+          "fix": "Cleaner trims those, strips leftover rules and capitalises a lowercase start.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-10",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "Wrong first-published year; no series info",
+          "fix": "The earliest year across entries wins, and a recent year is re-checked once in the background. Series: unchanged.",
+          "status": "Partly fixed"
+        },
+        {
+          "id": "R18-11",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "Dark theme only darkens the page",
+          "fix": "By design (the reading theme changes the page only).",
+          "status": "Not a bug"
+        },
+        {
+          "id": "R18-12",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "Reader panels stack",
+          "fix": "Opening one panel closes the others.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-14",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "Stale \"Session saved\" banner hides the Start button; \"0 min\"",
+          "fix": "The banner fades after six seconds; short sessions read \"under a minute\".",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-15",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Sort direction label always \"Z → A / newest first\"; chip lag",
+          "fix": "The label names the actual order; shelf chips tick immediately.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-16",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Shelf filter not typo-tolerant",
+          "fix": "The filter forgives typos like the search box.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-17",
+          "area": "look_and_feel",
+          "severity": "polish",
+          "title": "Italic shelf titles clipped",
+          "fix": "Padding added.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R18-18",
+          "area": "first_impression_onboarding",
+          "severity": "polish",
+          "title": "No password help",
+          "fix": "Out of scope for the MVP requirements.",
+          "status": "Not fixed (out of scope)"
+        },
+        {
+          "id": "R18-19",
+          "area": "assistant_chat",
+          "severity": "polish",
+          "title": "Chapter-summary setting named \"translation\" in the reply",
+          "fix": "The reply uses the setting's real name.",
+          "status": "Fixed"
+        }
+      ]
     }
   ]
 }
