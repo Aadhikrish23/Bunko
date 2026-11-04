@@ -1,0 +1,83 @@
+import { prisma } from '../../config/prisma';
+import { AppError } from '../../lib/app-error';
+import type { ChapterGraph } from '../reader/chapter-graph';
+import { ensureIndexed } from '../reader/reader.service';
+import { callAi } from './ai-client';
+import { availability, countGeneration } from './ai.service';
+
+// A short summary of one chapter of a book the reader holds, for the Assistant (SRS §20.6). It
+// sends that chapter's text to the AI provider, so it needs the same separate book-text consent
+// as translation (§20.5). Nothing is stored.
+
+// Enough of a chapter to summarize it; a longer one is summarized from its first part, and the
+// reply says so.
+export const MAX_SUMMARY_CHARS = 12_000;
+
+// The reply is a few sentences; the wait is the model reading the chapter.
+const SUMMARY_TIMEOUT_MS = 120_000;
+
+export interface ChapterSummary {
+  chapterLabel: string;
+  summary: string;
+  /** Only the first part of a long chapter was read. */
+  partial: boolean;
+}
+
+type Unit = ChapterGraph['units'][number];
+
+/** "Chapter 3", "Chapter 3: The Fall", "3. The Fall"; spelled-out numbers are the caller's to turn into digits. */
+function labelledNumber(unit: Unit, number: number): boolean {
+  const label = unit.label.trim();
+  return new RegExp(`^(?:chapter|ch\\.?)\\s*0*${number}(?!\\d)`, 'i').test(label) || new RegExp(`^0*${number}(?!\\d)[.:)\\s-]`).test(label);
+}
+
+/** The chapter the reader means: labelled with that number, else the nth unit that has any text. */
+export function findChapter(units: Unit[], number: number): Unit | undefined {
+  const labelled = units.find((unit) => unit.text.trim().length > 0 && labelledNumber(unit, number));
+  if (labelled) return labelled;
+  // A book whose chapters carry no numbers in their labels: count the ones with text.
+  const anyNumbered = units.some((unit) => /^(?:chapter|ch\.?)\s*\d+/i.test(unit.label.trim()));
+  if (anyNumbered) return undefined;
+  return units.filter((unit) => unit.text.trim().length > 0)[number - 1];
+}
+
+export async function summarizeChapter(userId: string, workId: string, chapterNumber: number): Promise<ChapterSummary> {
+  const consent = await prisma.aiConsent.findUnique({ where: { userId } });
+  if (!consent?.translation) {
+    throw new AppError(
+      'FORBIDDEN',
+      'To summarize a chapter I have to send that chapter’s text to the AI service, which needs the book-text setting turned on first. You can switch it on in Settings (it’s listed as translation).',
+    );
+  }
+
+  const copy = await prisma.copy.findFirst({
+    where: { userId, edition: { workId }, digitalFile: { isNot: null }, NOT: { edition: { format: 'PHYSICAL' } } },
+    include: { edition: true, digitalFile: true },
+    orderBy: { acquiredAt: 'desc' },
+  });
+  if (!copy || !copy.digitalFile) {
+    throw new AppError('NOT_FOUND', 'You don’t have a digital copy of that book in Bunko, so there’s no chapter text for me to read.');
+  }
+
+  const work = await prisma.work.findUnique({ where: { id: workId }, select: { title: true } });
+  const graph = await ensureIndexed(copy.edition, copy.digitalFile);
+  const unit = findChapter(graph.units, chapterNumber);
+  if (!unit) {
+    throw new AppError('NOT_FOUND', `I couldn’t find a chapter ${chapterNumber} in that book’s text.`);
+  }
+
+  const text = unit.text.trim();
+  if (!(await availability()).translation) {
+    throw new AppError('AI_UNAVAILABLE', 'Summaries aren’t set up on this server yet.');
+  }
+  await countGeneration(userId);
+
+  const partial = text.length > MAX_SUMMARY_CHARS;
+  const result = await callAi<{ summary: string }>(
+    'POST',
+    '/internal/chapter-summary',
+    { userId, title: work?.title ?? 'This book', chapterLabel: unit.label, text: text.slice(0, MAX_SUMMARY_CHARS) },
+    SUMMARY_TIMEOUT_MS,
+  );
+  return { chapterLabel: unit.label, summary: result.summary, partial };
+}

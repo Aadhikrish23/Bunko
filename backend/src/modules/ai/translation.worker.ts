@@ -15,7 +15,8 @@ import { languageName } from './translation-languages';
 
 const QUEUE_NAME = 'chapter-translation';
 
-// One segment is up to ~6,000 characters of output, streamed by ai-service.
+// One segment is up to ~1,500 characters (segment-text.ts) of input; a script like Tamil can need
+// several times that in output.
 const SEGMENT_TIMEOUT_MS = 300_000;
 
 interface TranslationJobData {

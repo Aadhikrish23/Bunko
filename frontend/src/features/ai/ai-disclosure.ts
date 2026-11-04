@@ -13,6 +13,7 @@ export const GENERATIVE_DISCLOSURE =
   'Bunko doesn’t store the replies. It also needs Search by meaning turned on.';
 
 export const TRANSLATION_DISCLOSURE =
-  'When you ask to translate a chapter of a book in your library, Bunko sends that chapter’s text to NVIDIA’s AI ' +
-  'service, which translates it. Text is sent only when you ask, one chapter at a time. The translation is saved ' +
-  'for you alone and never shown to other readers. Turning this off deletes your saved translations.';
+  'When you ask to translate the page you’re on, a passage you select, or a chapter of a book in your library, or ask ' +
+  'the Assistant to summarize a chapter, Bunko sends that text to NVIDIA’s AI service. Text is sent only when you ask, ' +
+  'a little at a time, never a whole book. Translations are saved for you alone and never shown to other readers; ' +
+  'summaries aren’t saved. Turning this off deletes your saved translations.';

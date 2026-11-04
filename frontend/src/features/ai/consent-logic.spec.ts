@@ -35,7 +35,7 @@ test.describe('revokeWarning', () => {
 
   test('warns that turning translation off deletes saved translations', () => {
     const on = { ...off, translation: true };
-    expect(revokeWarning(on, off)).toBe('This deletes the chapter translations you’ve saved.');
+    expect(revokeWarning(on, off)).toBe('This deletes the translations you’ve saved.');
     expect(revokeWarning(off, on)).toBeNull();
   });
 });

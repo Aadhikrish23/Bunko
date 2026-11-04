@@ -1,16 +1,18 @@
-import { Languages, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { FloatingPanel } from '../../components/ui/FloatingPanel';
 import { Spinner } from '../../components/ui/Spinner';
-import { useAiStatus, useRequestTranslation } from '../../lib/api/ai';
+import { useAiStatus, useRequestTranslation, useTranslatePages } from '../../lib/api/ai';
 import type { ChapterTranslation } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
-import { chapterTranslationState, progressLabel } from './translation-view';
+import { chapterTranslationState, isRtl, progressLabel } from './translation-view';
 
 interface TranslatePanelProps {
   editionId: string;
+  /** The text of each page on screen (one, or two in a spread); null when the view has no pages (scroll mode, cover). */
+  pageTexts: string[] | null;
   chapter: { structuralId: string; label: string; length: number } | null;
   language: string | null;
   onLanguageChange: (code: string | null) => void;
@@ -20,11 +22,13 @@ interface TranslatePanelProps {
   onClose: () => void;
 }
 
-// The flow reader's translation controls (SRS §20.5, T-091): pick a
-// language, translate the chapter being read, and switch between the
-// original and the translation. Sending text happens only on the button.
+// The reader's translation controls (SRS §20.5): pick a language, translate the page you are on
+// (small, quick, and kept so turning back is free), or the whole chapter, and switch between the
+// original and a translated chapter. Selected text is translated from the selection popup.
+// Sending text happens only on a button press.
 export function TranslatePanel({
   editionId,
+  pageTexts,
   chapter,
   language,
   onLanguageChange,
@@ -35,11 +39,25 @@ export function TranslatePanel({
 }: TranslatePanelProps) {
   const status = useAiStatus();
   const request = useRequestTranslation(editionId);
+  const passage = useTranslatePages(editionId);
   const state = chapterTranslationState(translations, chapter?.structuralId ?? null);
 
-  function translate() {
+  // A translation belongs to the page it was made for; turning the page (or changing language) clears it.
+  const resetPassage = passage.reset;
+  const pageKey = pageTexts ? JSON.stringify(pageTexts) : null;
+  useEffect(() => {
+    resetPassage();
+  }, [pageKey, language, resetPassage]);
+  const pageLength = pageTexts?.reduce((total, text) => total + text.length, 0) ?? 0;
+
+  function translateChapter() {
     if (!chapter || !language) return;
     request.mutate({ structuralId: chapter.structuralId, targetLanguage: language });
+  }
+
+  function translatePage() {
+    if (!pageTexts || !language) return;
+    passage.mutate({ texts: pageTexts, targetLanguage: language });
   }
 
   let body: ReactNode;
@@ -50,8 +68,8 @@ export function TranslatePanel({
   } else if (!status.data.consent.translation) {
     body = (
       <p className="text-sm text-paper-700">
-        Chapter translation is off. It sends a chapter’s text to NVIDIA’s AI service when you ask, so it needs your
-        go-ahead first.{' '}
+        Translation is off. It sends the text of the page, selection or chapter you ask about to NVIDIA’s AI service,
+        so it needs your go-ahead first.{' '}
         <Link to="/settings" className="font-medium text-moss-700 underline">
           Turn it on in Settings
         </Link>
@@ -61,6 +79,7 @@ export function TranslatePanel({
     body = <p className="text-sm text-paper-700">Translation isn’t set up on this server yet.</p>;
   } else {
     const languageName = status.data.translationLanguages.find((l) => l.code === language)?.name;
+    const rtl = isRtl(status.data.translationLanguages, language);
     body = (
       <div className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-xs font-medium text-paper-700">
@@ -79,18 +98,58 @@ export function TranslatePanel({
           </select>
         </label>
 
+        {language && (
+          <section aria-label="This page" className="rounded-md border border-paper-200 bg-paper-100/60 p-3 text-sm text-paper-800">
+            <p className="mb-1 font-medium">This page</p>
+            {pageTexts === null ? (
+              <p className="text-xs text-paper-600">
+                Page translation works in the page views. In scroll mode, select a passage and choose Translate.
+              </p>
+            ) : (
+              <>
+                {!passage.data && !passage.isPending && (
+                  <p className="mb-2 text-xs text-paper-600">
+                    Sends this page’s text ({pageLength.toLocaleString()} characters) to NVIDIA to translate into{' '}
+                    {languageName}.
+                  </p>
+                )}
+                {passage.isPending && (
+                  <p className="flex items-center gap-2 text-xs text-paper-700" role="status">
+                    <Spinner className="h-3.5 w-3.5" /> Translating this page…
+                  </p>
+                )}
+                {passage.data && (
+                  <p dir={rtl ? 'rtl' : undefined} className="max-h-64 select-text overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-paper-900">
+                    {passage.data.text}
+                  </p>
+                )}
+                {passage.isError && (
+                  <p role="alert" className="mb-2 text-xs text-ember-600">
+                    {errorMessage(passage.error, 'Could not translate this page.')}
+                  </p>
+                )}
+                {!passage.isPending && !passage.data && (
+                  <Button size="sm" onClick={translatePage} disabled={pageLength === 0}>
+                    {passage.isError ? 'Try again' : 'Translate this page'}
+                  </Button>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
         {language && chapter && (
-          <div className="rounded-md border border-paper-200 bg-paper-100/60 p-3 text-sm text-paper-800">
+          <section aria-label="This chapter" className="rounded-md border border-paper-200 bg-paper-100/60 p-3 text-sm text-paper-800">
             <p className="mb-2 truncate font-medium" title={chapter.label}>
               {chapter.label}
             </p>
             {state.kind === 'none' && (
               <>
                 <p className="mb-2 text-xs text-paper-600">
-                  Sends this chapter’s text ({chapter.length.toLocaleString()} characters) to NVIDIA to translate into{' '}
-                  {languageName}.
+                  Or translate the whole chapter ({chapter.length.toLocaleString()} characters) to read it here in{' '}
+                  {languageName}. This takes longer.
                 </p>
-                <Button size="sm" onClick={translate} isLoading={request.isPending} disabled={chapter.length === 0}>
+                <Button size="sm" variant="secondary" onClick={translateChapter} isLoading={request.isPending} disabled={chapter.length === 0}>
                   Translate this chapter
                 </Button>
               </>
@@ -102,18 +161,14 @@ export function TranslatePanel({
             )}
             {state.kind === 'ready' && (
               <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={showTranslated}
-                  onChange={(e) => onShowTranslatedChange(e.target.checked)}
-                />
+                <input type="checkbox" checked={showTranslated} onChange={(e) => onShowTranslatedChange(e.target.checked)} />
                 Show the translation
               </label>
             )}
             {state.kind === 'stale' && (
               <>
                 <p className="mb-2 text-xs text-paper-600">This chapter’s text has changed since it was translated.</p>
-                <Button size="sm" variant="secondary" onClick={translate} isLoading={request.isPending}>
+                <Button size="sm" variant="secondary" onClick={translateChapter} isLoading={request.isPending}>
                   Translate again
                 </Button>
               </>
@@ -121,12 +176,12 @@ export function TranslatePanel({
             {state.kind === 'failed' && (
               <>
                 <p className="mb-2 text-xs text-ember-600">{state.message}</p>
-                <Button size="sm" variant="secondary" onClick={translate} isLoading={request.isPending}>
+                <Button size="sm" variant="secondary" onClick={translateChapter} isLoading={request.isPending}>
                   Try again
                 </Button>
               </>
             )}
-          </div>
+          </section>
         )}
 
         {request.isError && <ErrorBanner message={errorMessage(request.error, 'Could not start the translation.')} />}
@@ -140,21 +195,8 @@ export function TranslatePanel({
   }
 
   return (
-    <div className="fixed inset-x-2 top-14 z-30 rounded-md border border-paper-200 bg-paper-50 p-3 text-left shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1 sm:w-72">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-paper-900">
-          <Languages aria-hidden="true" className="h-4 w-4 text-moss-600" /> Translate
-        </p>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close translation"
-          className="focus-visible:focus-ring rounded p-1 text-paper-500 hover:bg-paper-100"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
+    <FloatingPanel title="Translate" onClose={onClose} storageKey="bunko:reader-translate-position" width={340}>
       {body}
-    </div>
+    </FloatingPanel>
   );
 }

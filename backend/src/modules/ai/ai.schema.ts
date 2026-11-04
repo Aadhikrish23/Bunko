@@ -24,10 +24,19 @@ export const translateSchema = z
     targetLanguage: z.enum(TRANSLATION_LANGUAGE_CODES),
   })
   .strict();
+// A page or a selection, not a chapter (SRS §20.5): short enough to come back in seconds.
+export const MAX_PASSAGE_CHARS = 3_000;
+export const translatePassageSchema = z
+  .object({
+    text: z.string().trim().min(1).max(MAX_PASSAGE_CHARS),
+    targetLanguage: z.enum(TRANSLATION_LANGUAGE_CODES),
+  })
+  .strict();
 export const translationsQuerySchema = z.object({ targetLanguage: z.enum(TRANSLATION_LANGUAGE_CODES).optional() }).strict();
 
 export type ConsentInput = z.infer<typeof consentSchema>;
 export type SearchQuery = z.infer<typeof searchQuerySchema>;
 export type AskInput = z.infer<typeof askSchema>;
 export type TranslateInput = z.infer<typeof translateSchema>;
+export type TranslatePassageInput = z.infer<typeof translatePassageSchema>;
 export type TranslationsQuery = z.infer<typeof translationsQuerySchema>;

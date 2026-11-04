@@ -1,7 +1,23 @@
-import { FileText, Quote, X, Check } from 'lucide-react';
+import { FileText, Languages, Quote, X, Check } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Spinner } from '../../components/ui/Spinner';
+import { useTranslatePassage } from '../../lib/api/ai';
+import { errorMessage } from '../../lib/error-message';
 import type { HighlightColor } from '../../lib/annotation-colors';
 import { COLOR_HEX_MAP } from '../../lib/annotation-colors';
+
+// What the toolbar needs to offer a translation of the selected text (SRS §20.5).
+export interface SelectionTranslation {
+  editionId: string;
+  /** off: consent not given; unavailable: no provider on this server. */
+  state: 'ready' | 'off' | 'unavailable';
+  languages: { code: string; name: string; rtl?: boolean }[];
+  language: string | null;
+  onLanguageChange: (code: string | null) => void;
+}
+
+const MAX_TRANSLATABLE_SELECTION = 3_000;
 
 interface TextSelectionToolbarProps {
   selectedText: string;
@@ -9,10 +25,29 @@ interface TextSelectionToolbarProps {
   y: number;
   onSaveHighlight: (color: HighlightColor, note?: string, isQuote?: boolean) => void;
   onClose: () => void;
+  translation?: SelectionTranslation;
 }
 
-export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onClose }: TextSelectionToolbarProps) {
+export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onClose, translation }: TextSelectionToolbarProps) {
   const [showNoteInput, setShowNoteInput] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const translate = useTranslatePassage(translation?.editionId);
+  const language = translation?.language ?? null;
+  const rtl = Boolean(language && translation?.languages.find((l) => l.code === language)?.rtl);
+
+  function runTranslation(code: string) {
+    translate.mutate({ text: selectedText, targetLanguage: code });
+  }
+
+  function toggleTranslation() {
+    const opening = !showTranslation;
+    setShowTranslation(opening);
+    setShowNoteInput(false);
+    // With a language already chosen, asking to translate is the whole request.
+    if (opening && translation?.state === 'ready' && language && selectedText.length <= MAX_TRANSLATABLE_SELECTION && !translate.data) {
+      runTranslation(language);
+    }
+  }
   const [noteText, setNoteText] = useState('');
   const [selectedColor, setSelectedColor] = useState<HighlightColor>('yellow');
 
@@ -72,7 +107,10 @@ export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onCl
           {/* Toggle Margin Note Input */}
           <button
             type="button"
-            onClick={() => setShowNoteInput((v) => !v)}
+            onClick={() => {
+              setShowNoteInput((v) => !v);
+              setShowTranslation(false);
+            }}
             className={`rounded-lg p-1.5 text-xs transition-colors ${
               showNoteInput ? 'bg-moss-100 text-moss-900 font-bold' : 'text-paper-600 hover:bg-paper-100'
             }`}
@@ -80,6 +118,20 @@ export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onCl
           >
             <FileText className="h-4 w-4" />
           </button>
+
+          {translation && (
+            <button
+              type="button"
+              onClick={toggleTranslation}
+              aria-expanded={showTranslation}
+              className={`flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
+                showTranslation ? 'bg-moss-100 font-bold text-moss-900' : 'text-paper-600 hover:bg-paper-100'
+              }`}
+              title="Translate the selected text"
+            >
+              <Languages className="h-4 w-4" />
+            </button>
+          )}
 
           {/* Save Quote Button */}
           <button
@@ -93,6 +145,68 @@ export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onCl
           </button>
         </div>
       </div>
+
+      {showTranslation && translation && (
+        <div className="mt-2 flex flex-col gap-1.5 border-t border-paper-200 px-1 pt-2 text-xs text-paper-800">
+          {translation.state === 'off' && (
+            <p>
+              Translation is off.{' '}
+              <Link to="/settings" className="font-medium text-moss-700 underline">
+                Turn it on in Settings
+              </Link>
+            </p>
+          )}
+          {translation.state === 'unavailable' && <p>Translation isn’t set up on this server yet.</p>}
+          {translation.state === 'ready' && selectedText.length > MAX_TRANSLATABLE_SELECTION && (
+            <p>That is a lot of text at once. Select up to {MAX_TRANSLATABLE_SELECTION.toLocaleString()} characters.</p>
+          )}
+          {translation.state === 'ready' && selectedText.length <= MAX_TRANSLATABLE_SELECTION && (
+            <>
+              <label className="flex items-center gap-2">
+                <span className="shrink-0 font-medium">Into</span>
+                <select
+                  value={language ?? ''}
+                  onChange={(e) => {
+                    const code = e.target.value || null;
+                    translation.onLanguageChange(code);
+                    translate.reset();
+                    if (code) runTranslation(code);
+                  }}
+                  className="focus-visible:focus-ring w-full rounded-md border border-paper-300 bg-paper-50 px-1.5 py-1 text-xs text-paper-900"
+                >
+                  <option value="">Choose a language…</option>
+                  {translation.languages.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {translate.isPending && (
+                <p role="status" className="flex items-center gap-2 text-paper-700">
+                  <Spinner className="h-3.5 w-3.5" /> Translating…
+                </p>
+              )}
+              {translate.data && (
+                <p dir={rtl ? 'rtl' : undefined} className="max-h-40 select-text overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-paper-900">
+                  {translate.data.text}
+                </p>
+              )}
+              {translate.isError && (
+                <p role="alert" className="text-ember-600">
+                  {errorMessage(translate.error, 'Could not translate this.')}{' '}
+                  {language && (
+                    <button type="button" onClick={() => runTranslation(language)} className="font-medium underline">
+                      Try again
+                    </button>
+                  )}
+                </p>
+              )}
+              {translate.data && <p className="text-[11px] text-paper-600">Machine translation by AI. It can contain mistakes.</p>}
+            </>
+          )}
+        </div>
+      )}
 
       {showNoteInput && (
         <div className="mt-2 flex flex-col gap-1.5 border-t border-paper-200 pt-2 px-1">

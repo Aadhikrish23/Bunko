@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
@@ -15,8 +15,14 @@ export interface SortSignal {
   nonce: number;
 }
 
+/** The book being dragged, and the shelf it was picked up from (null = Unshelved). One per page. */
+export interface ShelfDrag {
+  workId: string;
+  fromShelfId: string | null;
+}
+
 interface ShelfSectionProps {
-  /** null for the synthetic "Unshelved" row — not a real Shelf, so it has no id, add/delete. */
+  /** null for the synthetic "Unshelved" row — not a real Shelf, so it has no id or delete. */
   shelfId: string | null;
   name: string;
   /** Every book on this shelf — filtering by statusFilter/query happens inside. */
@@ -27,18 +33,21 @@ interface ShelfSectionProps {
   isWideViewport: boolean;
   cabinetWidth: number;
   sortSignal: SortSignal | null;
+  drag: ShelfDrag | null;
+  onDragStartWork: (drag: ShelfDrag) => void;
+  onDragEndWork: () => void;
+  /** A book from another row was dropped here; resolves once it has really moved. */
+  onMoveWork: (drag: ShelfDrag, toShelfId: string | null) => Promise<boolean>;
   onOpen: (workId: string) => void;
   onRemove?: (workId: string) => void;
-  onAddBooks?: () => void;
   onDeleteShelf?: () => void;
+  emptyMessage?: string;
 }
 
-// One shelf's own bookcase cabinet (T-116) — every shelf renders one of
-// these, always, rather than switching between them. Drag-reorder, sort,
-// and the page-level status/search filters all apply within this one
-// shelf's own books; moving a book *between* shelves goes through
-// ShelfAssignmentPanel/AddToShelfDialog's move-confirm flow (T-115), not
-// cross-row drag.
+// One shelf's own section of the bookcase (T-116) — every shelf renders one of these, always,
+// stacked inside the single case. Drag-reorder, sort, and the page-level status/search filters
+// all apply within this shelf's own books; dragging a book from another row onto this one moves
+// it here (a book is on one shelf at a time, so this is a move, never a copy).
 export function ShelfSection({
   shelfId,
   name,
@@ -49,10 +58,14 @@ export function ShelfSection({
   isWideViewport,
   cabinetWidth,
   sortSignal,
+  drag,
+  onDragStartWork,
+  onDragEndWork,
+  onMoveWork,
   onOpen,
   onRemove,
-  onAddBooks,
   onDeleteShelf,
+  emptyMessage,
 }: ShelfSectionProps) {
   const tabKey = shelfId ? `shelf:${shelfId}` : 'unshelved';
   const arrangementQuery = useShelfArrangement(tabKey, Boolean(shelfId));
@@ -111,8 +124,18 @@ export function ShelfSection({
     );
   }, [visibleWorks, booksPerRack]);
 
-  const [draggedWorkId, setDraggedWorkId] = useState<string | null>(null);
+  const draggedWorkId = drag?.workId ?? null;
+  // A book picked up from a different row: dropping it here moves it onto this shelf.
+  const isForeignDrag = drag !== null && !works.some((w) => w.id === drag.workId);
   const [dragOverTarget, setDragOverTarget] = useState<{ workId: string; position: 'before' | 'after' } | null>(null);
+  const [isDropTarget, setIsDropTarget] = useState(false);
+  const dragActive = drag !== null;
+  useEffect(() => {
+    if (!dragActive) {
+      setIsDropTarget(false);
+      setDragOverTarget(null);
+    }
+  }, [dragActive]);
 
   function handleDragOverBook(workId: string, position: 'before' | 'after') {
     if (draggedWorkId === workId) {
@@ -126,9 +149,27 @@ export function ShelfSection({
     if (dragOverTarget?.workId === workId) setDragOverTarget(null);
   }
 
+  /** Bring a book from another row onto this shelf, at `index` in its order. */
+  async function moveIn(foreign: ShelfDrag, index: number) {
+    const moved = await onMoveWork(foreign, shelfId);
+    if (!moved) return;
+    const currentOrder = orderedWorks.map((w) => w.id).filter((id) => id !== foreign.workId);
+    currentOrder.splice(Math.min(index, currentOrder.length), 0, foreign.workId);
+    persistOrder(currentOrder);
+  }
+
   function handleDropBook(targetWorkId: string, position: 'before' | 'after') {
+    if (drag && isForeignDrag) {
+      const at = orderedWorks.findIndex((w) => w.id === targetWorkId);
+      const foreign = drag;
+      setDragOverTarget(null);
+      setIsDropTarget(false);
+      onDragEndWork();
+      void moveIn(foreign, position === 'before' ? at : at + 1);
+      return;
+    }
     if (!draggedWorkId || draggedWorkId === targetWorkId) {
-      setDraggedWorkId(null);
+      onDragEndWork();
       setDragOverTarget(null);
       return;
     }
@@ -144,14 +185,21 @@ export function ShelfSection({
     newOrder.splice(insertIndex, 0, draggedWorkId);
 
     persistOrder(newOrder);
-    setDraggedWorkId(null);
+    onDragEndWork();
     setDragOverTarget(null);
   }
 
   function handleDropEndZone(rackIndex: number) {
-    if (!draggedWorkId) return;
+    if (!drag) return;
+    if (isForeignDrag) {
+      const foreign = drag;
+      setIsDropTarget(false);
+      onDragEndWork();
+      void moveIn(foreign, orderedWorks.length);
+      return;
+    }
     const currentOrder = orderedWorks.map((w) => w.id);
-    const fromIndex = currentOrder.indexOf(draggedWorkId);
+    const fromIndex = currentOrder.indexOf(drag.workId);
     if (fromIndex === -1) return;
 
     const rackWorks = racks[rackIndex]?.works ?? [];
@@ -159,15 +207,15 @@ export function ShelfSection({
 
     const newOrder = [...currentOrder];
     newOrder.splice(fromIndex, 1);
-    if (lastInRack && lastInRack.id !== draggedWorkId) {
+    if (lastInRack && lastInRack.id !== drag.workId) {
       const targetIndex = newOrder.indexOf(lastInRack.id);
-      newOrder.splice(targetIndex + 1, 0, draggedWorkId);
+      newOrder.splice(targetIndex + 1, 0, drag.workId);
     } else {
-      newOrder.push(draggedWorkId);
+      newOrder.push(drag.workId);
     }
 
     persistOrder(newOrder);
-    setDraggedWorkId(null);
+    onDragEndWork();
     setDragOverTarget(null);
   }
 
@@ -188,35 +236,48 @@ export function ShelfSection({
   if (visibleWorks.length === 0 && isFiltered) return null;
 
   return (
-    <div
-      id={shelfId ? `shelf-${shelfId}` : undefined}
-      className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card"
+    <section
+      id={shelfId ? `shelf-${shelfId}` : 'shelf-unshelved'}
+      aria-label={name}
+      onDragOver={(e) => {
+        if (!isForeignDrag) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        setIsDropTarget(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDropTarget(false);
+      }}
+      onDrop={(e) => {
+        // Dropped on the plaque or between racks, not on a book or a rack: still lands on this shelf.
+        if (!drag || !isForeignDrag) return;
+        e.preventDefault();
+        handleDropEndZone(Math.max(0, racks.length - 1));
+      }}
+      className={`flex flex-col gap-3 rounded-lg transition-shadow ${
+        isForeignDrag && dragActive ? 'ring-1 ring-wood-400/40' : ''
+      } ${isDropTarget ? 'ring-2 ring-wood-200/80 bg-white/5' : ''}`}
     >
-      <div className="flex flex-col gap-3 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="font-display text-lg font-medium italic text-wood-200">{name}</h2>
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="truncate font-display text-lg font-medium italic text-wood-200">{name}</h2>
           {onDeleteShelf && (
             <button
               type="button"
               onClick={onDeleteShelf}
               title="Delete shelf"
+              aria-label={`Delete ${name} shelf`}
               className="focus-visible:focus-ring rounded p-1 text-wood-400 hover:bg-black/30 hover:text-wood-200 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           )}
-          <span className="text-xs text-wood-200/85">
+          <span className="shrink-0 text-xs text-wood-200/85">
             {visibleWorks.length} {visibleWorks.length === 1 ? 'book' : 'books'}
           </span>
         </div>
-        {onAddBooks && (
-          <button
-            type="button"
-            onClick={onAddBooks}
-            className="focus-visible:focus-ring inline-flex items-center gap-1.5 self-start rounded-md border border-wood-400/60 px-2.5 py-1 text-xs font-medium text-paper-100 hover:bg-white/10 sm:self-auto"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Search book
-          </button>
+        {isForeignDrag && dragActive && (
+          <span className="shrink-0 text-xs italic text-wood-200/85">Drop here to move it to {name}</span>
         )}
       </div>
 
@@ -228,21 +289,22 @@ export function ShelfSection({
           viewMode={viewMode}
           draggedWorkId={draggedWorkId}
           dragOverTarget={dragOverTarget}
-          onDragStartBook={setDraggedWorkId}
+          onDragStartBook={(workId) => onDragStartWork({ workId, fromShelfId: shelfId })}
           onDragOverBook={handleDragOverBook}
           onDragLeaveBook={handleDragLeaveBook}
           onDropBook={handleDropBook}
           onDropEndZone={() => handleDropEndZone(rackIdx)}
           onDragEndBook={() => {
-            setDraggedWorkId(null);
+            onDragEndWork();
             setDragOverTarget(null);
           }}
           onMoveBook={handleMoveBook}
           orderedWorkIds={orderedWorks.map((w) => w.id)}
           onOpen={onOpen}
           onRemove={onRemove}
+          emptyMessage={emptyMessage}
         />
       ))}
-    </div>
+    </section>
   );
 }

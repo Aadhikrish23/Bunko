@@ -7,6 +7,8 @@ import { statedScore, wasAskedFor } from '../src/modules/assistant/domains/books
 import { toStars } from '../src/modules/assistant/domains/books/actions/reviewTools';
 import { UNDO_ASK } from '../src/modules/assistant/domains/books/pipeline/undo';
 import { tidyReply } from '../src/modules/assistant/domains/books/pipeline/replies';
+import { chapterSummaryAsk, isBookTalk, tasteSummary } from '../src/modules/assistant/domains/books/conversation/bookTalk';
+import { findChapter } from '../src/modules/ai/chapter-summary.service';
 
 // T-103: the books pack's pure pieces. No server or database.
 
@@ -225,3 +227,51 @@ test.describe('plain commands', () => {
   });
 });
 
+
+// Talking about a book: these three messages once all came back "Nothing in your library matches ...".
+test.describe('questions about a book and chapter summaries', () => {
+  test('chapter summary asks name the chapter, in digits or words', () => {
+    expect(chapterSummaryAsk('give me the summary of Chapter 1 of this book')).toEqual({ chapter: 1 });
+    expect(chapterSummaryAsk('give me the summary of Chapter 1 of days at morisaki bookshop')).toEqual({ chapter: 1 });
+    expect(chapterSummaryAsk('what happens in the third chapter')).toEqual({ chapter: 3 });
+    expect(chapterSummaryAsk('recap ch 12 of dune')).toEqual({ chapter: 12 });
+    expect(chapterSummaryAsk('summarize chapter two')).toEqual({ chapter: 2 });
+    expect(chapterSummaryAsk('summarize this book')).toBeUndefined();
+    expect(chapterSummaryAsk('start chapter 3')).toBeUndefined();
+  });
+
+  test('a question about a book is book talk; records and commands are not', () => {
+    expect(isBookTalk('tell me about more days at morisaki bookshop')).toBe(true);
+    expect(isBookTalk('is dune worth reading?')).toBe(true);
+    expect(isBookTalk('who wrote the left hand of darkness')).toBe(true);
+    expect(isBookTalk('what is this book about')).toBe(true);
+    expect(isBookTalk('how many books did i finish this year')).toBe(false);
+    expect(isBookTalk('what is on my tbr list')).toBe(false);
+    expect(isBookTalk('add dune and tell me about it')).toBe(false);
+    expect(isBookTalk('rate dune 4')).toBe(false);
+  });
+
+  test('finds a chapter by its number, or by position when labels carry no numbers', () => {
+    const unit = (label: string, text = 'text') => ({ structuralId: label, label, order: 0, pageNumber: null, textAnchors: [], text });
+    const numbered = [unit('Cover', ''), unit('Chapter 1'), unit('Chapter 2'), unit('Chapter 10')];
+    expect(findChapter(numbered, 2)?.label).toBe('Chapter 2');
+    expect(findChapter(numbered, 1)?.label).toBe('Chapter 1');
+    expect(findChapter(numbered, 3)).toBeUndefined();
+    const unnumbered = [unit('Cover', ''), unit('The Beginning'), unit('The Fall')];
+    expect(findChapter(unnumbered, 2)?.label).toBe('The Fall');
+    expect(findChapter([unit('Chapter 1', '')], 1)).toBeUndefined();
+  });
+
+  test('taste is built from what was loved and what was given up on', () => {
+    const book = (title: string, over: object) => ({
+      _id: title, title, authors: ['A'], status: 'FINISHED', shelves: [], rating: null, reviewBody: null, isFavourite: false,
+      noteCount: 0, genres: ['Fantasy'], seriesName: null, addedAt: new Date(), finishedAt: null, ...over,
+    });
+    const taste = tasteSummary([book('Piranesi', { rating: 5 }), book('Dune', { status: 'DID_NOT_FINISH' }), book('Circe', { status: 'READING' })] as never);
+    expect(taste).toContain('Loved');
+    expect(taste).toContain('Piranesi');
+    expect(taste).toContain('Didn’t finish');
+    expect(taste).toContain('Reading now');
+    expect(tasteSummary([])).toBeUndefined();
+  });
+});

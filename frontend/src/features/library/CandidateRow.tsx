@@ -3,7 +3,7 @@ import { BookCover } from './BookCover';
 import { cleanSynopsis } from './synopsis';
 
 // One external search result, shared between AddBookDialog's "Add a book" search and
-// AddToShelfDialog's "not in your library yet" section (T-118) — a book not yet in the
+// the Shelves search box's "not in your library yet" results (T-118) — a book not yet in the
 // library, picked from Bunko's metadata providers rather than the reader's own shelves.
 export function CandidateRow({
   candidate,

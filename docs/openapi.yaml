@@ -1322,6 +1322,46 @@ paths:
                 properties:
                   data: { type: array, items: { $ref: "#/components/schemas/ChapterTranslation" } }
 
+  /ai/editions/{editionId}/translate-passage:
+    post:
+      summary: "Translate a page or a selection of an edition the caller holds (SRS §20.5)"
+      description: "Translates up to 3,000 characters in the request and returns the result, with no job to poll. A passage this caller translated before into the same language is served from their own cache without a new request or a new charge; a failed attempt is not charged. Requires translation consent. The cache is private to the caller and deleted when translation consent is turned off."
+      parameters:
+        - in: path
+          name: editionId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, targetLanguage]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 3000 }
+                targetLanguage: { type: string, description: "A code from AiStatus.translationLanguages" }
+      responses:
+        "200":
+          description: "The translation"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      text: { type: string }
+                      targetLanguage: { type: string }
+                      cached: { type: boolean }
+                      generated: { type: boolean, enum: [true] }
+        "400": { description: "Unsupported language, or empty or over-long text" }
+        "403": { description: "Translation consent not given" }
+        "404": { description: "No digital copy of this edition in the caller's library" }
+        "429": { description: "Daily translation allowance would be exceeded" }
+        "503": { description: "AI_UNAVAILABLE" }
+
   /editions/{editionId}/annotations:
     get:
       summary: List the caller's highlights and quotes for an edition (SRS §13.2, §13.3)

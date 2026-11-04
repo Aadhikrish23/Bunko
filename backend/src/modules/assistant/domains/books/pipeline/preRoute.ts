@@ -9,9 +9,10 @@ import { answerFromLibrary } from '../conversation/libraryAnswers';
 import { parseCommands } from '../conversation/quickCommands';
 import { withPageBook } from '../conversation/normalize';
 import { isQuestionOnly, lastNamedTitle } from './planChecks';
-import { DISCOVERY_ASK, EXPLICIT_ACTION, LOOKS_LIKE_QUESTION, POINTS_BACK, RECOMMEND_ASK } from './patterns';
+import { DISCOVERY_ASK, EXPLICIT_ACTION, LOOKS_LIKE_QUESTION, MENTIONS_POINTER, POINTS_BACK, RECOMMEND_ASK } from './patterns';
 import { IntentTargetType } from '../../../intent/IntentTargetType';
 import { namedTitles } from '../text/match';
+import { chapterSummaryAsk, chapterSummaryReply, factsAboutBooks, isBookTalk, tasteSummary } from '../conversation/bookTalk';
 import { undoLastChange, UNDO_ASK } from './undo';
 
 /**
@@ -51,8 +52,36 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     if (answer) return reply(answer);
   }
 
+  // "summarize chapter 3 of this book": that chapter's text, summarized -- never a library search
+  // (the planner once read "Chapter 1" as a title and found nothing).
+  const chapterAsk = chapterSummaryAsk(withPageBook(message, pageTitle));
+  if (chapterAsk) {
+    const named = namedTitles(message, titles)[0];
+    const title = named ?? pageTitle ?? currentTitle;
+    const book = books.find((b) => b.title === title);
+    if (!book) {
+      return reply('Which book is that chapter in? Tell me its title, like "summarize chapter 1 of Piranesi", or open the book first and say "this book".');
+    }
+    return reply(await chapterSummaryReply(userId, book, chapterAsk.chapter));
+  }
+
+  // "tell me about X", "is it worth reading?": a question about a book itself, answered by the
+  // model from the book's own details -- not a record of the reader's, and not a command.
+  if (isBookTalk(message) && !RECOMMEND_ASK.test(message)) {
+    const named = namedTitles(message, titles);
+    // "it" / "this one" means the book on the page, or the one just discussed.
+    const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? (pageTitle ?? currentTitle) : null;
+    const subject = pointer ? [pointer] : named;
+    requestContext.facts = await factsAboutBooks(books.filter((b) => subject.includes(b.title)));
+    const asked = pointer ? `${message} (the book in question: ${pointer})` : withPageBook(message, pageTitle);
+    const answer = await model.answerSafely(asked, requestContext).catch(() => '');
+    if (answer.trim()) return reply(answer.trim());
+  }
+
   // "what should I read next?" needs no planning.
   if (RECOMMEND_ASK.test(message) && !EXPLICIT_ACTION.test(message)) {
+    // What this reader loved and gave up on, so a suggestion is theirs and not generic.
+    requestContext.facts = tasteSummary(books);
     const intents: AIIntent[] = [
       { type: BookIntent.RecommendBook, confidence: 1, targets: [], parameters: [{ type: IntentParameterType.Text, value: message }] },
     ];

@@ -56,3 +56,34 @@ export function useRequestTranslation(editionId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ['translations', editionId, input.targetLanguage] }),
   });
 }
+
+export interface PassageTranslation {
+  text: string;
+  targetLanguage: string;
+  cached: boolean;
+  generated: true;
+}
+
+// A page or a selection (SRS §20.5): answered in the request, and kept for this reader so asking
+// again for the same text is free. Sends the text to the provider, so only on an explicit action.
+export function useTranslatePassage(editionId: string | undefined) {
+  return useMutation({
+    mutationFn: (input: { text: string; targetLanguage: string }) =>
+      api.post<PassageTranslation>(`/ai/editions/${editionId}/translate-passage`, input),
+  });
+}
+
+// The page or two-page spread on screen: each page goes as its own request (a spread can be more
+// than one request's limit), all at once, and comes back as one text.
+export function useTranslatePages(editionId: string | undefined) {
+  return useMutation({
+    mutationFn: async (input: { texts: string[]; targetLanguage: string }) => {
+      const results = await Promise.all(
+        input.texts.map((text) =>
+          api.post<PassageTranslation>(`/ai/editions/${editionId}/translate-passage`, { text, targetLanguage: input.targetLanguage }),
+        ),
+      );
+      return { text: results.map((r) => r.text).join('\n\n'), targetLanguage: input.targetLanguage };
+    },
+  });
+}

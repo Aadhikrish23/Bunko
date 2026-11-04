@@ -24,7 +24,7 @@ export function revokeWarning(current: Consent, next: Consent): string | null {
     );
   }
   if (current.translation && !next.translation) {
-    warnings.push('This deletes the chapter translations you’ve saved.');
+    warnings.push('This deletes the translations you’ve saved.');
   }
   return warnings.length > 0 ? warnings.join(' ') : null;
 }

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAssistantPage } from '../../features/assistant/AssistantPageContext';
 import { api } from './client';
 
 /** One reply from POST /assistant/chat (openapi AssistantReply, SRS §20.6). */
@@ -18,8 +19,11 @@ const LIBRARY_KEYS = [['works'], ['shelves'], ['review'], ['notes'], ['statistic
 
 export function useAssistantChat() {
   const queryClient = useQueryClient();
+  const { pageBookId } = useAssistantPage();
   return useMutation({
-    mutationFn: (message: string) => api.post<AssistantReply>('/assistant/chat', { message }),
+    // The book the reader is looking at rides along, so "summarize this book" knows which.
+    mutationFn: (message: string) =>
+      api.post<AssistantReply>('/assistant/chat', { message, ...(pageBookId ? { client: { pageBookId } } : {}) }),
     onSuccess: (reply) => {
       if (reply.status === 'SUCCESS' || reply.status === 'PARTIAL') {
         for (const queryKey of LIBRARY_KEYS) void queryClient.invalidateQueries({ queryKey });

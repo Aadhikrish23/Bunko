@@ -7,6 +7,7 @@ import {
   consentSchema,
   editionIdParamsSchema,
   searchQuerySchema,
+  translatePassageSchema,
   translateSchema,
   translationsQuerySchema,
   workIdParamsSchema,
@@ -43,4 +44,13 @@ aiRouter.get(
   validate(editionIdParamsSchema, 'params'),
   validate(translationsQuerySchema, 'query'),
   controller.listTranslationsHandler,
+);
+
+// A page or a selection, answered in the same request (SRS §20.5).
+aiRouter.post(
+  '/editions/:editionId/translate-passage',
+  authMiddleware,
+  validate(editionIdParamsSchema, 'params'),
+  validate(translatePassageSchema),
+  controller.translatePassageHandler,
 );

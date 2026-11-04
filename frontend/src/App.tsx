@@ -1,22 +1,29 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { RequireAuth } from './components/layout/RequireAuth';
+import { AssistantPageProvider } from './features/assistant/AssistantPageContext';
 import { AssistantRedirect } from './features/assistant/AssistantRedirect';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { BookDetailPage } from './features/library/BookDetailPage';
 import { JournalPage } from './features/journal/JournalPage';
 import { FlowReaderPage } from './features/reader/FlowReaderPage';
-import { ReaderPage } from './features/reader/ReaderPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { ShelvesPage } from './features/shelves/ShelvesPage';
 import { SoundtracksPage } from './features/soundtrack/SoundtracksPage';
 import { SyncLayer } from './features/sync/SyncLayer';
 import { StatisticsPage } from './features/statistics/StatisticsPage';
 
+/** The separate original-file reader is gone; old /read/:id links open the one reader. */
+function LegacyReaderRedirect() {
+  const { editionId } = useParams<{ editionId: string }>();
+  return <Navigate to={`/read-chapters/${editionId}`} replace />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <AssistantPageProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -24,8 +31,8 @@ export default function App() {
         <Route element={<RequireAuth />}>
           {/* The reader is deliberately outside AppShell — SRS §29.4
               wants the reader to minimise UI, not sit inside the app's
-              persistent sidebar/chrome. */}
-          <Route path="/read/:editionId" element={<ReaderPage />} />
+              persistent sidebar/chrome. It carries its own small Assistant button. */}
+          <Route path="/read/:editionId" element={<LegacyReaderRedirect />} />
           <Route path="/read-chapters/:editionId" element={<FlowReaderPage />} />
 
           <Route element={<AppShell />}>
@@ -52,6 +59,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/shelves" replace />} />
       </Routes>
       <SyncLayer />
+      </AssistantPageProvider>
     </BrowserRouter>
   );
 }

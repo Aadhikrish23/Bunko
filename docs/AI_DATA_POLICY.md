@@ -1,6 +1,6 @@
 # Bunko — AI Data Processing
 
-Policy version: **2026-10-28.1** (book summaries and chapter translation move from Anthropic's Claude API to NVIDIA NIM) (must match `AI_POLICY_VERSION` in
+Policy version: **2026-11-04.1** (page and selection translation, and Assistant chapter summaries, send book text to NVIDIA NIM under the translation consent) (must match `AI_POLICY_VERSION` in
 `backend/src/modules/ai/ai.service.ts`; the in-app wording lives in
 `frontend/src/features/ai/ai-disclosure.ts`). Change all three together.
 
@@ -40,17 +40,17 @@ Requires search by meaning (answers are grounded in retrieved excerpts).
 | Limits | A per-user daily cap on model calls (`AI_DAILY_GENERATION_LIMIT`, default 30); chat messages answered from the reader's data without the model don't count |
 | On revoke | No further requests are sent |
 
-## 3. Chapter translation (Phase 11, SRS §20.5)
+## 3. Translation and chapter summaries (Phase 11, SRS §20.5, §20.6)
 
 Independent of the two features above.
 
 | | |
 |---|---|
-| What it processes | The text of the one chapter the reader asks to translate, from a digital book in their own library, and the language they chose |
-| Where | Sent to **NVIDIA NIM** in pieces of about 6,000 characters, when and only when the reader asks, under NVIDIA's API terms. Account details are never sent. |
-| What is stored by Bunko | The translated chapter, in the `ChapterTranslation` table, visible only to that reader. It is never shown to other readers of the same edition. |
-| Limits | One chapter per request, at most 120,000 characters; a per-user daily allowance (`AI_DAILY_TRANSLATION_CHARS`, default 200,000 characters) |
-| On revoke | All of the reader's saved translations are deleted at once, and a translation still in progress stops before sending any more text |
+| What it processes | The text of the one page, selected passage (at most 3,000 characters) or chapter the reader asks to translate, or the one chapter they ask the Assistant to summarize (at most its first 12,000 characters), from a digital book in their own library, and the language they chose for a translation |
+| Where | Sent to **NVIDIA NIM** in pieces of about 1,500 characters (a summary in one piece), when and only when the reader asks, under NVIDIA's API terms. Account details are never sent. |
+| What is stored by Bunko | A translated chapter, in the `ChapterTranslation` table, and translated pages and selections, in a per-reader cache that expires after 30 days; both are visible only to that reader and never shown to other readers of the same edition. A chapter summary is not stored. |
+| Limits | One page, selection or chapter per request (a chapter at most 120,000 characters); a per-user daily allowance (`AI_DAILY_TRANSLATION_CHARS`, default 200,000 characters). A chapter summary also needs the generated-insights consent and counts toward its daily request limit. |
+| On revoke | All of the reader's saved translations, chapter and page, are deleted at once, and a translation still in progress stops before sending any more text |
 
 ## 4. Cover photo processing and AI-generated spine art (Phase 13, T-109)
 

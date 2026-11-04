@@ -1,4 +1,5 @@
-import { BookOpen, Columns, AlignJustify, Sun, Thermometer, Minus, Plus, X } from 'lucide-react';
+import { BookOpen, Columns, AlignJustify, Sun, Thermometer, Minus, Plus } from 'lucide-react';
+import { FloatingPanel } from '../../components/ui/FloatingPanel';
 import type { MarginSize, PageTurnMode, ReaderSettings, ReaderTheme } from './reader-settings';
 import { THEME_STYLES } from './reader-settings';
 
@@ -49,20 +50,8 @@ export function ReaderSettingsDrawer({ settings, onChange, onClose }: ReaderSett
   ];
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-paper-300 bg-paper-50 p-4 shadow-2xl transition-all sm:rounded-l-2xl">
-      <div className="flex items-center justify-between border-b border-paper-200 pb-3">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-paper-800">Reader Appearance</h3>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close reader settings"
-          className="focus-visible:focus-ring rounded-md p-1.5 text-paper-700 hover:bg-paper-100 hover:text-paper-900"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto py-4 flex flex-col gap-6 text-xs">
+    <FloatingPanel title="Reader Appearance" onClose={onClose} storageKey="bunko:reader-appearance-position">
+      <div className="flex flex-col gap-6 text-xs">
         {/* Reading Mode */}
         <div>
           <label className="mb-2 block font-semibold text-paper-700">Reading View Mode</label>
@@ -257,6 +246,6 @@ export function ReaderSettingsDrawer({ settings, onChange, onClose }: ReaderSett
           </div>
         </div>
       </div>
-    </div>
+    </FloatingPanel>
   );
 }

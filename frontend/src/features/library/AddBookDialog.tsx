@@ -31,15 +31,21 @@ export function AddBookDialog({
   onClose,
   onAdded,
   initialQuery = '',
+  initialCandidate = null,
+  startManual = false,
 }: {
   onClose: () => void;
   onAdded: (workId: string, title: string) => void;
   // Prefilled search, e.g. a recommendation's "title author" (T-085).
   initialQuery?: string;
+  // Opens straight on this book's details, e.g. picked from the Shelves search box.
+  initialCandidate?: MetadataCandidate | null;
+  // Opens straight on the custom-book form.
+  startManual?: boolean;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [selectedLang, setSelectedLang] = useState('all');
-  const [selectedCandidate, setSelectedCandidate] = useState<MetadataCandidate | null>(null);
+  const [selectedCandidate, setSelectedCandidate] = useState<MetadataCandidate | null>(initialCandidate);
   const [manualTitle, setManualTitle] = useState('');
   const [manualAuthor, setManualAuthor] = useState('');
   const [manualOriginalLang, setManualOriginalLang] = useState('English');
@@ -49,7 +55,7 @@ export function AddBookDialog({
   const [manualDescription, setManualDescription] = useState('');
   const [manualCoverUrl, setManualCoverUrl] = useState<string | null>(null);
   const [manualSpineUrl, setManualSpineUrl] = useState<string | null>(null);
-  const [showManual, setShowManual] = useState(false);
+  const [showManual, setShowManual] = useState(startManual);
   const [error, setError] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 350);
 

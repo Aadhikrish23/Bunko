@@ -12,7 +12,9 @@ export interface Segment {
   separatorAfter: string;
 }
 
-export const SEGMENT_TARGET_CHARS = 6_000;
+// Small on purpose: the shared model endpoint answers ~1,500 characters in seconds, but a long
+// passage can take minutes, time out, or come back cut short.
+export const SEGMENT_TARGET_CHARS = 1_500;
 
 interface Break {
   index: number;

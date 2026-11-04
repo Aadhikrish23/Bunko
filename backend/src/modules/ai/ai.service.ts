@@ -6,11 +6,12 @@ import { aiConfigured, callAi } from './ai-client';
 import { isAssistantConfigured } from '../assistant/config/AIConfig';
 import { scheduleAiIndex } from './ai-index';
 import type { ConsentInput } from './ai.schema';
+import { passageCacheKey } from './passage-cache';
 import { TRANSLATION_LANGUAGES, type TranslationLanguage } from './translation-languages';
 
 // Bumped whenever docs/AI_DATA_POLICY.md (and the in-app disclosure)
 // changes materially; the stored version records what the user agreed to.
-export const AI_POLICY_VERSION = '2026-10-28.1'; // .2: chapter translation; .3: assistant chat on NVIDIA NIM; 28.1: summaries & translation moved off Claude to NVIDIA NIM
+export const AI_POLICY_VERSION = '2026-11-04.1'; // .2: chapter translation; .3: assistant chat on NVIDIA NIM; 28.1: summaries & translation moved off Claude to NVIDIA NIM; 11-04.1: page/selection translation and assistant chapter summaries
 
 export interface AiStatus {
   available: { semanticSearch: boolean; generative: boolean; translation: boolean };
@@ -89,6 +90,7 @@ export async function setConsent(userId: string, input: ConsentInput): Promise<A
   }
   if (!input.translation) {
     await prisma.chapterTranslation.deleteMany({ where: { userId } });
+    await redisConnection.del(passageCacheKey(userId));
   }
   return getStatus(userId);
 }

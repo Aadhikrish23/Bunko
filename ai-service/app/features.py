@@ -9,7 +9,7 @@ from typing import Any
 from . import prompts
 from .db import connection
 from .embeddings import Embedder
-from .llm import Llm
+from .llm import Llm, LlmFailed
 from .search import search
 
 ASK_EXCERPTS = 12
@@ -196,11 +196,33 @@ def recommendations(user_id: str, llm: Llm) -> dict[str, Any]:
     return {"recommendations": picks, "model": llm.model}
 
 
-def translate(text: str, target_language: str, llm: Llm) -> dict[str, Any]:
-    """One segment of a chapter the reader owns (T-089). Nothing is stored
-    here; the Express API keeps the result for that reader only."""
-    translated = llm.generate_text(
-        system=prompts.TRANSLATE_SYSTEM,
-        prompt=prompts.translate_prompt(text, target_language),
+# Below this much of the source's length, a long passage's translation is a cut-off or a
+# summary, not a translation (Tamil and other scripts run shorter than English, so the bar is low).
+MIN_TRANSLATION_RATIO = 0.25
+CHECKED_FROM_CHARS = 400
+
+
+def chapter_summary(title: str, chapter_label: str, text: str, llm: Llm) -> dict[str, Any]:
+    """A short summary of one chapter of a book the reader owns. Nothing is stored here."""
+    summary = llm.generate_text(
+        system=prompts.CHAPTER_SUMMARY_SYSTEM,
+        prompt=prompts.chapter_summary_prompt(title, chapter_label, text),
+        max_tokens=2_000,
     )
-    return {"text": prompts.unescape(translated).strip(), "model": llm.model}
+    return {"summary": prompts.unescape(summary).strip(), "model": llm.model}
+
+
+def translate(text: str, target_language: str, llm: Llm) -> dict[str, Any]:
+    """One segment of a chapter, a page, or a selection the reader owns (T-089). Nothing is
+    stored here; the Express API keeps the result for that reader only."""
+    for _ in range(2):
+        translated = llm.generate_text(
+            system=prompts.TRANSLATE_SYSTEM,
+            prompt=prompts.translate_prompt(text, target_language),
+        )
+        result = prompts.unescape(translated).strip()
+        # The shared endpoint sometimes answers a long passage with a few lines; say so rather
+        # than hand back a translation with most of the page missing.
+        if len(text) < CHECKED_FROM_CHARS or len(result) >= MIN_TRANSLATION_RATIO * len(text):
+            return {"text": result, "model": llm.model}
+    raise LlmFailed("The translation came back incomplete")

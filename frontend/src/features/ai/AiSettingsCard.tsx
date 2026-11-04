@@ -91,7 +91,7 @@ export function AiSettingsCard() {
             onChange={(on) => change('generative', on)}
           />
           <Toggle
-            label="Chapter translation"
+            label="Translation and chapter summaries"
             description={`${TRANSLATION_DISCLOSURE} Up to ${status.data.dailyTranslationChars.toLocaleString()} characters a day.`}
             checked={current.translation}
             disabled={setConsent.isPending}

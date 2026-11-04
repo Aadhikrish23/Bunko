@@ -1250,6 +1250,48 @@ Depends on: T-115
 
 ---
 
+## Phase 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant
+
+*Requirement change 2026-11-04 (SRS Change Log; §15.2, §20.5, §20.6, §29.4). Product-owner feedback after testing Phase 14.*
+
+### T-120 — Shelves: one bookcase, Unshelved row, drag between rows, library search box
+Depends on: T-116
+
+- [x] The shelves are rows of one wooden bookcase, not separate cabinets
+- [x] The "Unshelved" row is always shown; a book added without a shelf lands there
+- [x] Dragging a book onto another row moves it (an exclusive-membership move), onto Unshelved takes it off its shelf; the page says what moved and offers Undo
+- [x] The per-shelf "Search book" button and its dialog are removed
+- [x] The header "Add a book" button becomes one search box: books in the library first, then books not yet in it (external search); picking one of those opens the add dialog on that book; a custom-book link is in the results
+
+### T-121 — Reader: one reader, floating settings, page-and-selection translation
+Depends on: T-114
+
+- [x] The "Original file" view is removed (`/read/:id` redirects to the one reader); the dead PdfReader/EpubReader/ReaderPage/BookFlipWrapper are deleted
+- [x] The reading theme changes the book's pages only, not the toolbar and bars around them
+- [x] Reader Appearance and Translate are draggable floating panels (bottom sheets on a phone), position remembered
+- [x] The page-corner drag zones sit on the book's own corners and are larger; grabbing one does not start a text selection; reader chrome text is not selectable
+- [x] Translate this page (or spread): small requests, kept per reader (`POST /ai/editions/:id/translate-passage`), so turning back is free
+- [x] Translate a selection from the selection popup
+- [x] Chapter translation segments are ~1,500 characters (were 6,000); ai-service skips a model the account cannot use (NIM 404), and rejects a translation far shorter than its source (retries once)
+- [x] Root cause of "The AI service could not complete this request": a listed-but-unusable fallback model and a primary model too slow for long passages (not chapter size alone)
+
+### T-122 — Assistant: book questions, chapter summaries, in the reader
+Depends on: T-103
+
+- [x] A question about a book ("tell me about X", "is X worth reading?") is answered by the model from verified facts about the book instead of being planned as a library search
+- [x] "Summarize chapter N of this/that book" summarizes that chapter (`/internal/chapter-summary` on ai-service), under the translation (book-text) consent plus the generated-insights consent and daily allowance; stores nothing
+- [x] The book page and the reader tell the Assistant which book "this book" is (`client.pageBookId`)
+- [x] A reader's taste (loved / didn't finish / reading now) grounds "what should I read next?" suggestions
+- [x] The compact Assistant launcher is available in the reader
+- [x] Consent label and AI_DATA_POLICY updated (policy version 2026-11-04.1)
+
+### T-123 — Black-box round 14 on Phase 15
+Depends on: T-120, T-121, T-122
+
+- [ ] Run a code-blind black-box round; fix what it finds (see `docs/qa/blackbox-rounds.json`)
+
+---
+
 ## Ticket Count Summary
 
 | Phase | Tickets | Status |
@@ -1270,6 +1312,7 @@ Depends on: T-115
 | 12 — Library Assistant Chat | T-093 – T-105 (13) | **In Progress** |
 | 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **100% Complete** |
 | 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **100% Complete** |
+| 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant | T-120 – T-123 (4) | **In Progress** |
 
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module

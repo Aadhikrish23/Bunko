@@ -3,6 +3,8 @@ import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures/auth.fixture';
 import { prisma } from '../src/config/prisma';
 import { hashChapterText } from '../src/modules/ai/chapter-hash';
+import { passageCacheKey } from '../src/modules/ai/passage-cache';
+import { redisConnection } from '../src/lib/queue';
 import { CURRENT_CHAPTER_GRAPH_VERSION } from '../src/modules/reader/chapter-graph';
 import { isAssistantConfigured } from '../src/modules/assistant/config/AIConfig';
 
@@ -198,5 +200,45 @@ test.describe('Chapter translation (T-088, T-090)', () => {
     await authedRequest.put('/api/v1/ai/consent', { data: { ...consentOn, translation: false } });
     expect(await prisma.chapterTranslation.count({ where: { userId: testUser.userId } })).toBe(0);
     expect(await prisma.chapterTranslation.count({ where: { userId: other.id } })).toBe(1);
+  });
+});
+
+// A page or a selection (SRS §20.5): translated in the request, kept per reader.
+test.describe('Page and selection translation', () => {
+  const consentOn = { semanticSearch: false, generative: false, translation: true };
+
+  test('needs consent, a held copy, a supported language and a short passage', async ({ authedRequest, testUser }) => {
+    const editionId = await digitalEditionWithChapters(authedRequest, testUser.userId, [{ structuralId: 'ch1', text: 'Hello.' }]);
+    const url = `/api/v1/ai/editions/${editionId}/translate-passage`;
+
+    expect((await authedRequest.post(url, { data: { text: 'Hello.', targetLanguage: 'fr' } })).status()).toBe(403);
+    await authedRequest.put('/api/v1/ai/consent', { data: consentOn });
+    expect((await authedRequest.post(url, { data: { text: 'Hello.', targetLanguage: 'klingon' } })).status()).toBe(400);
+    expect((await authedRequest.post(url, { data: { text: 'word '.repeat(700), targetLanguage: 'fr' } })).status()).toBe(400);
+    expect((await authedRequest.post(url, { data: { text: '   ', targetLanguage: 'fr' } })).status()).toBe(400);
+
+    const work = await authedRequest.post('/api/v1/works', { data: { title: `Not mine ${randomUUID()}`, coverImageUrl: 'https://example.com/c.jpg' } });
+    const edition = await authedRequest.post('/api/v1/editions', { data: { workId: (await work.json()).data.id, format: 'EPUB' } });
+    const notHeld = await authedRequest.post(`/api/v1/ai/editions/${(await edition.json()).data.id}/translate-passage`, {
+      data: { text: 'Hello.', targetLanguage: 'fr' },
+    });
+    expect(notHeld.status()).toBe(404);
+  });
+
+  test('a passage translated before is served again without a new request, and revoking deletes it', async ({
+    authedRequest,
+    testUser,
+  }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: consentOn });
+    const editionId = await digitalEditionWithChapters(authedRequest, testUser.userId, [{ structuralId: 'ch1', text: 'Hello.' }]);
+    const url = `/api/v1/ai/editions/${editionId}/translate-passage`;
+
+    await redisConnection.hset(passageCacheKey(testUser.userId), `fr:${hashChapterText('A quiet morning.')}`, 'Un matin calme.');
+    const again = await authedRequest.post(url, { data: { text: ' A quiet morning. ', targetLanguage: 'fr' } });
+    expect(again.status()).toBe(200);
+    expect((await again.json()).data).toMatchObject({ text: 'Un matin calme.', cached: true, targetLanguage: 'fr' });
+
+    await authedRequest.put('/api/v1/ai/consent', { data: { ...consentOn, translation: false } });
+    expect(await redisConnection.exists(passageCacheKey(testUser.userId))).toBe(0);
   });
 });

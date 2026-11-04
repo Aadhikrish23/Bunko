@@ -1,6 +1,7 @@
 import { ArrowLeft, Clock, FileText, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useAssistantPageBook } from '../assistant/AssistantPageContext';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -60,6 +61,8 @@ export function BookDetailPage() {
   const { workId } = useParams<{ workId: string }>();
   const navigate = useNavigate();
   const work = useWork(workId);
+  // "Summarize this book" in the Assistant means this one while its page is open.
+  useAssistantPageBook(workId);
   const updateStatus = useUpdateWorkStatus();
   const updateCover = useUpdateWorkCover();
   const deleteWork = useDeleteWork();

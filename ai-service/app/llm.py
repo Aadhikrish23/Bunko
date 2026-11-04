@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from functools import lru_cache
 from typing import Any
 
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 JSON_READ_TIMEOUT = 50.0
 # Chapter translation segments are longer and get more room.
 TEXT_READ_TIMEOUT = 110.0
+UNUSABLE_MODEL_SECONDS = 3600.0
 
 _JSON_INSTRUCTIONS = (
     "\n\nRespond with nothing but a single JSON object matching this JSON Schema exactly "
@@ -62,6 +64,9 @@ class Llm:
         # The primary model's name, used for display (e.g. a translation's
         # stored `model` field) -- not necessarily which model answered.
         self.model = self._models[0] if self._models else ""
+        # Models this key can't use at all (NIM: "not found for account"), skipped for a while so
+        # every request doesn't pay for a call that is certain to 404 first.
+        self._unusable_until: dict[str, float] = {}
 
     @property
     def available(self) -> bool:
@@ -97,7 +102,9 @@ class Llm:
         # own NvidiaNimClient, simplified for this service's much lower traffic
         # (no persistent unhealthy-model cooldown).
         last_error: Exception | None = None
-        for model in self._models:
+        now = time.monotonic()
+        usable = [m for m in self._models if self._unusable_until.get(m, 0.0) <= now]
+        for model in usable or self._models:
             try:
                 return self._complete_one(client, model, messages, max_tokens, timeout)
             except _TryNextModel as err:
@@ -136,6 +143,8 @@ class Llm:
             raise LlmFailed(message)
         if response.status_code >= 400:
             logger.warning("NVIDIA NIM error %s for %s: %s", response.status_code, model, response.text[:500])
+            if response.status_code == 404:
+                self._unusable_until[model] = time.monotonic() + UNUSABLE_MODEL_SECONDS
             raise _TryNextModel() from LlmFailed("The AI provider returned an error")
 
         body = response.json()

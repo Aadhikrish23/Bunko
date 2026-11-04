@@ -1128,6 +1128,20 @@ it to zero books; an empty shelf with no filter active still shows,
 so a newly created shelf doesn't disappear. *Added 2026-11-03 (Phase
 14, T-116). See the Change Log.*
 
+The shelves are rows of one single bookcase, not separate cabinets.
+The "Unshelved" row is always present, even when empty: a book added
+without a shelf lands there, and a reader files it by dragging it onto
+a shelf's row. Dragging a book from any row onto another row moves it
+there (a book is on one shelf at a time, so it is a move, never a
+copy), and dragging it onto Unshelved takes it off its shelf; the page
+says what moved and offers to undo it. A shelf's own row has no
+add-books control: books reach a shelf by dragging, from the book's
+own page, or through the Assistant. The one search box at the top of
+the Shelves page lists books already in the library first, then books
+that are not yet in it (from the metadata providers), and picking
+one of those starts adding it. *Updated 2026-11-04 (T-120). See the
+Change Log.*
+
 ## 15.3 Tags
 
 Tags shall support flexible cross-cutting classification.
@@ -1399,11 +1413,20 @@ appropriate user consent and contractual/legal controls.
 
 ## 20.5 Chapter Translation (Phase 11)
 
-*Added by requirement change, 2026-10 — see the Change Log.*
+*Added by requirement change, 2026-10 — see the Change Log. Updated
+2026-11-04 (T-121) — a reader can also translate just the page they are
+on, or any passage they select; see the Change Log.*
 
 A reader may ask for an AI translation of one chapter of a digital book
 they hold into a language they choose, and read it in the flow reader
-in place of the original.
+in place of the original. They may also translate only the page (or
+two-page spread) they are looking at, or a passage they select (up to
+3,000 characters), which comes back in the same request, is shown
+beside the book without changing its layout, and is kept for that
+reader so turning back to it costs nothing more. Text is sent to the
+model in small pieces (about 1,500 characters) rather than a chapter at
+a time, and a translation that comes back far shorter than its source
+is treated as failed and retried, not shown as if complete.
 
 -   **Opt-in, its own consent.** Translation sends the book's own text
     to the AI provider, a different category of data from notes, so it
@@ -1416,7 +1439,7 @@ in place of the original.
 -   **Labelled.** A translation is shown as a machine translation that
     may contain errors, and the original is always one tap away.
 -   **Revocable.** Turning the consent off deletes the user's stored
-    translations.
+    translations, including saved page and selection translations.
 -   **Bounded.** A per-user daily character budget caps cost, and a
     chapter too long to translate in one request is refused with a
     clear message rather than partially translated.
@@ -1425,8 +1448,10 @@ in place of the original.
 
 *Added by requirement change, 2026-10 — see the Change Log. Updated
 2026-10-28 (Phase 13, T-112) — the chat moved from its own page to a
-floating launcher reachable from anywhere in the app except the
-reader; see the Change Log.*
+floating launcher; see the Change Log. Updated 2026-11-04 (T-122) —
+the launcher is also available in the reader, and the chat answers
+questions about a book and summarizes a chapter; see the Change
+Log.*
 
 A chat, reached via the floating Assistant launcher, in which the
 reader manages their library in their own words: "add Dune and mark
@@ -1446,6 +1471,25 @@ that".
 -   **Asks when unsure.** An ambiguous title gets "which one?" with
     choices, and a book that isn't in the library is named as missing
     rather than guessed.
+-   **Answers questions about a book.** "What's this one about?", "is
+    it worth reading?", "tell me about it" get a plain-text answer
+    (never an action) written from the book's details in the library
+    plus the model's general knowledge, labelled as AI-generated and
+    never inventing what it isn't sure of. "This book" means the book
+    whose page the reader is on, or the one just discussed.
+-   **Summarizes a chapter.** "Summarize chapter 3 of this book" reads
+    that one chapter from the reader's own digital copy and replies
+    with a short summary, labelled as AI-generated. It sends the
+    chapter's text to the AI provider, so it needs the same separate
+    book-text consent as chapter translation (§20.5), on top of the
+    generated-insights consent, is limited to one chapter of a copy the
+    reader holds, stores nothing, and counts toward the daily
+    allowance. With that consent off, it says so and points to
+    Settings. A book with no digital copy, or a chapter that cannot be
+    found, gets a plain explanation rather than a guess.
+-   **Available in the reader.** The floating launcher is reachable
+    from the reader as well, as a small button that stays out of the
+    way of the page.
 -   **Only the reader's own library.** Every action is scoped to the
     signed-in user.
 -   **Consent and limits.** It sends the message and a summary of the
@@ -1943,6 +1987,16 @@ Controls may include:
 -   typography;
 -   soundtrack;
 -   reader settings.
+
+There is one reader: the unified reading view built from the book's
+extracted text. The separate "original file" view (the PDF or EPUB laid
+out as its own file) is not offered. Reader settings open as a small
+panel the reader can drag anywhere on screen (a bottom sheet on a
+phone). The reading theme (paper, sepia, charcoal, dark) and the
+brightness and warmth settings change the book's pages only; the
+toolbar and the bars around the book keep the app's normal look.
+Dragging a page's corner turns the page; selecting text, by dragging
+across the page, selects it.
 
 ------------------------------------------------------------------------
 
@@ -2796,3 +2850,45 @@ implementation.
         view" choice and become a filter applied across every row
         simultaneously; a row with no books matching the active filter
         is hidden rather than shown empty.
+
+-   **2026-11-04 — Single-bookcase Shelves with drag-to-file and a
+    library search box; one reader with a draggable settings panel;
+    page and selection translation; the assistant answers questions
+    about a book, summarizes a chapter, and is available in the reader
+    (§15.2, §20.5, §20.6, §29.4).** Reading-behaviour, AI
+    data-processing, and external-integration change, dictated and
+    approved by the product owner in session (Phase 15,
+    `docs/TASKS.md` T-120–T-123). What changes:
+    -   *Shelves.* The shelves are rows of one bookcase rather than
+        separate cabinets. The "Unshelved" row is always shown and is
+        where a book lands when added without a shelf. A book is moved
+        between rows by dragging it (the drag is the confirmation of
+        the exclusive-membership move in §15.2), with an undo offered.
+        The per-shelf "add books" control is removed. The "Add a book"
+        button becomes one search box listing books in the library
+        first, then books not yet in it.
+    -   *Reader.* The separate "original file" view is removed (it was
+        the §10 PDF/EPUB-native reader). Reader settings become a
+        draggable floating panel; the reading theme colours the book's
+        pages only, not the toolbar and bars around them; the page
+        corners turn the page on drag.
+    -   *Translation (§20.5).* Besides a whole chapter, a reader can
+        translate the page they are on or a passage they select, in
+        the request, kept per reader, and removed when translation
+        consent is turned off. Text is sent in pieces of about 1,500
+        characters, and a translation far shorter than its source is
+        treated as failed. The root cause of "AI service could not
+        complete this request" on chapter translation was a model
+        listed for, but not usable by, the account, and a primary model
+        too slow for long passages: the client now skips a model its
+        account cannot use, and the pieces are smaller.
+    -   *Assistant (§20.6).* The launcher is also in the reader
+        (previously excluded; §29.4's chrome-free guidance is kept by
+        keeping it a small corner button). It answers questions about
+        a book directly instead of treating them as library searches.
+        New AI data-processing: "summarize chapter N" sends that one
+        chapter's text of a copy the reader holds to the AI provider.
+        It requires the book-text consent introduced for translation
+        (§20.5) and the generated-insights consent, counts toward the
+        daily allowance, and stores nothing. `docs/AI_DATA_POLICY.md`
+        is updated accordingly.

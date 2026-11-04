@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { requireUserId } from '../../lib/require-user';
 import { sendOk } from '../../lib/response';
 import * as aiService from './ai.service';
-import type { AskInput, ConsentInput, SearchQuery, TranslateInput, TranslationsQuery } from './ai.schema';
+import type { AskInput, ConsentInput, SearchQuery, TranslateInput, TranslatePassageInput, TranslationsQuery } from './ai.schema';
 import * as translationService from './translation.service';
 
 type Handler<P = Record<string, string>, B = unknown> = (
@@ -50,4 +50,7 @@ export const listTranslationsHandler = handle<{ editionId: string }, unknown>((r
     req.params.editionId,
     (req.query as unknown as TranslationsQuery).targetLanguage,
   ),
+);
+export const translatePassageHandler = handle<{ editionId: string }, TranslatePassageInput>((req) =>
+  translationService.translatePassage(requireUserId(req), req.params.editionId, req.body.text, req.body.targetLanguage),
 );

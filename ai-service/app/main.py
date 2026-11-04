@@ -37,6 +37,12 @@ class SummaryRequest(UserRequest):
     workId: str = Field(min_length=1, max_length=64)
 
 
+class ChapterSummaryRequest(UserRequest):
+    title: str = Field(min_length=1, max_length=500)
+    chapterLabel: str = Field(min_length=1, max_length=500)
+    text: str = Field(min_length=1, max_length=20_000)
+
+
 class TranslateRequest(UserRequest):
     # One segment of a chapter; Express splits chapters to stay under this.
     text: str = Field(min_length=1, max_length=12_000)
@@ -93,6 +99,11 @@ def insights(request: UserRequest, llm: Llm = Depends(get_llm)) -> dict[str, Any
 @app.post("/internal/recommendations", dependencies=internal)
 def recommendations(request: UserRequest, llm: Llm = Depends(get_llm)) -> dict[str, Any]:
     return _generated(lambda: features.recommendations(request.userId, llm))
+
+
+@app.post("/internal/chapter-summary", dependencies=internal)
+def chapter_summary(request: ChapterSummaryRequest, llm: Llm = Depends(get_llm)) -> dict[str, Any]:
+    return _generated(lambda: features.chapter_summary(request.title, request.chapterLabel, request.text, llm))
 
 
 @app.post("/internal/translate", dependencies=internal)

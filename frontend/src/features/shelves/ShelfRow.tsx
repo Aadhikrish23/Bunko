@@ -19,12 +19,14 @@ interface ShelfRowProps {
   onOpen: (workId: string) => void;
   onRemove?: (workId: string) => void;
   onDeleteShelf?: () => void;
+  /** Shown on an empty rack; defaults to the plain shelf wording. */
+  emptyMessage?: string;
 }
 
 // One tier/rack of the bookcase: an optional label plaque,
 // a row of upright books standing on a solid wood plank, with a dark
-// recessed "shelf back" behind them for depth. Multiple of these stack
-// inside the active bookcase to display all books of a selected shelf.
+// recessed "shelf back" behind them for depth. Several of these stack
+// inside each shelf's section of the one bookcase.
 export function ShelfRow({
   label,
   works,
@@ -42,6 +44,7 @@ export function ShelfRow({
   onOpen,
   onRemove,
   onDeleteShelf,
+  emptyMessage = 'No books on this shelf yet. Drag books here.',
 }: ShelfRowProps) {
   return (
     <div className="flex flex-col">
@@ -70,6 +73,8 @@ export function ShelfRow({
         onDrop={(e) => {
           if (onDropEndZone) {
             e.preventDefault();
+            // The shelf's own section also takes drops (its plaque); this one is handled here.
+            e.stopPropagation();
             onDropEndZone();
           }
         }}
@@ -79,7 +84,7 @@ export function ShelfRow({
       >
         {works.length === 0 ? (
           <div className="flex h-24 w-full items-center justify-center">
-            <p className="font-display italic text-xs text-wood-200/85">No books on this shelf yet. Drag books here.</p>
+            <p className="font-display italic text-xs text-wood-200/85">{emptyMessage}</p>
           </div>
         ) : (
           works.map((work) => (
@@ -97,7 +102,12 @@ export function ShelfRow({
               viewMode={viewMode}
               isDragging={draggedWorkId === work.id}
               dragOverPosition={dragOverTarget?.workId === work.id ? dragOverTarget.position : null}
-              onDragStart={() => onDragStartBook?.(work.id)}
+              onDragStart={(e) => {
+                // Firefox won't start a drag without some data on it.
+                e.dataTransfer.setData('text/plain', work.id);
+                e.dataTransfer.effectAllowed = 'move';
+                onDragStartBook?.(work.id);
+              }}
               onDragOver={(e) => {
                 e.preventDefault();
                 e.stopPropagation();

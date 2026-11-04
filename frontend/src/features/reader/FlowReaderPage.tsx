@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   Bookmark as BookmarkIcon,
   ChevronLeft,
   ChevronRight,
@@ -30,6 +29,9 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import HTMLFlipBookImport from 'react-pageflip';
 import 'page-flip/src/Style/stPageFlip.css';
 import { Button } from '../../components/ui/Button';
+import { AssistantDrawer } from '../assistant/AssistantDrawer';
+import { AssistantLauncher } from '../assistant/AssistantLauncher';
+import { useAssistantPageBook } from '../assistant/AssistantPageContext';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { ApiError, api } from '../../lib/api/client';
@@ -155,11 +157,8 @@ function writeLocal(key: string, value: string): void {
 // The unified "personalized book" template for reading extracted
 // chapter text — the same template and page-turn animation regardless of
 // whether the source was a PDF or an EPUB, since both feed it the same
-// shape (Chapter[] from GET /editions/:id/chapters). This is the primary
-// reading entry point; /read/:editionId (ReaderPage, format-specific
-// PdfReader/EpubReader) is kept as the "Original Layout" escape hatch for
-// books this template handles badly (textbooks, technical docs — see the
-// chapter-extraction plan's documented scope).
+// shape (Chapter[] from GET /editions/:id/chapters). This is the only
+// reader: the separate original-file (PdfReader/EpubReader) view was removed.
 //
 // Position is a chapter (structuralId, what the server and the continuity
 // engine key on) plus a character offset inside it (kept on this device),
@@ -183,6 +182,9 @@ export function FlowReaderPage() {
   const settingsInitial = useMemo(() => loadReaderSettings(), []);
   const [settings, setSettings] = useState<ReaderSettings>(settingsInitial);
   const theme = THEME_STYLES[settings.theme];
+  // The reader theme is the book's own paper and ink; the toolbar, desk and bars around it stay the
+  // app's usual light look so choosing Dark or Sepia changes the page, not the whole screen.
+  const chrome = THEME_STYLES.paper;
   const isContinuous = settings.pageTurnMode === 'continuous';
   // SRS §31 — OS reduce-motion preference. Treated the same as Paginated
   // mode everywhere a page turn would otherwise animate: instant index
@@ -218,6 +220,8 @@ export function FlowReaderPage() {
   const flashTimerRef = useRef<number | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const work = useWork(manifest.data?.workId);
+  useAssistantPageBook(manifest.data?.workId);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const updateStatus = useUpdateWorkStatus();
   const [currentStructuralId, setCurrentStructuralId] = useState<string | null>(null);
 
@@ -701,6 +705,9 @@ export function FlowReaderPage() {
 
   function handleCornerPointerDown(corner: 'next' | 'prev') {
     return (event: ReactPointerEvent<HTMLDivElement>) => {
+      // Grabbing the corner is not the start of selecting text.
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
       event.currentTarget.setPointerCapture(event.pointerId);
       cornerDragRef.current = { x: event.clientX, corner };
     };
@@ -1092,14 +1099,18 @@ export function FlowReaderPage() {
       ? `Pages ${view + 1}–${view + 2} of ${pages.length}`
       : `Page ${view + 1} of ${pages.length}`;
 
+  // The text of what's on screen, page by page, for translating it (null where there are no pages).
+  const spread = isContinuous || showCoverSplash ? [] : [pages[view], pagesPerView === 2 && !(hasCoverPage && view === 0) ? pages[view + 1] : undefined];
+  const onScreen = spread.filter((p): p is FlowPage => p !== undefined);
+  const pageTexts =
+    onScreen.length > 0 && !onScreen.some((p) => p.isCoverPlaceholder || p.translated)
+      ? onScreen.map((p) => p.fragments.map((f) => f.text).join('\n\n')).filter((t) => t.trim().length > 0)
+      : null;
+
   const toolbarButton =
     'focus-visible:focus-ring flex items-center gap-1 rounded-md px-1.5 py-1.5 text-xs font-medium hover:bg-paper-100 sm:px-2';
   // On a phone these live in the "More" menu so the toolbar fits.
   const wideOnlyButton = toolbarButton.replace('focus-ring flex', 'focus-ring hidden sm:flex');
-  const openOriginal = () =>
-    navigate(`/read/${editionId}`, {
-      state: { journeyId, structuralId: currentPositionRef.current, fromReadingView: true },
-    });
 
   // Strong enough to see on cream and sepia paper; gentler on a dark page, where light text sits on it.
   const isDarkPage = parseInt(theme.paperBg.slice(1, 3), 16) < 0x80;
@@ -1159,9 +1170,9 @@ export function FlowReaderPage() {
   }
 
   return (
-    <div style={{ backgroundColor: theme.bg }} className="flex h-dvh flex-col">
+    <div style={{ backgroundColor: chrome.bg }} className="flex h-dvh select-none flex-col">
       <header
-        style={{ backgroundColor: theme.paperBg, borderColor: theme.border, color: theme.text }}
+        style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
         className="flex items-center justify-between gap-1 border-b px-2 py-2 sm:px-4"
       >
         <button
@@ -1245,6 +1256,7 @@ export function FlowReaderPage() {
               {showTranslatePanel && (
                 <TranslatePanel
                   editionId={editionId}
+                  pageTexts={pageTexts}
                   chapter={
                     currentChapter
                       ? {
@@ -1311,21 +1323,6 @@ export function FlowReaderPage() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={openOriginal}
-            aria-label="Switch to the original PDF or EPUB file"
-            title="Leaves this reflowed view for the book's original file layout — useful for textbooks or technical docs this view isn't built for"
-            className={wideOnlyButton}
-          >
-            <BookOpen className="h-4 w-4" />
-            {/* "Original Layout," not "View Original" (T-114, R2-08 follow-up) — this
-                switches reading *view* (reflowed text vs. the source file's own pages),
-                not language, so it reads unambiguously next to the Translate panel's own
-                "— Original only —" (source-language) option. */}
-            <span className="hidden sm:inline">Original file</span>
-          </button>
-
           <div className="relative sm:hidden">
             <button
               type="button"
@@ -1369,13 +1366,6 @@ export function FlowReaderPage() {
                   className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
                 >
                   <Music className="h-4 w-4" aria-hidden="true" /> Reading soundtrack
-                </button>
-                <button
-                  type="button"
-                  onClick={openOriginal}
-                  className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
-                >
-                  <BookOpen className="h-4 w-4" aria-hidden="true" /> Original layout (source file)
                 </button>
                 {journeyId && (
                   <button
@@ -1462,14 +1452,13 @@ export function FlowReaderPage() {
       </header>
 
 
-      {(showBookmarks || showMore || showTranslatePanel) && (
+      {(showBookmarks || showMore) && (
         <div
           aria-hidden="true"
           className="fixed inset-0 z-20"
           onClick={() => {
             setShowBookmarks(false);
             setShowMore(false);
-            setShowTranslatePanel(false);
           }}
         />
       )}
@@ -1508,8 +1497,22 @@ export function FlowReaderPage() {
           y={activeSelection.y}
           onSaveHighlight={handleSaveHighlight}
           onClose={() => setActiveSelection(null)}
+          translation={
+            editionId && !manifest.data.offline && aiStatus.data
+              ? {
+                  editionId,
+                  state: !aiStatus.data.consent.translation ? 'off' : !aiStatus.data.available.translation ? 'unavailable' : 'ready',
+                  languages: aiStatus.data.translationLanguages,
+                  language: translationLanguage,
+                  onLanguageChange: changeTranslationLanguage,
+                }
+              : undefined
+          }
         />
       )}
+
+      <AssistantLauncher compact open={assistantOpen} onToggle={() => setAssistantOpen((v) => !v)} />
+      {assistantOpen && <AssistantDrawer onClose={() => setAssistantOpen(false)} />}
 
       <ReaderSoundtrack
         workId={manifest.data?.workId}
@@ -1573,7 +1576,7 @@ export function FlowReaderPage() {
           onScroll={handleScrollContainerScroll}
           onMouseUp={handleMouseUp}
           style={{ backgroundColor: theme.bg, ...pageFilterStyle }}
-          className="flex-1 overflow-y-auto"
+          className="flex-1 select-text overflow-y-auto"
         >
           <div className="mx-auto max-w-2xl px-6 py-12 sm:px-10" style={{ color: theme.text }}>
             {displayChapters.map((chapter, chapterIndex) => {
@@ -1662,6 +1665,9 @@ export function FlowReaderPage() {
           style={{ backgroundImage: 'radial-gradient(ellipse at center, rgba(0,0,0,0.06) 0%, transparent 70%)' }}
           className="relative flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-4"
         >
+          {/* The drag-to-turn corners belong to the book itself, so they sit on its own corners, not
+              the corners of the whole reading area. */}
+          <div className="relative">
           <HTMLFlipBook
             key={`${pages.length}-${bookWidth}-${bookHeight}-${pagesPerView}-${jumpNonce}`}
             ref={flipBookRef}
@@ -1735,10 +1741,10 @@ export function FlowReaderPage() {
               onPointerMove={handleCornerPointerMove}
               onPointerUp={handleCornerPointerUp}
               onPointerCancel={handleCornerPointerUp}
-              className="absolute bottom-0 right-0 z-10 h-10 w-10 cursor-grab touch-none select-none active:cursor-grabbing sm:h-12 sm:w-12"
+              className="absolute bottom-0 right-0 z-10 h-16 w-16 cursor-grab touch-none select-none active:cursor-grabbing sm:h-24 sm:w-24"
               style={{
                 clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
-                background: `linear-gradient(135deg, transparent 50%, ${theme.border}66 50%)`,
+                background: `linear-gradient(135deg, transparent 50%, ${theme.border}99 50%)`,
               }}
             />
           )}
@@ -1752,13 +1758,14 @@ export function FlowReaderPage() {
               onPointerMove={handleCornerPointerMove}
               onPointerUp={handleCornerPointerUp}
               onPointerCancel={handleCornerPointerUp}
-              className="absolute bottom-0 left-0 z-10 h-10 w-10 cursor-grab touch-none select-none active:cursor-grabbing sm:h-12 sm:w-12"
+              className="absolute bottom-0 left-0 z-10 h-16 w-16 cursor-grab touch-none select-none active:cursor-grabbing sm:h-24 sm:w-24"
               style={{
                 clipPath: 'polygon(0 0, 100% 100%, 0 100%)',
-                background: `linear-gradient(225deg, transparent 50%, ${theme.border}66 50%)`,
+                background: `linear-gradient(225deg, transparent 50%, ${theme.border}99 50%)`,
               }}
             />
           )}
+          </div>
         </div>
       )}
       </div>
@@ -1772,7 +1779,7 @@ export function FlowReaderPage() {
       {/* The end of the book (R4-07): offer to mark it finished. */}
       {positionResolved && (atLastView || (isContinuous && scrollProgressPercent >= 99.5)) && work.data && work.data.status !== 'FINISHED' && (
         <div
-          style={{ backgroundColor: theme.paperBg, borderColor: theme.border, color: theme.text }}
+          style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
           className="flex flex-wrap items-center justify-center gap-3 border-t px-4 py-2 text-sm"
         >
           <span className="font-display">The end. Finished {work.data.title}?</span>
@@ -1788,7 +1795,7 @@ export function FlowReaderPage() {
 
       {positionResolved && !isContinuous && !showCoverSplash && (
         <div
-          style={{ backgroundColor: theme.paperBg, borderColor: theme.border, color: theme.text }}
+          style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
           className="flex items-center justify-center gap-4 border-t py-1.5 text-xs"
         >
           <button
@@ -1817,7 +1824,7 @@ export function FlowReaderPage() {
         currentProgressPercent={currentProgressPercent}
         locationLabel={currentChapter?.label ?? pages[0]?.chapterLabel}
         minutesLeft={minutesLeft}
-        colors={{ background: theme.paperBg, text: theme.text, border: theme.border }}
+        colors={{ background: chrome.paperBg, text: chrome.text, border: chrome.border }}
         onSeekPercent={seekPercent}
       />
     </div>

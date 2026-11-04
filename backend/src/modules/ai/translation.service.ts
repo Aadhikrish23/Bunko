@@ -6,9 +6,16 @@ import { redisConnection } from '../../lib/queue';
 import type { ChapterGraph } from '../reader/chapter-graph';
 import { ensureIndexed } from '../reader/reader.service';
 import { availability, requireConsent } from './ai.service';
+import { callAi } from './ai-client';
+import { MAX_PASSAGE_CHARS } from './ai.schema';
 import { hashChapterText } from './chapter-hash';
-import { segmentText } from './segment-text';
+import { PASSAGE_CACHE_TTL_SECONDS, passageCacheKey } from './passage-cache';
+import { joinSegments, segmentText } from './segment-text';
+import { languageName } from './translation-languages';
 import { enqueueTranslation } from './translation.worker';
+
+// A page or selection is a few segments at most; a request that hasn't answered in two minutes won't.
+const PASSAGE_TIMEOUT_MS = 120_000;
 
 // Chapter translation (SRS §20.5, T-090). Each translation belongs to the
 // user who asked for it and is never served to anyone else, even for the
@@ -82,8 +89,70 @@ async function chargeBudget(userId: string, chars: number): Promise<void> {
     const left = Math.max(0, env.AI_DAILY_TRANSLATION_CHARS - (used - chars));
     throw new AppError(
       'RATE_LIMITED',
-      `This chapter needs ${chars.toLocaleString('en')} characters of today’s translation allowance, and ${left.toLocaleString('en')} are left. Try again tomorrow.`,
+      `This translation needs ${chars.toLocaleString('en')} characters of today’s translation allowance, and ${left.toLocaleString('en')} are left. Try again tomorrow.`,
     );
+  }
+}
+
+export interface PassageTranslationDto {
+  text: string;
+  targetLanguage: string;
+  /** Served from this reader's earlier translation of the same text, not charged again. */
+  cached: boolean;
+  generated: true;
+}
+
+// A page or a selection of a book the caller holds, translated in the same request. Small enough
+// to come back in seconds, so there's no job to poll; the result is kept for this reader only.
+export async function translatePassage(
+  userId: string,
+  editionId: string,
+  text: string,
+  targetLanguage: string,
+): Promise<PassageTranslationDto> {
+  await requireConsent(userId, 'translation');
+  await ownedDigitalCopy(userId, editionId);
+
+  const passage = text.trim();
+  if (passage.length === 0) throw new AppError('VALIDATION_ERROR', 'There is no text here to translate');
+  if (passage.length > MAX_PASSAGE_CHARS) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `That is too much text at once (${passage.length.toLocaleString('en')} characters; the limit is ${MAX_PASSAGE_CHARS.toLocaleString('en')}). Try a shorter selection.`,
+    );
+  }
+
+  const cacheKey = passageCacheKey(userId);
+  const field = `${targetLanguage}:${hashChapterText(passage)}`;
+  const cached = await redisConnection.hget(cacheKey, field);
+  if (cached) return { text: cached, targetLanguage, cached: true, generated: true };
+
+  if (!(await availability()).translation) {
+    throw new AppError('AI_UNAVAILABLE', 'Translation isn’t set up on this server');
+  }
+
+  await chargeBudget(userId, passage.length);
+  try {
+    const segments = segmentText(passage);
+    const language = languageName(targetLanguage);
+    const translated: string[] = [];
+    for (const segment of segments) {
+      const result = await callAi<{ text: string }>(
+        'POST',
+        '/internal/translate',
+        { userId, text: segment.text, targetLanguage: language },
+        PASSAGE_TIMEOUT_MS,
+      );
+      translated.push(result.text);
+    }
+    const joined = joinSegments(translated, segments);
+    await redisConnection.hset(cacheKey, field, joined);
+    await redisConnection.expire(cacheKey, PASSAGE_CACHE_TTL_SECONDS);
+    return { text: joined, targetLanguage, cached: false, generated: true };
+  } catch (err) {
+    // Nothing was delivered, so nothing is charged against today's allowance.
+    await redisConnection.decrby(`ai:translation-chars:${userId}:${new Date().toISOString().slice(0, 10)}`, passage.length);
+    throw err;
   }
 }
 

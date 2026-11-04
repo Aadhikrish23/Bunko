@@ -6,22 +6,22 @@ import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PageSpinner } from '../../components/ui/Spinner';
-import { useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useShelves } from '../../lib/api/shelves';
+import { useAssignWorkToShelf, useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useShelves } from '../../lib/api/shelves';
 import { useWorks } from '../../lib/api/works';
-import type { ReadingStatus, Work } from '../../lib/api/types';
+import type { MetadataCandidate, ReadingStatus, Work } from '../../lib/api/types';
 import { NetworkError } from '../../lib/api/client';
 import { errorMessage } from '../../lib/error-message';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 import { SORT_OPTIONS, type SortOption } from './shelf-sort';
 import { NewShelfRow } from './NewShelfRow';
 import { filterShelfWorks } from './shelf-filter';
-import { ShelfSection, type SortSignal } from './ShelfSection';
+import { LibrarySearchBox } from './LibrarySearchBox';
+import { ShelfSection, type ShelfDrag, type SortSignal } from './ShelfSection';
 
 import { AddBookDialog } from '../library/AddBookDialog';
 import { AddedBookToast } from '../library/AddedBookToast';
 import { AddEditionDialog } from '../library/AddEditionDialog';
 import { BookQuickActionModal } from '../library/BookQuickActionModal';
-import { AddToShelfDialog } from './AddToShelfDialog';
 
 const STATUS_FILTERS: { status: ReadingStatus; label: string }[] = [
   { status: 'READING', label: 'Currently Reading' },
@@ -38,21 +38,35 @@ export function ShelvesPage() {
   const createShelf = useCreateShelf();
   const deleteShelf = useDeleteShelf();
   const removeFromShelf = useRemoveWorkFromShelf();
+  const assignToShelf = useAssignWorkToShelf();
 
   // Every shelf renders as its own row, always (T-116) — this is now a cross-cutting filter
   // applied to every row simultaneously, not a choice of which row to view.
   const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
-  const [addingBooksTo, setAddingBooksTo] = useState<{ shelfId: string; shelfName: string } | null>(null);
-  // "Add a book" to the library itself (Phase 13, T-110 — absorbed from the
-  // old Library page). ?add=<title author> opens it prefilled, from AI
-  // recommendations.
+  // Adding a book to the library itself (Phase 13, T-110 — absorbed from the old Library page).
+  // ?add=<title author> opens it prefilled, from AI recommendations; the search box opens it on
+  // a picked book or the custom-book form.
   const [searchParams, setSearchParams] = useSearchParams();
   const addQuery = searchParams.get('add') ?? '';
   const [isAddBookOpen, setIsAddBookOpen] = useState(addQuery !== '');
+  const [addStart, setAddStart] = useState<{ candidate: MetadataCandidate | null; manual: boolean }>({ candidate: null, manual: false });
+  function openAddBook(start: { candidate: MetadataCandidate | null; manual: boolean } = { candidate: null, manual: false }) {
+    setAddStart(start);
+    setIsAddBookOpen(true);
+  }
   function closeAddBook() {
     setIsAddBookOpen(false);
+    setAddStart({ candidate: null, manual: false });
     if (addQuery) setSearchParams({}, { replace: true });
   }
+  // A book being dragged between rows, and the "moved" line (with Undo) once it lands.
+  const [drag, setDrag] = useState<ShelfDrag | null>(null);
+  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
+  useEffect(() => {
+    if (!moved) return;
+    const handle = setTimeout(() => setMoved(null), 8000);
+    return () => clearTimeout(handle);
+  }, [moved]);
   // The reader's choice of covers or spines is remembered on this device.
   const [viewMode, setViewModeState] = useState<'cover' | 'spine'>(() => {
     try {
@@ -85,6 +99,24 @@ export function ShelvesPage() {
   // step, not a forced detour like the old auto-opened BookQuickActionModal.
   const [addedBook, setAddedBook] = useState<{ workId: string; title: string } | null>(null);
   const [addingCopyTo, setAddingCopyTo] = useState<string | null>(null);
+
+  // One shelf at a time: dropping a book on another row moves it there (a drop on Unshelved takes
+  // it off its shelf). Returns whether it moved, so the row can slot it in at the drop position.
+  async function moveWork(from: ShelfDrag, toShelfId: string | null): Promise<boolean> {
+    if (from.fromShelfId === toShelfId) return true;
+    setError(null);
+    try {
+      if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId: from.workId, confirmMove: true });
+      else if (from.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: from.fromShelfId, workId: from.workId });
+      const title = (works.data?.items ?? []).find((w) => w.id === from.workId)?.title ?? 'The book';
+      const toName = toShelfId ? (shelves.data ?? []).find((s) => s.id === toShelfId)?.name ?? 'the shelf' : 'Unshelved';
+      setMoved({ title, to: toName, undo: { workId: from.workId, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
+      return true;
+    } catch (err) {
+      setError(errorMessage(err, 'Could not move this book.'));
+      return false;
+    }
+  }
 
   // One shared measurement of the page's own width (T-116), reused by every shelf row's rack-
   // chunking — one ResizeObserver for the whole page, not one per shelf cabinet.
@@ -225,7 +257,7 @@ export function ShelvesPage() {
               <div>
                 <p className="font-medium text-paper-900">Add a book you’re reading</p>
                 <p className="text-sm text-paper-700">Search by title or author; your status, shelves and notes start from there.</p>
-                <Button onClick={() => setIsAddBookOpen(true)} size="sm" className="mt-2">
+                <Button onClick={() => openAddBook()} size="sm" className="mt-2">
                   <Plus className="h-4 w-4" /> Add a book
                 </Button>
               </div>
@@ -297,9 +329,12 @@ export function ShelvesPage() {
           <p className="mt-1 text-sm text-paper-600">Your personal bookcase, arranged however you like.</p>
         </div>
 
-        <Button onClick={() => setIsAddBookOpen(true)}>
-          <Plus className="h-4 w-4" /> Add a book
-        </Button>
+        <LibrarySearchBox
+          works={allItems}
+          onOpenWork={openBook}
+          onPickCandidate={(candidate) => openAddBook({ candidate, manual: false })}
+          onAddManually={() => openAddBook({ candidate: null, manual: true })}
+        />
       </div>
 
       {/* Status filter — cross-cutting across every shelf row below, not a view to switch to (T-116) */}
@@ -353,6 +388,24 @@ export function ShelvesPage() {
       </div>
 
       {error && <ErrorBanner message={error} />}
+      {moved && (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-moss-300 bg-moss-50 px-3 py-2 text-sm text-moss-900">
+          <span>
+            Moved <span className="font-medium">{moved.title}</span> to {moved.to}.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const undo = moved.undo;
+              setMoved(null);
+              void moveWork({ workId: undo.workId, fromShelfId: undo.fromShelfId }, undo.toShelfId).then(() => setMoved(null));
+            }}
+            className="focus-visible:focus-ring rounded font-medium underline underline-offset-4"
+          >
+            Undo
+          </button>
+        </p>
+      )}
 
       {/* Page-level controls (T-116): apply to every shelf row below at once, rather than one shelf at a time */}
       <div className="flex flex-wrap items-center justify-end gap-3">
@@ -415,8 +468,9 @@ export function ShelvesPage() {
         </div>
       </div>
 
-      {/* Every shelf, always, stacked — the bookcase cabinets themselves (T-116) */}
-      <div ref={setCabinetEl} className="flex flex-col gap-5">
+      {/* Every shelf, always, stacked as rows of one single bookcase (T-116) */}
+      <div ref={setCabinetEl}>
+      <div className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card">
         {!anyRowVisible && (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-8 text-center">
             <p className="font-display text-lg text-paper-900">No books match</p>
@@ -441,27 +495,35 @@ export function ShelvesPage() {
             isWideViewport={isWideViewport}
             cabinetWidth={cabinetWidth}
             sortSignal={sortSignal}
+            drag={drag}
+            onDragStartWork={setDrag}
+            onDragEndWork={() => setDrag(null)}
+            onMoveWork={moveWork}
             onOpen={openBook}
             onRemove={(workId) => removeFromShelf.mutate({ shelfId: shelf.id, workId })}
-            onAddBooks={() => setAddingBooksTo({ shelfId: shelf.id, shelfName: shelf.name })}
             onDeleteShelf={() => setDeleteShelfTarget({ id: shelf.id, name: shelf.name })}
           />
         ))}
 
-        {unshelvedWorks.length > 0 && (
-          <ShelfSection
-            shelfId={null}
-            name="Unshelved"
-            works={unshelvedWorks}
-            statusFilter={statusFilter}
-            query={query}
-            viewMode={viewMode}
-            isWideViewport={isWideViewport}
-            cabinetWidth={cabinetWidth}
-            sortSignal={sortSignal}
-            onOpen={openBook}
-          />
-        )}
+        {/* Where a book lands when it's added without a shelf — always there, so there's always
+            somewhere to pick books up from and put them back. */}
+        <ShelfSection
+          shelfId={null}
+          name="Unshelved"
+          works={unshelvedWorks}
+          statusFilter={statusFilter}
+          query={query}
+          viewMode={viewMode}
+          isWideViewport={isWideViewport}
+          cabinetWidth={cabinetWidth}
+          sortSignal={sortSignal}
+          drag={drag}
+          onDragStartWork={setDrag}
+          onDragEndWork={() => setDrag(null)}
+          onMoveWork={moveWork}
+          onOpen={openBook}
+          emptyMessage="Books you add without a shelf wait here. Drag one onto a shelf to put it away."
+        />
 
         {isCreating && (
           <NewShelfRow
@@ -475,10 +537,13 @@ export function ShelvesPage() {
           />
         )}
       </div>
+      </div>
 
       {isAddBookOpen && (
         <AddBookDialog
           initialQuery={addQuery}
+          initialCandidate={addStart.candidate}
+          startManual={addStart.manual}
           onClose={closeAddBook}
           onAdded={(workId, title) => {
             closeAddBook();
@@ -510,16 +575,6 @@ export function ShelvesPage() {
       )}
       {addingCopyTo && (
         <AddEditionDialog workId={addingCopyTo} onClose={() => setAddingCopyTo(null)} onAdded={() => setAddingCopyTo(null)} />
-      )}
-
-      {addingBooksTo && (
-        <AddToShelfDialog
-          shelfId={addingBooksTo.shelfId}
-          shelfName={addingBooksTo.shelfName}
-          works={works.data?.items ?? []}
-          onClose={() => setAddingBooksTo(null)}
-          onAddedExternal={(workId, title) => setAddedBook({ workId, title })}
-        />
       )}
 
       {deleteShelfTarget && (
