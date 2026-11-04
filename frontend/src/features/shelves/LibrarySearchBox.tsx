@@ -7,6 +7,7 @@ import type { MetadataCandidate, Work } from '../../lib/api/types';
 import { fuzzyMatches } from '../../lib/fuzzy-match';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BookCover } from '../library/BookCover';
+import { titleSortKey } from './shelf-sort';
 
 const MAX_PER_SECTION = 6;
 
@@ -53,7 +54,7 @@ export function LibrarySearchBox({
   const q = query.trim().toLowerCase();
   const inLibrary = useMemo(() => {
     if (!q) return [];
-    return works.filter((w) => fuzzyMatches(q, w.title, ...w.authors)).sort((a, b) => a.title.localeCompare(b.title));
+    return works.filter((w) => fuzzyMatches(q, w.title, ...w.authors)).sort((a, b) => titleSortKey(a.title).localeCompare(titleSortKey(b.title)));
   }, [works, q]);
 
   // An outside result that is the same book as one already owned would only invite a duplicate.

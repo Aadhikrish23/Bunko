@@ -14,6 +14,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       networkMode: 'always',
+      // A page revisited within a few seconds shows what it had instead of a spinner, then refreshes quietly.
+      staleTime: 20_000,
       retry: (failureCount, error) => !(error instanceof NetworkError) && failureCount < 3,
     },
     mutations: { networkMode: 'always' },

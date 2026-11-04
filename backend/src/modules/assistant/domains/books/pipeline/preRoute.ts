@@ -44,6 +44,8 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   const keep = new Set(
     shelves.filter((s) => norm(raw).includes(norm(s.name)) && !norm(said).includes(norm(s.name))).flatMap((s) => s.name.toLowerCase().split(/\s+/)),
   );
+  // A shelf being made takes its name as typed too ("make a new shelf called summer tbr").
+  for (const word of (/\b(?:called|named)\s+(.+)$/i.exec(raw)?.[1] ?? '').toLowerCase().split(/\s+/)) if (word) keep.add(word);
   const typed = keep.size > 0 ? normalizeSlang(raw, keep) : said;
   let message = typed.replace(POLITE_REQUEST, '').replace(/\?\s*$/, (q) => (POLITE_REQUEST.test(typed) ? '' : q));
   requestContext.library = snapshotOf(books, shelves);
@@ -74,8 +76,16 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   }
 
   // "read dune for 20 mins yesterday": a session can only be logged in the Journal; say so, don't guess a status.
+  // Only that part of the message: "finished circe, 5 stars. also read 40 mins of the hobbit" still does the first part.
   if (asksToLogSession(message)) {
-    return reply('I can’t log a reading session from here yet. Add it in the Journal with “Log a session”, or start a session from the book’s page and I’ll leave the rest to you.');
+    const note = 'I can’t log a reading session from here yet: add it in the Journal with “Log a session”.';
+    const rest = message.replace(/(?:[.;,]\s*|\s+)(?:and\s+|also\s+|plus\s+)*(?:read|reading|spent)\b[^.?!]*?\b\d+(?:\.\d+)?\s*(?:min|mins|minutes|hr|hrs|hours?)\b[^.?!]*$/i, '').trim();
+    if (!rest || rest === message.trim() || asksToLogSession(rest)) return reply(`${note} Start a session from the book’s page, or tell me what else you’d like done.`);
+    requestContext.rawMessage = rest;
+    const inner = await preRoute({ userId, requestId, message: rest, client, session, requestContext, model });
+    return inner.kind === 'reply'
+      ? { ...inner, response: { ...inner.response, message: `${inner.response.message}\n\n${note}` } }
+      : { ...inner, notice: `${inner.notice ?? ''}${note}\n\n` };
   }
 
   // "remove the Winter tbr shelf": a shelf, not a book. Deleting one is done from the Shelves page.
@@ -95,7 +105,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
 
   // What the model is given to answer about a book: the reader's record of it and what the catalogues say.
   const answerAbout = async (subject: string[], asked: string): Promise<string> => {
-    const catalogue = await externalFactsFor(subject.length > 0 ? subject : titlesAsked(message));
+    const catalogue = await externalFactsFor(subject.length > 0 ? subject : titlesAsked(message), titles);
     requestContext.facts =
       [await factsAboutBooks(books.filter((b) => subject.includes(b.title))), catalogue && `From the book catalogues:\n${catalogue}`]
         .filter(Boolean)

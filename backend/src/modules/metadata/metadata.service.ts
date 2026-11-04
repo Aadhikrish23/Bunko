@@ -1449,47 +1449,31 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string): Pro
     logger.warn({ err }, 'Open Library search failed; falling back to Wikipedia');
   }
 
-  // Tier 4: Wikipedia Books (robust multi-language, Indic, and Romanized titles)
-  try {
-    const wikiCandidates = await searchWikipediaBooks(trimmed);
-    if (wikiCandidates.length > 0) {
-      const mapped = wikiCandidates.map((c) => ({
-        ...c,
-        language: targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : c.language || 'English',
-      }));
-      return enrichMissingCovers(mapped);
-    }
-  } catch (err) {
-    logger.warn({ err }, 'Wikipedia books search failed; falling back to Inventaire');
-  }
-
-  // Tier 5: Inventaire.io (zero-config fallback with relevance validation)
-  try {
-    const invCandidates = await searchInventaire(trimmed);
-    const relevantInv = invCandidates.filter((c) => isInventaireCandidateRelevant(c, trimmed));
-    if (relevantInv.length > 0) {
-      const mapped = relevantInv.map((c) => ({
-        ...c,
-        language: targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : c.language || 'English',
-      }));
-      return enrichMissingCovers(mapped);
-    }
-  } catch (err) {
-    logger.warn({ err }, 'Inventaire search failed; falling back to Wikidata');
-  }
-
-  // Tier 6: Direct Wikidata search fallback (robust for Tamil and non-Latin scripts)
-  try {
-    const wdCandidates = await searchWikidataBooks(trimmed);
-    if (wdCandidates.length > 0) {
-      const mapped = wdCandidates.map((c) => ({
-        ...c,
-        language: targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : c.language || 'English',
-      }));
-      return enrichMissingCovers(mapped);
-    }
-  } catch (err) {
-    logger.warn({ err }, 'Wikidata fallback search failed');
+  // Tiers 4-6 together. They are all fallbacks for a book Open Library did not know, and asking them one after
+  // another cost up to four seconds each (a search for a book none of them had ran past ten). The first of
+  // Wikipedia, Inventaire (checked for relevance) and Wikidata, in that order, that has something is used.
+  const asReaderLanguage = (c: MetadataCandidate): MetadataCandidate => ({
+    ...c,
+    language: targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : c.language || 'English',
+  });
+  const fallbacks = await Promise.all([
+    searchWikipediaBooks(trimmed).catch((err) => {
+      logger.warn({ err }, 'Wikipedia books search failed');
+      return [] as MetadataCandidate[];
+    }),
+    searchInventaire(trimmed)
+      .then((found) => found.filter((c) => isInventaireCandidateRelevant(c, trimmed)))
+      .catch((err) => {
+        logger.warn({ err }, 'Inventaire search failed');
+        return [] as MetadataCandidate[];
+      }),
+    searchWikidataBooks(trimmed).catch((err) => {
+      logger.warn({ err }, 'Wikidata fallback search failed');
+      return [] as MetadataCandidate[];
+    }),
+  ]);
+  for (const found of fallbacks) {
+    if (found.length > 0) return enrichMissingCovers(found.map(asReaderLanguage));
   }
 
   return [];
@@ -1642,7 +1626,9 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       kept.push(c);
     } else {
       const k = kept[twin]!;
-      if (c.authors.length < k.authors.length || (c.authors.length === k.authors.length && richness(c) > richness(k))) kept[twin] = c;
+      // Fewest credited people wins (an adaptation lists its adapters), but "no author" is a gap, not a short list.
+      const credits = (x: T) => (x.authors.length === 0 ? 99 : x.authors.length);
+      if (credits(c) < credits(k) || (credits(c) === credits(k) && richness(c) > richness(k))) kept[twin] = c;
     }
   }
   // Several credits for one title: when most of them agree on an author, the lone others are mislabelled

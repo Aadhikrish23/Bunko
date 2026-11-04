@@ -1191,8 +1191,12 @@ export function FlowReaderPage() {
             boxDecorationBreak: 'clone',
             WebkitBoxDecorationBreak: 'clone',
             cursor: 'pointer',
-            // A note shows as a dotted underline, a saved quote as a solid one; a plain highlight has neither.
-            ...(run.mark.note ? { textDecoration: 'underline dotted', textUnderlineOffset: 3 } : run.mark.quote ? { textDecoration: 'underline', textUnderlineOffset: 3 } : {}),
+            // A note shows as a thick dotted underline, a saved quote as a double one; a plain highlight has neither.
+            ...(run.mark.note
+              ? { textDecoration: 'underline dotted', textDecorationThickness: 2, textUnderlineOffset: 3 }
+              : run.mark.quote
+                ? { textDecoration: 'underline double', textUnderlineOffset: 3 }
+                : {}),
           }}
         >
           {run.text}

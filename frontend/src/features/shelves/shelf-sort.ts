@@ -31,11 +31,16 @@ function surnameKey(author: string | undefined): string {
   return `${words.slice(start).join(' ')} ${name}`;
 }
 
+/** "The Hobbit" files under H: a leading article doesn't count. */
+export function titleSortKey(title: string): string {
+  return title.trim().replace(/^(the|a|an)s+/i, '');
+}
+
 export function sortWorksForOption(works: Work[], option: SortOption): Work[] {
   const sorted = [...works];
   switch (option) {
     case 'title':
-      sorted.sort((a, b) => a.title.localeCompare(b.title));
+      sorted.sort((a, b) => titleSortKey(a.title).localeCompare(titleSortKey(b.title)));
       break;
     case 'author':
       // By surname, the way a library files authors: "Madeline Miller" sits under M (R12-04).

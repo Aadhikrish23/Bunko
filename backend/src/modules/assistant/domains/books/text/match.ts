@@ -161,7 +161,14 @@ export function matchShelf<T extends { name: string }>(name: string, shelves: T[
     })
     .sort((a, b) => b.score - a.score);
   const best = scored[0];
-  return best && best.score >= 0.8 ? best.shelf : undefined;
+  if (best && best.score >= 0.8) return best.shelf;
+  // "comfort" for "Comfort Reads": every word typed is a word (or the start of one) of exactly one shelf's name.
+  const typed = q.split(' ').filter(Boolean);
+  const holding = shelves.filter((shelf) => {
+    const words = norm(shelf.name).replace(/\b(shelf|shelves|list)\b/g, '').trim().split(' ').filter(Boolean);
+    return typed.every((t) => words.some((w) => w === t || (t.length >= 4 && w.startsWith(t))));
+  });
+  return holding.length === 1 ? holding[0] : undefined;
 }
 
 /** "a, b and c" */

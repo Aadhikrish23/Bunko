@@ -333,15 +333,18 @@ function fillDetailsInBackground(workId: string, title: string, authors: string[
     };
     // Each fact only where still missing, so a reader's own entry (or an earlier fill) is never overwritten.
     const description = same.find((c) => c.externalSource !== 'open-library' && c.description && c.description.trim().length >= 40)?.description?.trim();
-    const pageCount = first((c) => c.pageCount);
-    const firstPublishYear = first((c) => c.firstPublishYear);
+    // "First published" is the earliest year any entry gives (the others are reprints), and Open Library's page
+    // count is a median over editions, so it comes before one edition's own.
+    const years = same.map((c) => c.firstPublishYear).filter((y): y is number => typeof y === 'number' && y > 0);
+    const firstPublishYear = years.length > 0 ? Math.min(...years) : undefined;
+    const pageCount = same.find((c) => c.externalSource === 'open-library' && c.pageCount)?.pageCount ?? first((c) => c.pageCount);
     const publisher = first((c) => c.publisher);
-    const genres = first((c) => (c.genres && c.genres.length > 0 ? c.genres : null));
+    const genres = [...new Set(same.flatMap((c) => c.genres ?? []))].slice(0, 5);
     if (description) await prisma.work.updateMany({ where: { id: workId, description: null }, data: { description } });
     if (pageCount) await prisma.work.updateMany({ where: { id: workId, pageCount: null }, data: { pageCount } });
     if (firstPublishYear) await prisma.work.updateMany({ where: { id: workId, firstPublishYear: null }, data: { firstPublishYear } });
     if (publisher) await prisma.work.updateMany({ where: { id: workId, publisher: null }, data: { publisher } });
-    if (genres) await prisma.work.updateMany({ where: { id: workId, genres: { isEmpty: true } }, data: { genres } });
+    if (genres.length > 0) await prisma.work.updateMany({ where: { id: workId, genres: { isEmpty: true } }, data: { genres } });
   })().catch((err) => logger.warn({ err, workId }, 'Synopsis lookup failed'));
 }
 

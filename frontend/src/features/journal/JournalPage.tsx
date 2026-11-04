@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { BookCover } from '../library/BookCover';
+import { Toast } from '../../components/ui/Toast';
 import { LogSessionDialog } from './LogSessionDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
@@ -31,6 +32,7 @@ export function JournalPage() {
   const deleteSession = useDeleteSession();
   const [deleting, setDeleting] = useState<JournalEntry | null>(null);
   const [editing, setEditing] = useState<JournalEntry | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -43,8 +45,9 @@ export function JournalPage() {
           <Plus className="h-4 w-4" /> Log reading
         </Button>
       </div>
-      {logging && <LogSessionDialog onClose={() => setLogging(false)} />}
-      {editing && <LogSessionDialog session={editing} onClose={() => setEditing(null)} />}
+      {logging && <LogSessionDialog onSaved={setSaved} onClose={() => setLogging(false)} />}
+      {editing && <LogSessionDialog session={editing} onSaved={setSaved} onClose={() => setEditing(null)} />}
+      {saved && <Toast message={saved} onDismiss={() => setSaved(null)} />}
       {deleteSession.isError && <ErrorBanner message={errorMessage(deleteSession.error, 'Could not delete that session.')} />}
       {deleting && (
         <ConfirmDialog

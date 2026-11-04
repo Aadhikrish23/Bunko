@@ -36,6 +36,17 @@ function titleLikeness(a: string, b: string): number {
 // A typo or a missing article is still the same book; "dune" is not "dune messiah".
 const SAME_BOOK = 0.85;
 
+/** One letter off a title the reader holds ("dunne" for "Dune"): probably that book, so ask before adding another. */
+export function nearTypoOf<T extends { title: string }>(title: string, owned: T[]): T | undefined {
+  const bare = (t: string) => norm(mainTitle(t)).replace(/^(the|a|an)\s+/, '');
+  const x = bare(title);
+  if (x.length < 4) return undefined;
+  return owned.find((book) => {
+    const y = bare(book.title);
+    return y.length >= 4 && y !== x && distance(x, y) <= 1;
+  });
+}
+
 /** The book already in the reader's library that this is, or undefined. */
 export function ownedCopyOf<T extends { title: string }>(title: string, owned: T[]): T | undefined {
   // Or most of the title's words, none of them added ("klara and sun"): three or more, so "dune" is not "dune messiah".
@@ -72,7 +83,16 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
 
     // Already on their shelves, perhaps under a typo or without the article: say so, never add a second copy.
     const owned = await loadLibrary(context.userId);
-    const existing = ownedCopyOf((asked.split(/\s+by\s+/i)[0] ?? asked).trim(), owned);
+    const typedTitle = (asked.split(/\s+by\s+/i)[0] ?? asked).trim();
+    const existing = ownedCopyOf(typedTitle, owned);
+    const nearby = !existing && !/\s+by\s+/i.test(asked) ? nearTypoOf(typedTitle, owned) : undefined;
+    if (nearby) {
+      return this.success(
+        { title: nearby.title, workId: nearby._id },
+        `${nearby.title} is already in your library (${STATUS_LABEL[nearby.status]}), so I didn't add "${typedTitle}". If you meant a different book, add its author, like "${typedTitle} by ...".`,
+        { alreadyInLibrary: true },
+      );
+    }
     if (existing) {
       return this.success({ title: existing.title, workId: existing._id }, `${existing.title} is already in your library (${STATUS_LABEL[existing.status]}).`, { alreadyInLibrary: true });
     }

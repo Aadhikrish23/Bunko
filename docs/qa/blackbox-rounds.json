@@ -3432,6 +3432,311 @@
           "status": "Inherent (model)"
         }
       ]
+    },
+    {
+      "round": 15,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account with one readable EPUB.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 7
+        },
+        "library_adding_finding_books": {
+          "score": 6
+        },
+        "book_page_and_details": {
+          "score": 6
+        },
+        "reading_experience": {
+          "score": 7
+        },
+        "tracking_journal_statistics": {
+          "score": 8
+        },
+        "shelves_organizing": {
+          "score": 7
+        },
+        "notes_highlights_reviews": {
+          "score": 7
+        },
+        "assistant_chat": {
+          "score": 5
+        },
+        "look_and_feel": {
+          "score": 8
+        },
+        "speed_reliability": {
+          "score": 5
+        },
+        "overall": {
+          "score": 6
+        }
+      },
+      "note": "Per-issue detail is summarised in docs/TASKS.md T-124 (R15-01..R15-21): sign-out ended server-side, assistant pointer resolution and duplicate adds, faster catalogue search, reader finish bar and highlight popup, new shelves at the bottom, reversible sort.",
+      "issues": []
+    },
+    {
+      "round": 16,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account with one readable EPUB.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 7
+        },
+        "library_adding_finding_books": {
+          "score": 5
+        },
+        "book_page_and_details": {
+          "score": 4
+        },
+        "reading_experience": {
+          "score": 8
+        },
+        "tracking_journal_statistics": {
+          "score": 7
+        },
+        "shelves_organizing": {
+          "score": 7
+        },
+        "notes_highlights_reviews": {
+          "score": 6
+        },
+        "assistant_chat": {
+          "score": 6
+        },
+        "look_and_feel": {
+          "score": 8
+        },
+        "speed_reliability": {
+          "score": 6
+        },
+        "overall": {
+          "score": 6
+        }
+      },
+      "note": "Per-issue detail is summarised in docs/TASKS.md T-125 (R16-01..R16-22): book facts on the page, tidier catalogue search, shelves named like statuses, multi-part commands, chapter by title, meaning-search cut-off.",
+      "issues": []
+    },
+    {
+      "round": 17,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account with one readable EPUB.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 7
+        },
+        "library_adding_finding_books": {
+          "score": 6
+        },
+        "book_page_and_details": {
+          "score": 5
+        },
+        "reading_experience": {
+          "score": 9
+        },
+        "tracking_journal_statistics": {
+          "score": 7
+        },
+        "shelves_organizing": {
+          "score": 7
+        },
+        "notes_highlights_reviews": {
+          "score": 7
+        },
+        "assistant_chat": {
+          "score": 6
+        },
+        "look_and_feel": {
+          "score": 8
+        },
+        "speed_reliability": {
+          "score": 6
+        },
+        "overall": {
+          "score": 7
+        }
+      },
+      "issues": [
+        {
+          "id": "R17-01",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"Who's the author of X and when did it come out\" not understood",
+          "fix": "Author-of phrasing and a trailing \"and when ...\" clause are recognised.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-02",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "A short shelf name (\"comfort\") did not find \"Comfort Reads\"; a garbled clause was made into a shelf",
+          "fix": "A name that fits exactly one shelf finds it; a garbled name asks instead of creating a shelf.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-03",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"Make a new shelf called summer tbr\" lost \"tbr\"",
+          "fix": "The name as typed is kept.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-04",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "A title one letter off a held book was added as a new book",
+          "fix": "It says the book is already held and asks for the author if a different book was meant.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-05",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "One unsupported part (log a session) cost the rest of the message",
+          "fix": "The session clause is split off; the rest runs, with a note.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-06",
+          "area": "assistant_chat",
+          "severity": "polish",
+          "title": "Typos of \"summarize\" not understood",
+          "fix": "Typo fixes added.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-07",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "Assistant quoted a catalogue page count that contradicted the book's own record",
+          "fix": "The owned book's own pages are used.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-08",
+          "area": "assistant_chat",
+          "severity": "polish",
+          "title": "Recommendations list and model text ran together",
+          "fix": "A blank line now separates them.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-09",
+          "area": "book_page_and_details",
+          "severity": "major",
+          "title": "Year, pages and genres inconsistent between searches and the page",
+          "fix": "Earliest year across entries, Open Library page count first, up to five genres from all entries.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-10",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "\"More in the series\" lists duplicates and junk",
+          "fix": "Each title once, held copies first, at most eight.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-11",
+          "area": "book_page_and_details",
+          "severity": "polish",
+          "title": "Marketing blurbs as synopsis",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R17-12",
+          "area": "speed_reliability",
+          "severity": "major",
+          "title": "Searches for books the main catalogue lacks took 10-14 s",
+          "fix": "The three fallback catalogues are asked together instead of one after another.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-13",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "\"Unknown author\" duplicates beat the real entry",
+          "fix": "An entry with no author loses to the same book with one.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-14",
+          "area": "tracking_journal_statistics",
+          "severity": "minor",
+          "title": "A \"Done\" popup after logging or editing a session",
+          "fix": "Replaced by a short confirmation toast.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-17",
+          "area": "notes_highlights_reviews",
+          "severity": "minor",
+          "title": "Quote and note cues look too alike",
+          "fix": "A note is a thick dotted underline, a quote a double underline.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-20",
+          "area": "look_and_feel",
+          "severity": "minor",
+          "title": "Dialogs open under the assistant panel",
+          "fix": "Dialogs sit above it.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-21",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Title sort puts \"The ...\" under T",
+          "fix": "Leading articles are ignored when sorting by title.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-22",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "No way to shelve a book from its quick-action popup",
+          "fix": "The popup carries the shelf picker.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-23",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "Cover and spine upload slots overlap in Change cover",
+          "fix": "The two slots stack.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-first-impression",
+          "area": "first_impression_onboarding",
+          "severity": "minor",
+          "title": "Sign-in page does not say what Bunko is for",
+          "fix": "A plain one-line description under the tagline.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-speed",
+          "area": "speed_reliability",
+          "severity": "minor",
+          "title": "Spinner every time Shelves is revisited",
+          "fix": "Queries stay fresh for 20 s, then refresh quietly.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R17-stats",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "\"Not recorded\" label unclear in Statistics",
+          "fix": "Reads \"Language not set\" / \"Format not set\".",
+          "status": "Fixed"
+        }
+      ]
     }
   ]
 }

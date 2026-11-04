@@ -16,6 +16,7 @@ import { NotesPanel } from '../notes/NotesPanel';
 import { ReviewPanel } from '../reviews/ReviewPanel';
 import { BookSoundtrackPanel } from '../soundtrack/BookSoundtrackPanel';
 import { OfflineDownloadButton } from '../sync/OfflineDownloadButton';
+import { Toast } from '../../components/ui/Toast';
 import { LogSessionDialog } from '../journal/LogSessionDialog';
 import { AddEditionDialog } from './AddEditionDialog';
 import { BookCover } from './BookCover';
@@ -96,6 +97,7 @@ export function BookDetailPage() {
   const [attachTo, setAttachTo] = useState<{ editionId: string; format: 'EPUB' | 'PDF' } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [isEditingCover, setIsEditingCover] = useState(false);
 
   if (work.isLoading) return <PageSpinner />;
@@ -127,7 +129,7 @@ export function BookDetailPage() {
             {isEditingCover ? 'Done' : 'Change cover'}
           </button>
           {isEditingCover && (
-            <div className="mt-3 flex gap-3 rounded-md border border-paper-200 bg-paper-50 p-3">
+            <div className="mt-3 flex flex-col gap-4 rounded-md border border-paper-200 bg-paper-50 p-3">
               <CoverPhotoUpload
                 label="Cover photo"
                 url={data.coverImageUrl}
@@ -278,7 +280,8 @@ export function BookDetailPage() {
 
       {data.seriesName && <SeriesPanel seriesName={data.seriesName} siblings={data.seriesWorks} />}
 
-      {logging && <LogSessionDialog workId={data.id} onClose={() => setLogging(false)} />}
+      {logging && <LogSessionDialog workId={data.id} onSaved={setSavedNote} onClose={() => setLogging(false)} />}
+      {savedNote && <Toast message={savedNote} onDismiss={() => setSavedNote(null)} />}
 
       {attachTo && (
         <AddEditionDialog workId={data.id} attachTo={attachTo} onClose={() => setAttachTo(null)} onAdded={() => setAttachTo(null)} />

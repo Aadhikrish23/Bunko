@@ -122,13 +122,13 @@ export function StatisticsPage() {
               <BreakdownList
                 title="Languages"
                 entries={statistics.data.breakdowns.byLanguage}
-                formatLabel={(label) => (label ? languageLabel(label) : 'Not recorded')}
+                formatLabel={(label) => (label ? languageLabel(label) : 'Language not set')}
                 noneRecorded="None of your books has a language recorded yet."
               />
               <BreakdownList
                 title="Formats"
                 entries={statistics.data.breakdowns.byFormat}
-                formatLabel={(label) => (label ? (FORMAT_LABELS[label] ?? label) : 'Unknown')}
+                formatLabel={(label) => (label ? (FORMAT_LABELS[label] ?? label) : 'Format not set')}
               />
             </div>
           </section>

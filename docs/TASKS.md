@@ -1312,8 +1312,15 @@ Depends on: T-124
 - [x] Search by meaning only shows close matches (similarity at least 0.5 and near the best)
 - [x] Smaller: the sidebar name updates after saving a profile; signing in returns to the page asked for; the shelf sort is remembered; "Back to search" keeps the query; the chapters list is a styled panel over the page; the finish prompt is a small pill; a note shows as a dotted underline and a quote as a solid one
 
-### T-126 — Black-box round 17
+### T-126 — Black-box round 17 fixes (scores 7/6/5/9/7/7/7/6/8/6, overall 7)
 Depends on: T-125
+
+- [x] Assistant: "who's the author of X and when ...", short shelf names, a garbled clause never becomes a shelf, new-shelf names keep their shorthand, a title one letter off a held book is that book, one unsupported part (logging a session) no longer costs the rest of the message, typos of "summarize", owned books use their own page count, a blank line between a list and the model's text
+- [x] Catalogue search: the three fallback catalogues run together (10-14 s worst cases), an entry without an author loses to the same book with one; stored year is the earliest across entries, pages prefer Open Library, up to five genres
+- [x] Frontend: series list shows each title once (at most eight), logging/editing a session confirms with a toast, quotes are double-underlined and notes thick-dotted, dialogs sit above the assistant, title sort ignores leading articles, the book quick-action popup carries the shelf picker, cover/spine slots stack, sign-in says what Bunko is for, queries stay fresh for 20 s, clearer Statistics labels
+
+### T-127 — Black-box round 18
+Depends on: T-126
 
 - [ ] Run the next round; every module must score at least 8
 

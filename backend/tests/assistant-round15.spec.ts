@@ -63,6 +63,9 @@ test.describe('already owned', () => {
 import { isBookTalk } from '../src/modules/assistant/domains/books/conversation/bookTalk';
 import { parseCommands } from '../src/modules/assistant/domains/books/conversation/quickCommands';
 import { normalizeSlang } from '../src/modules/assistant/domains/books/conversation/normalize';
+import { matchShelf } from '../src/modules/assistant/domains/books/text/match';
+import { nearTypoOf } from '../src/modules/assistant/domains/books/actions/libraryTools';
+import { titlesAsked } from '../src/modules/assistant/domains/books/conversation/externalFacts';
 test.describe('shelves with status-like names, and several commands in one message (round 16)', () => {
   const titles = ['Piranesi', 'The Hobbit', 'Circe', 'Dune'];
   const shelves = ['Winter tbr', 'Comfort Reads'];
@@ -81,6 +84,33 @@ test.describe('shelves with status-like names, and several commands in one messa
   test('both halves of "dnf the hobbit and started circe", and both books of "finished dune and circe"', () => {
     expect(summary('dnf the hobbit and started circe')).toEqual(['SetStatus:the hobbit', 'SetStatus:circe']);
     expect(summary('finished dune and circe')).toEqual(['SetStatus:dune', 'SetStatus:circe']);
+  });
+});
+
+test.describe('round 17: short shelf names, near-typos, who\'s the author', () => {
+  const shelves = [{ name: 'Comfort Reads' }, { name: 'Sci-Fi' }, { name: 'Summer tbr' }, { name: 'Winter tbr' }];
+  test('a short shelf name finds the one shelf it is short for, and never guesses between two', () => {
+    expect(matchShelf('comfort', shelves)?.name).toBe('Comfort Reads');
+    expect(matchShelf('scifi', shelves)?.name).toBe('Sci-Fi');
+    expect(matchShelf('summer', shelves)?.name).toBe('Summer tbr');
+    expect(matchShelf('tbr', shelves)).toBeUndefined();
+    expect(matchShelf('rainy day', shelves)).toBeUndefined();
+  });
+
+  test('a title one letter off a held book is that book; a different book is not', () => {
+    const owned = [{ title: 'Dune' }, { title: 'Circe' }, { title: 'Piranesi' }];
+    expect(nearTypoOf('dunne', owned)?.title).toBe('Dune');
+    expect(nearTypoOf('dune', owned)).toBeUndefined();
+    expect(nearTypoOf('the hobbit', owned)).toBeUndefined();
+    expect(nearTypoOf('abc', owned)).toBeUndefined();
+  });
+
+  test('typos of "summarize" are fixed, and a book asked about after "who\'s the author of" is found', () => {
+    expect(normalizeSlang('sumarize this chapter pls')).toBe('summarize this chapter please');
+    expect(normalizeSlang('sumary of chapter 3')).toBe('summary of chapter 3');
+    expect(titlesAsked("whos the author of the way of kings and when did it come out")).toEqual(['the way of kings']);
+    expect(titlesAsked('who wrote the way of kings')).toEqual(['the way of kings']);
+    expect(titlesAsked('who is it')).toEqual([]);
   });
 });
 

@@ -35,10 +35,13 @@ function pageNumber(position: string | null): string {
 export function LogSessionDialog({
   workId,
   session,
+  onSaved,
   onClose,
 }: {
   workId?: string;
   session?: JournalEntry;
+  /** Told what was saved, so the page can confirm it without another popup. */
+  onSaved?: (message: string) => void;
   onClose: () => void;
 }) {
   const isEditing = Boolean(session);
@@ -63,7 +66,6 @@ export function LogSessionDialog({
   const [toPage, setToPage] = useState(initialToPage);
   const [reflection, setReflection] = useState(session?.reflection ?? '');
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
 
   const books = useMemo(() => {
     const items = works.data?.items ?? [];
@@ -92,7 +94,8 @@ export function LogSessionDialog({
           reflection: reflection.trim() || null,
         });
         const pages = fromPage && toPage ? `, pages ${fromPage}–${toPage}` : toPage ? `, up to page ${toPage}` : '';
-        setDone(`Updated ${mins} min of ${session.book.title}${pages}.`);
+        onSaved?.(`Updated ${mins} min of ${session.book.title}${pages}.`);
+        onClose();
         return;
       }
       if (!chosen) return;
@@ -113,21 +116,11 @@ export function LogSessionDialog({
         reflection: reflection.trim() || null,
       });
       const pages = fromPage && toPage ? `, pages ${fromPage}–${toPage}` : toPage ? `, up to page ${toPage}` : '';
-      setDone(`Logged ${mins} min of ${chosen.title}${pages}.`);
+      onSaved?.(`Logged ${mins} min of ${chosen.title}${pages}.`);
+      onClose();
     } catch (err) {
       setError(errorMessage(err, isEditing ? 'Could not update that session.' : 'Could not log that session.'));
     }
-  }
-
-  if (done) {
-    return (
-      <Modal title={isEditing ? 'Session updated' : 'Reading logged'} onClose={onClose}>
-        <p className="text-sm text-paper-800">{done}</p>
-        <div className="mt-4 flex justify-end">
-          <Button onClick={onClose}>Done</Button>
-        </div>
-      </Modal>
-    );
   }
 
   return (

@@ -12,9 +12,25 @@ import { BookCover } from './BookCover';
 // series returns inconsistent, unlinked duplicate entries, not clean
 // parts), so this is built on Bunko's own Series grouping instead: once
 // two books share a seriesName, each one's page lists the others here.
-export function SeriesPanel({ seriesName, siblings }: { seriesName: string; siblings: SeriesSibling[] }) {
+const MAX_SIBLINGS = 8;
+
+// The catalogue lists one book under several entries; show each title once (the copy already held wins), a few at a time.
+function distinctSiblings(siblings: SeriesSibling[]): SeriesSibling[] {
+  const byTitle = new Map<string, SeriesSibling>();
+  for (const sibling of siblings) {
+    const key = sibling.title.toLowerCase().replace(/[^p{L}p{N}]+/gu, ' ').trim();
+    const kept = byTitle.get(key);
+    if (!kept || (!kept.inLibrary && sibling.inLibrary)) byTitle.set(key, sibling);
+  }
+  return [...byTitle.values()]
+    .sort((a, b) => Number(b.inLibrary) - Number(a.inLibrary))
+    .slice(0, MAX_SIBLINGS);
+}
+
+export function SeriesPanel({ seriesName, siblings: allSiblings }: { seriesName: string; siblings: SeriesSibling[] }) {
   const navigate = useNavigate();
   const createWork = useCreateWork();
+  const siblings = distinctSiblings(allSiblings);
 
   if (siblings.length === 0) return null;
 

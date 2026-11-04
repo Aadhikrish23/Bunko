@@ -12,6 +12,7 @@ import { SessionConflict } from './SessionConflict';
 import { AddEditionDialog } from './AddEditionDialog';
 import { BookCover } from './BookCover';
 import { ContinueReadingButton } from './ContinueReadingButton';
+import { ShelfAssignmentPanel } from './ShelfAssignmentPanel';
 import { StatusBadge } from './StatusBadge';
 
 interface BookQuickActionModalProps {
@@ -114,6 +115,11 @@ export function BookQuickActionModal({ workId, onClose }: BookQuickActionModalPr
                   isLoading={pauseActiveSession.isPending || startSession.isPending}
                 />
               )}
+
+              <div>
+                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-paper-600">Shelf</p>
+                <ShelfAssignmentPanel workId={work.id} shelfIds={work.shelfIds} />
+              </div>
 
               <div className="mt-1 flex flex-col gap-2">
                 {digitalEdition && (

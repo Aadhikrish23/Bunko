@@ -60,9 +60,15 @@ export class AddToShelfTool extends BaseTool<ShelfMove, { title: string; workId:
     if (!own) return this.failure("That book isn't in your library.");
     const name = cleanShelfName(input.collectionName || '');
     if (!name) return this.failure(`Which shelf should ${own.work.title} go on?`);
-    let shelf = matchShelf(name, await loadShelves(context.userId));
+    const shelves = await loadShelves(context.userId);
+    let shelf = matchShelf(name, shelves);
     let created = false;
     if (!shelf) {
+      // A garbled name (a whole clause read as a shelf) is not a shelf to create: ask instead of making a mess.
+      if (name.length > 40 || /\b(?:and|then|also)\b.*\b(?:on|to|in)\b/i.test(name)) {
+        const names = shelves.map((s) => `"${s.name}"`).join(', ');
+        return this.failure(`I'm not sure which shelf you mean for ${own.work.title}.${names ? ` Your shelves are ${names}.` : ''} Say "make a new shelf called ..." if you want a new one.`);
+      }
       shelf = await createShelf(context.userId, { name });
       created = true;
     }

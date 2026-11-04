@@ -13,7 +13,7 @@ const ASKED_ABOUT: RegExp[] = [
   /\bwhat(?:'s| is| are)\s+(.+?)\s+about\b/i,
   /\b(?:is|was|are)\s+(.+?)\s+(?:worth|good|any good|a good read|hard|long|slow|dark|sad|funny|scary|heavy|difficult)\b/i,
   /\bshould i (?:read|start|try)\s+(.+?)\s*(?:\s(?:or|next|first|before|after|if)\b|[?.!,]|$)/i,
-  /\bwho (?:wrote|is the author of|are the characters in)\s+(.+?)\s*(?:[?.!,]|$)/i,
+  /\bwho(?:'?s| is)?\s+(?:the\s+)?(?:author of|writer of|wrote|written by|are the characters in)\s+(.+?)\s*(?:[?.!,]|$)/i,
   /\bwhen (?:was|did)\s+(.+?)\s+(?:publish|written|come out|released)/i,
   /\b(?:books?|something|anything|novels?)?\s*(?:like|similar to)\s+(.+?)\s*(?:[?.!,]|$)/i,
   /\bsummar(?:y|ize|ise)(?: of)?\s+(.+?)\s*(?:[?.!,]|$)/i,
@@ -25,7 +25,9 @@ const NOT_A_BOOK =
   /^(?:it|this|that|this one|that one|this book|that book|the book|one|something|anything|more|them|these|those|him|her|there|next|first|now|today|tonight|later|again|soon|my (?:list|library|shelf)|(?:a|any|the) (?:book|novel|story)s?)$/i;
 
 function cleanTitle(raw: string): string | null {
+  // "the way of kings and when did it come out": the title stops where the next question starts.
   const title = raw
+    .replace(/\s+and\s+(?:when|who|what|how|where|why|is|was|did|does|do|can)\b.*$/i, '')
     .replace(/^["“'‘]+|["”'’]+$/g, '')
     .replace(/^(?:the (?:book|novel)\s+)/i, '')
     .replace(/\s+(?:book|novel)$/i, '')
@@ -67,14 +69,14 @@ export function bestCandidate(title: string, candidates: MetadataCandidate[]): M
 const BLURB_CHARS = 450;
 
 /** One line of facts, only what the catalogue actually gives: nothing is filled in. */
-export function describeCandidate(c: MetadataCandidate): string {
+export function describeCandidate(c: MetadataCandidate, options: { pages?: boolean } = {}): string {
   const parts = [
     c.authors.length ? `by ${c.authors.slice(0, 3).join(', ')}` : null,
     c.firstPublishYear ? `first published ${c.firstPublishYear}` : null,
     c.originalLanguage ? `originally in ${c.originalLanguage}` : null,
     c.seriesName ? `part of the ${c.seriesName} series` : null,
     c.partsCount ? `${c.partsCount} parts` : null,
-    c.pageCount ? `${c.pageCount} pages` : null,
+    c.pageCount && options.pages !== false ? `${c.pageCount} pages` : null,
     c.publisher ? `published by ${c.publisher}` : null,
     c.genres && c.genres.length > 0 ? `genres: ${c.genres.slice(0, 4).join(', ')}` : null,
   ].filter(Boolean);
@@ -89,8 +91,8 @@ const LOOKUP_TIMEOUT_MS = 8_000;
 const cache = new Map<string, { at: number; line: string | null }>();
 const CACHE_MS = 60 * 60 * 1000;
 
-async function lookUp(title: string): Promise<string | null> {
-  const key = title.toLowerCase();
+async function lookUp(title: string, withPages: boolean): Promise<string | null> {
+  const key = `${title.toLowerCase()}|${withPages ? 'p' : 'np'}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.line;
   let line: string | null = null;
@@ -100,7 +102,7 @@ async function lookUp(title: string): Promise<string | null> {
       new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), LOOKUP_TIMEOUT_MS)),
     ]);
     const best = bestCandidate(title, results);
-    line = best ? describeCandidate(best) : null;
+    line = best ? describeCandidate(best, { pages: withPages }) : null;
     // Only a real answer is remembered: a timeout or an outage shouldn't hide the book for an hour.
     if (line || results.length > 0) cache.set(key, { at: Date.now(), line });
   } catch (error) {
@@ -110,7 +112,7 @@ async function lookUp(title: string): Promise<string | null> {
 }
 
 /** Catalogue facts for up to two of the books a question names; empty when nothing matched or the catalogues were slow. */
-export async function externalFactsFor(titles: string[]): Promise<string | undefined> {
-  const lines = (await Promise.all(titles.slice(0, 2).map(lookUp))).filter((l): l is string => l !== null);
+export async function externalFactsFor(titles: string[], ownedTitles: string[] = []): Promise<string | undefined> {
+  const lines = (await Promise.all(titles.slice(0, 2).map((t) => lookUp(t, !ownedTitles.includes(t))))).filter((l): l is string => l !== null);
   return lines.length ? lines.join('\n') : undefined;
 }

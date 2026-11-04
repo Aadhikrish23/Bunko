@@ -3,7 +3,7 @@ import type { Exchange } from '../../../conversation/RecentExchanges';
 // What readers type, made plain before anything reads it: common typos, chat shorthand, and
 // "the second one" right after the assistant listed books.
 
-const REPLACEMENTS: [RegExp, string][] = [
+const REPLACEMENTS: [RegExp, string | ((match: string) => string)][] = [
   [/\b(finsihed|finshed|fnished|finised|fineshed|finsished)\b/gi, 'finished'],
   [/\b(finsih|finsh|finis)\b/gi, 'finish'],
   [/\b(readign|reaidng|raeding|redaing)\b/gi, 'reading'],
@@ -12,6 +12,7 @@ const REPLACEMENTS: [RegExp, string][] = [
   [/\b(shlef|shlef|shefl)\b/gi, 'shelf'],
   [/\b(bok|boook)\b/gi, 'book'],
   [/\b(recomend|reccomend|recommed|reccommend)\b/gi, 'recommend'],
+  [/\b(sumarize|sumarise|summerize|summarise|sumarry|sumary|summery|summarry)\b/gi, (m: string) => (/y$/i.test(m) ? 'summary' : 'summarize')],
   [/\bdnf'?d\b/gi, 'dnf'],
   [/\btbr\b/gi, 'want to read list'],
   [/\b(pls|plz|plez)\b/gi, 'please'],
@@ -29,7 +30,7 @@ const REPLACEMENTS: [RegExp, string][] = [
 /** `keep`: words to leave as typed (the words of a shelf's name: "Winter tbr" is not "Winter want to read list"). */
 export function normalizeSlang(message: string, keep: ReadonlySet<string> = new Set()): string {
   let out = message;
-  for (const [pattern, replacement] of REPLACEMENTS) out = out.replace(pattern, (match) => (keep.has(match.toLowerCase()) ? match : replacement));
+  for (const [pattern, replacement] of REPLACEMENTS) out = out.replace(pattern, (match) => (keep.has(match.toLowerCase()) ? match : typeof replacement === 'function' ? replacement(match) : replacement));
   // "want to read list list" after "tbr list".
   return out.replace(/\bwant to read list list\b/gi, 'want to read list');
 }
