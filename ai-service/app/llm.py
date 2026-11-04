@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 JSON_READ_TIMEOUT = 50.0
 # Chapter translation segments are longer and get more room.
 TEXT_READ_TIMEOUT = 110.0
+TRANSLATION_READ_TIMEOUT = 60.0
 UNUSABLE_MODEL_SECONDS = 3600.0
 
 _JSON_INSTRUCTIONS = (
@@ -58,9 +59,11 @@ class _TryNextModel(Exception):
 
 
 class Llm:
-    def __init__(self, client: httpx.Client | None, models: list[str]) -> None:
+    def __init__(self, client: httpx.Client | None, models: list[str], translation_models: list[str] | None = None) -> None:
         self._client = client
         self._models = list(models)
+        # Translation tries these first, then everything else.
+        self._translation_models = list(dict.fromkeys([*(translation_models or []), *self._models]))
         # The primary model's name, used for display (e.g. a translation's
         # stored `model` field) -- not necessarily which model answered.
         self.model = self._models[0] if self._models else ""
@@ -89,13 +92,28 @@ class Llm:
             raise LlmFailed("The response was not valid JSON")
         return parsed
 
-    def generate_text(self, *, system: str, prompt: str, max_tokens: int = 32_000) -> str:
+    def generate_text(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        max_tokens: int = 32_000,
+        timeout: float = TEXT_READ_TIMEOUT,
+        translation: bool = False,
+    ) -> str:
         """Long plain-text output (chapter translation, T-107)."""
         client = self._require_client()
         messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
-        return self._complete(client, messages, max_tokens, TEXT_READ_TIMEOUT)
+        return self._complete(client, messages, max_tokens, timeout, self._translation_models if translation else None)
 
-    def _complete(self, client: httpx.Client, messages: list[dict[str, str]], max_tokens: int, timeout: float) -> str:
+    def _complete(
+        self,
+        client: httpx.Client,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        timeout: float,
+        models: list[str] | None = None,
+    ) -> str:
         # Each hosted model is independently available on NVIDIA's shared endpoint
         # (one can 404 "not found for account" while another answers fine), so a
         # per-model failure tries the next one -- same intent as the Express API's
@@ -103,8 +121,9 @@ class Llm:
         # (no persistent unhealthy-model cooldown).
         last_error: Exception | None = None
         now = time.monotonic()
-        usable = [m for m in self._models if self._unusable_until.get(m, 0.0) <= now]
-        for model in usable or self._models:
+        candidates = models or self._models
+        usable = [m for m in candidates if self._unusable_until.get(m, 0.0) <= now]
+        for model in usable or candidates:
             try:
                 return self._complete_one(client, model, messages, max_tokens, timeout)
             except _TryNextModel as err:
@@ -186,4 +205,4 @@ def get_llm() -> Llm:
         base_url=settings.nvidia_base_url,
         headers={"Authorization": f"Bearer {settings.nvidia_api_key}", "Content-Type": "application/json"},
     )
-    return Llm(client, models)
+    return Llm(client, models, list(settings.nvidia_translation_models))

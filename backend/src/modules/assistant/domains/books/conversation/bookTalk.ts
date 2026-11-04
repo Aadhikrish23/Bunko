@@ -10,9 +10,9 @@ import { listJoin } from '../text/match';
 // reading?", "summarize chapter 1". These get an answer, never a library search or a change --
 // the planner once read "Chapter 1" as a title and replied "Nothing in your library matches".
 
-/** Words that ask about a book itself. */
+/** Words that ask about a book itself. ("Who wrote X" is a fact the library holds, so the library answers it.) */
 const BOOK_TALK =
-  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what do you (?:know|think)|summar(?:y|ize|ise)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|who (?:wrote|is the author|are the characters)|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
+  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what do you (?:know|think)|summar(?:y|ize|ise)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
 
 /** Questions about the reader's own records, which the library answers (or the planner handles). */
 const ABOUT_MY_LIBRARY =
@@ -51,7 +51,9 @@ export async function chapterSummaryReply(userId: string, book: BookRecord, chap
   try {
     const result = await summarizeChapter(userId, book._id, chapter);
     const note = result.partial ? ' (It’s a long chapter, so this is from its first part.)' : '';
-    return `Here’s ${result.chapterLabel} of ${book.title}, summarized by AI:\n\n${result.summary}${note}`;
+    // A chapter titled only by its name still says which number was asked for.
+    const label = /^(?:chapter|ch\.?)\s*\d/i.test(result.chapterLabel) ? result.chapterLabel : `Chapter ${chapter}, “${result.chapterLabel}”`;
+    return `Here’s ${label} of ${book.title}, summarized by AI:\n\n${result.summary}${note}`;
   } catch (error) {
     if (error instanceof AppError) return error.message;
     logger.error({ err: error }, 'Chapter summary failed');

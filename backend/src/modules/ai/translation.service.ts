@@ -14,8 +14,8 @@ import { joinSegments, segmentText } from './segment-text';
 import { languageName } from './translation-languages';
 import { enqueueTranslation } from './translation.worker';
 
-// A page or selection is a few segments at most; a request that hasn't answered in two minutes won't.
-const PASSAGE_TIMEOUT_MS = 120_000;
+// A page or selection is a few segments at most; ai-service gives up on a model after a minute and tries the next.
+const PASSAGE_TIMEOUT_MS = 210_000;
 
 // Chapter translation (SRS §20.5, T-090). Each translation belongs to the
 // user who asked for it and is never served to anyone else, even for the

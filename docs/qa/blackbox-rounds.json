@@ -3147,6 +3147,291 @@
           "status": "Not fixed (backlog)"
         }
       ]
+    },
+    {
+      "round": 14,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. Fresh seeded account with one readable EPUB. Phase 15: single bookcase, library search box, one reader with floating panels, page/selection translation, assistant book questions and chapter summaries.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 8,
+          "reason": "Warm wooden bookcase on open; AI toggles hard to read on/off (fixed)."
+        },
+        "library_adding_finding_books": {
+          "score": 6,
+          "reason": "Search box clear and add dialog good; catalogue search slow, typo missed (partly fixed)."
+        },
+        "book_page_and_details": {
+          "score": 7,
+          "reason": "Clean page; no summary, cover differs from the shelf."
+        },
+        "reading_experience": {
+          "score": 8,
+          "reason": "One lovely reading view, page-only themes, draggable panel, corner drag works; Tamil translation failed (fixed)."
+        },
+        "tracking_journal_statistics": {
+          "score": 7,
+          "reason": "Session end, journal and stats tidy; page estimate looks low."
+        },
+        "shelves_organizing": {
+          "score": 7,
+          "reason": "One case reads well; drag could not be tried with the tool; no undo on remove (fixed)."
+        },
+        "notes_highlights_reviews": {
+          "score": 7,
+          "reason": "Highlight, note and quote work; popup covered text, dark selection invisible (fixed)."
+        },
+        "assistant_chat": {
+          "score": 8,
+          "reason": "Understood almost everything, honest, accurate chapter summary; \"it\" on a page and curt opinions (fixed)."
+        },
+        "look_and_feel": {
+          "score": 8,
+          "reason": "Crafted for readers; spine view cluttered on phone."
+        },
+        "speed_reliability": {
+          "score": 5,
+          "reason": "Catalogue search 10-18 s and a Tamil translation that hung (both addressed; upstream search latency remains)."
+        },
+        "overall": {
+          "score": 7,
+          "reason": "Charming and mostly solid; AI latency was the main gap."
+        }
+      },
+      "verifications": {
+        "1_search_box": "PASS (slow catalogue, typo miss: fixed)",
+        "2_one_bookcase": "PASS",
+        "3_unshelved_and_drag": "PARTIAL (tool could not drag; developer check of drag, move note and Undo: PASS)",
+        "4_no_per_shelf_button": "PASS",
+        "5_new_shelf": "PASS",
+        "6_one_reader": "PASS",
+        "7_appearance_panel_and_theme": "PASS",
+        "8_page_turning": "PASS",
+        "9_translate": "PARTIAL (French PASS 4-5 s; Tamil failed: fixed, 1.5 s live)",
+        "10_reader_assistant_button": "PASS",
+        "11_assistant": "PASS with polish issues (fixed)"
+      },
+      "praise": [
+        "The reader: paper-like two-page spread, themes that colour only the page, a draggable Appearance panel that remembers where it was left, and corner drag/keyboard/arrow turning without stray selection.",
+        "The assistant is honest and grounded: accurate chapter summary, polite refusals when there is no digital copy or no such chapter, personalised recommendations, typo-tolerant commands and a working undo.",
+        "The wooden single bookcase, serif headings and spines feel made by people who love books; the session-end screen flows into a neat journal entry."
+      ],
+      "issues": [
+        {
+          "id": "R14-01",
+          "area": "reading_experience",
+          "severity": "major",
+          "title": "Tamil page translation hangs for minutes, then fails",
+          "root_cause": "The general primary model is slow on non-Latin scripts and ai-service waited up to 110 s per model, twice, before the Express request gave up.",
+          "fix": "Translation now tries two faster, stronger models first (about 1.5 s for Tamil, measured live), waits 60 s per model, and the reader shows \"can take longer\" with a Cancel after 12 s.",
+          "files": [
+            "ai-service/app/llm.py",
+            "ai-service/app/config.py",
+            "frontend/src/features/ai/TranslatePanel.tsx",
+            "frontend/src/features/reader/TextSelectionToolbar.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-02",
+          "area": "reading_experience",
+          "severity": "major",
+          "title": "Tamil translation output garbled (stray scripts, English left in)",
+          "root_cause": "The primary model mixes scripts on Tamil; nothing checked the output.",
+          "fix": "Same faster models (clean Tamil), plus ai-service rejects a translation with stray scripts or mostly Latin letters for a non-Latin target, retries once, then fails honestly. Tests added.",
+          "files": [
+            "ai-service/app/features.py",
+            "ai-service/tests/test_llm_and_api.py"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-03",
+          "area": "library_adding_finding_books",
+          "severity": "major",
+          "title": "Catalogue search takes 10-18 s with only a spinner",
+          "root_cause": "The provider waterfall asked Open Library only after the franchise check finished, and the box showed a bare spinner.",
+          "fix": "Open Library now starts alongside the franchise check (a search is ~4-6 s now), and the box says \"Searching the catalogues…\" and, after 4 s, \"Still searching… this can take a few seconds\". Upstream speed itself is not in our control.",
+          "files": [
+            "backend/src/modules/metadata/metadata.service.ts",
+            "frontend/src/features/shelves/LibrarySearchBox.tsx"
+          ],
+          "status": "Partly fixed (progress and parallel start; upstream latency remains)"
+        },
+        {
+          "id": "R14-04",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "A typo (\"piranesy\") does not find the owned book",
+          "root_cause": "The box matched exact substrings only.",
+          "fix": "Typo-tolerant matching on title and author (new fuzzy-match helper, unit tests).",
+          "files": [
+            "frontend/src/lib/fuzzy-match.ts",
+            "frontend/src/lib/fuzzy-match.spec.ts",
+            "frontend/src/features/shelves/LibrarySearchBox.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-05",
+          "area": "shelves_organizing",
+          "severity": "major",
+          "title": "Could not complete drag between rows",
+          "root_cause": "Not reproduced as a product bug: dispatching the drag events the way a browser does moved the book (3 to 2 in Unshelved, 2 to 3 in the shelf), showed \"Moved ... Undo\", and Undo put it back. The tester's synthetic mouse drag does not fire native drag events.",
+          "fix": "None needed; covered by manual verification. A drop target hint (\"Drop here to move it to ...\") shows while dragging.",
+          "files": [],
+          "status": "Not a bug (tooling limit)"
+        },
+        {
+          "id": "R14-06",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Removing a book from a shelf (x) gives no note or Undo",
+          "root_cause": "The x button called the plain remove mutation.",
+          "fix": "It now goes through the same move path: \"Moved X to Unshelved. Undo\".",
+          "files": [
+            "frontend/src/features/shelves/ShelvesPage.tsx"
+          ],
+          "status": "Fixed (the permanent x on touch spines remains: backlog)"
+        },
+        {
+          "id": "R14-07",
+          "area": "shelves_organizing",
+          "severity": "polish",
+          "title": "New Shelf at the top; empty rows as tall as full ones",
+          "root_cause": "New Shelf location was accepted by the product owner; empty rows reused the full rack height.",
+          "fix": "Empty rows are now short.",
+          "files": [
+            "frontend/src/features/shelves/ShelfRow.tsx"
+          ],
+          "status": "Fixed (empty row height); New Shelf position unchanged by decision"
+        },
+        {
+          "id": "R14-08",
+          "area": "notes_highlights_reviews",
+          "severity": "minor",
+          "title": "Selection popup covers the selected text; selection invisible in Dark/Charcoal",
+          "root_cause": "The popup was placed a fixed 60 px above the top edge and the page had no selection colour of its own.",
+          "fix": "The popup is measured and placed clear above the selection (below it when there is no room); selections get a visible colour on every theme.",
+          "files": [
+            "frontend/src/features/reader/TextSelectionToolbar.tsx",
+            "frontend/src/features/reader/FlowReaderPage.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-09",
+          "area": "notes_highlights_reviews",
+          "severity": "minor",
+          "title": "No popup if the drag ends outside the page",
+          "root_cause": "The mouseup listener was on the page container.",
+          "fix": "A document-level mouseup now takes the selection wherever the drag ends (not inside the popup itself).",
+          "files": [
+            "frontend/src/features/reader/FlowReaderPage.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-10",
+          "area": "notes_highlights_reviews",
+          "severity": "polish",
+          "title": "Margin note box not auto-focused",
+          "root_cause": "No autoFocus.",
+          "fix": "The box takes focus when opened.",
+          "files": [
+            "frontend/src/features/reader/AnnotationsDrawer.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-11",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"it\" means the previous book, not the book page you are on",
+          "root_cause": "The conversation memory outranked the page.",
+          "fix": "On a book page \"it\"/\"this\" is that book.",
+          "files": [
+            "backend/src/modules/assistant/domains/books/pipeline/preRoute.ts"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-12",
+          "area": "assistant_chat",
+          "severity": "polish",
+          "title": "Curt answers (\"I can't give opinions\"); chapter label; publisher as author",
+          "root_cause": "Opinion questions were caught by the library-records path before the model; the chapter intro used the chapter's name only; the sample book's author is a publisher in the data.",
+          "fix": "Questions about a book are answered before the records path; the summary intro now says \"Chapter 1, “Name”\". \"Who wrote X\" stays a library fact (the data holds a publisher for the sample book).",
+          "files": [
+            "backend/src/modules/assistant/domains/books/pipeline/preRoute.ts",
+            "backend/src/modules/assistant/domains/books/conversation/bookTalk.ts"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-13",
+          "area": "first_impression_onboarding",
+          "severity": "minor",
+          "title": "AI permission toggles look alike on/off",
+          "root_cause": "Off was pale on pale and the knob clipped.",
+          "fix": "Visible border, grey knob, and an On/Off label.",
+          "files": [
+            "frontend/src/features/ai/AiSettingsCard.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R14-14",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Assistant button over the page-curl corner; panels cover the book",
+          "root_cause": "The reader has little free space.",
+          "fix": "Kept bottom right as requested, smaller in the reader; panels stay draggable. Not changed further.",
+          "files": [],
+          "status": "Not fixed (design trade-off)"
+        },
+        {
+          "id": "R14-15",
+          "area": "book_page_and_details",
+          "severity": "polish",
+          "title": "Cover differs between shelf spine and book page for a book with no cover",
+          "root_cause": "Spine art vs. placeholder cover.",
+          "fix": "Not changed.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R14-16",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "\"Pages read 1\" after six pages; count covered by the button",
+          "root_cause": "EPUB pages are estimated.",
+          "fix": "Not changed.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R14-17",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Two theme chips look selected at once",
+          "root_cause": "Not reproduced in code review.",
+          "fix": "Not changed.",
+          "files": [],
+          "status": "Not reproduced"
+        },
+        {
+          "id": "R14-18",
+          "area": "notes_highlights_reviews",
+          "severity": "polish",
+          "title": "Selection translation of a short phrase mistranslated",
+          "root_cause": "Model quality on very short, out-of-context text; the faster models now used are better.",
+          "fix": "Not changed.",
+          "files": [],
+          "status": "Inherent (model)"
+        }
+      ]
     }
   ]
 }

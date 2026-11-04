@@ -19,6 +19,9 @@ class Settings:
     nvidia_api_key: str | None
     nvidia_model: str
     nvidia_fallback_models: tuple[str, ...]
+    # Tried first for translation: measured faster and far better on Tamil and other Indic scripts
+    # than the general-purpose primary model.
+    nvidia_translation_models: tuple[str, ...]
     nvidia_base_url: str
     embedding_model: str
 
@@ -50,6 +53,14 @@ def get_settings() -> Settings:
         nvidia_fallback_models=tuple(
             m.strip()
             for m in (os.environ.get("NVIDIA_FALLBACK_MODELS") or "openai/gpt-oss-20b").split(",")
+            if m.strip()
+        ),
+        nvidia_translation_models=tuple(
+            m.strip()
+            for m in (
+                os.environ.get("NVIDIA_TRANSLATION_MODELS")
+                or "nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3-ultra-550b-a55b"
+            ).split(",")
             if m.strip()
         ),
         nvidia_base_url=os.environ.get("NVIDIA_BASE_URL") or "https://integrate.api.nvidia.com/v1",

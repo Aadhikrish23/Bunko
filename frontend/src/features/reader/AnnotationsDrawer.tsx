@@ -296,6 +296,7 @@ export function AnnotationsDrawer({
                   {isEditing && (
                     <div className="mt-2 flex flex-col gap-1.5">
                       <textarea
+                        autoFocus
                         value={editNoteText}
                         onChange={(e) => setEditNoteText(e.target.value)}
                         placeholder="Write your note..."

@@ -1323,6 +1323,17 @@ async function translateQuery(query: string, targetLang?: string): Promise<strin
 }
 
 async function executeWaterfallSearch(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  // With no paid provider configured, Open Library is the answer for almost every search, so it
+  // starts now, alongside the franchise check below, instead of waiting for it (a search was
+  // spending several seconds on that check before Open Library was even asked).
+  const openLibraryEarly =
+    !env.GOOGLE_BOOKS_API_KEY && !env.HARDCOVER_API_KEY
+      ? searchOpenLibrary(trimmed, targetLang).then(
+          (candidates) => ({ candidates }),
+          (err: unknown) => ({ err }),
+        )
+      : null;
+
   // Tier 0: Universe / franchise check (e.g. "grishaverse", "camp half-blood", etc.)
   try {
     const universeCandidates = await searchUniverseWorks(trimmed);
@@ -1370,7 +1381,14 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string): Pro
 
   // Tier 3: Open Library (primary free, zero-config provider)
   try {
-    const olCandidates = await searchOpenLibrary(trimmed, targetLang);
+    let olCandidates: MetadataCandidate[];
+    if (openLibraryEarly) {
+      const early = await openLibraryEarly;
+      if ('err' in early) throw early.err;
+      olCandidates = early.candidates;
+    } else {
+      olCandidates = await searchOpenLibrary(trimmed, targetLang);
+    }
     if (olCandidates.length > 0) {
       return enrichMissingCovers(olCandidates);
     }

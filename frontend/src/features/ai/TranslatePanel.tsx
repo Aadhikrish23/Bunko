@@ -7,6 +7,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { useAiStatus, useRequestTranslation, useTranslatePages } from '../../lib/api/ai';
 import type { ChapterTranslation } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
+import { useElapsedFlag } from '../../lib/use-elapsed-flag';
 import { chapterTranslationState, isRtl, progressLabel } from './translation-view';
 
 interface TranslatePanelProps {
@@ -41,6 +42,7 @@ export function TranslatePanel({
   const request = useRequestTranslation(editionId);
   const passage = useTranslatePages(editionId);
   const state = chapterTranslationState(translations, chapter?.structuralId ?? null);
+  const slow = useElapsedFlag(passage.isPending, 12_000);
 
   // A translation belongs to the page it was made for; turning the page (or changing language) clears it.
   const resetPassage = passage.reset;
@@ -116,6 +118,14 @@ export function TranslatePanel({
                 {passage.isPending && (
                   <p className="flex items-center gap-2 text-xs text-paper-700" role="status">
                     <Spinner className="h-3.5 w-3.5" /> Translating this page…
+                  </p>
+                )}
+                {passage.isPending && slow && (
+                  <p className="mt-1 text-xs text-paper-600">
+                    {languageName} can take longer than other languages.{' '}
+                    <button type="button" onClick={() => passage.reset()} className="font-medium text-moss-700 underline">
+                      Cancel
+                    </button>
                   </p>
                 )}
                 {passage.data && (

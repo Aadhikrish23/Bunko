@@ -500,7 +500,7 @@ export function ShelvesPage() {
             onDragEndWork={() => setDrag(null)}
             onMoveWork={moveWork}
             onOpen={openBook}
-            onRemove={(workId) => removeFromShelf.mutate({ shelfId: shelf.id, workId })}
+            onRemove={(workId) => void moveWork({ workId, fromShelfId: shelf.id }, null)}
             onDeleteShelf={() => setDeleteShelfTarget({ id: shelf.id, name: shelf.name })}
           />
         ))}

@@ -35,11 +35,12 @@ function Toggle({
         onClick={() => onChange(!checked)}
         className="focus-visible:focus-ring flex min-h-[44px] shrink-0 items-center rounded-full disabled:opacity-50"
       >
-        <span className={`relative h-6 w-11 rounded-full transition-colors ${checked ? 'bg-moss-600' : 'bg-paper-300'}`}>
+        <span className={`relative flex h-6 w-11 items-center rounded-full border transition-colors ${checked ? 'border-moss-700 bg-moss-600' : 'border-paper-400 bg-paper-200'}`}>
           <span
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-paper-50 shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`}
+            className={`absolute top-0.5 h-4 w-4 rounded-full shadow transition-transform ${checked ? 'translate-x-[1.35rem] bg-paper-50' : 'translate-x-0.5 bg-paper-500'}`}
           />
         </span>
+        <span className={`ml-2 w-6 text-xs font-semibold ${checked ? 'text-moss-800' : 'text-paper-600'}`}>{checked ? 'On' : 'Off'}</span>
       </button>
     </div>
   );

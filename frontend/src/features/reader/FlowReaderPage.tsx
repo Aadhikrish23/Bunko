@@ -260,7 +260,7 @@ export function FlowReaderPage() {
   const bookmarks = useBookmarks(editionId).data ?? [];
   const addBookmark = useAddBookmark(editionId);
   const removeBookmark = useRemoveBookmark(editionId);
-  const [activeSelection, setActiveSelection] = useState<{ text: string; x: number; y: number; position: string } | null>(
+  const [activeSelection, setActiveSelection] = useState<{ text: string; x: number; y: number; bottom: number; position: string } | null>(
     null
   );
   const [endedSession, setEndedSession] = useState<{ durationSeconds: number | null; endPosition?: string } | null>(null);
@@ -898,7 +898,19 @@ export function FlowReaderPage() {
     );
   }
 
-  function handleMouseUp() {
+  // A drag can end anywhere (below the page, over the counter); the selection is the page's all the same.
+  const mouseUpRef = useRef<(event: MouseEvent) => void>(() => undefined);
+  useEffect(() => {
+    function onMouseUp(event: MouseEvent) {
+      mouseUpRef.current(event);
+    }
+    document.addEventListener('mouseup', onMouseUp);
+    return () => document.removeEventListener('mouseup', onMouseUp);
+  }, []);
+
+  function handleMouseUp(event?: MouseEvent) {
+    // Working inside the popup (its own text, its translation) isn't a new selection.
+    if (event?.target instanceof Element && event.target.closest('[data-selection-toolbar]')) return;
     const selection = window.getSelection();
     const text = selection?.toString()?.trim();
     if (!selection || !text) return;
@@ -920,9 +932,12 @@ export function FlowReaderPage() {
       text,
       x: rect.left + rect.width / 2,
       y: rect.top,
+      bottom: rect.bottom,
       position,
     });
   }
+
+  mouseUpRef.current = handleMouseUp;
 
   // Swipe to turn on touch screens; the flipbook's own drag is off so text can be selected.
   function handleTouchStart(event: TouchEvent) {
@@ -1171,6 +1186,8 @@ export function FlowReaderPage() {
 
   return (
     <div style={{ backgroundColor: chrome.bg }} className="flex h-dvh select-none flex-col">
+      {/* Selected text has to show on every reading theme, dark ones included. */}
+      <style>{`.reader-pages ::selection { background: ${isDarkPage ? 'rgba(140, 170, 255, 0.5)' : 'rgba(70, 120, 200, 0.3)'}; color: ${theme.text}; }`}</style>
       <header
         style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
         className="flex items-center justify-between gap-1 border-b px-2 py-2 sm:px-4"
@@ -1495,6 +1512,7 @@ export function FlowReaderPage() {
           selectedText={activeSelection.text}
           x={activeSelection.x}
           y={activeSelection.y}
+          bottom={activeSelection.bottom}
           onSaveHighlight={handleSaveHighlight}
           onClose={() => setActiveSelection(null)}
           translation={
@@ -1574,9 +1592,8 @@ export function FlowReaderPage() {
         <div
           ref={scrollContainerRef}
           onScroll={handleScrollContainerScroll}
-          onMouseUp={handleMouseUp}
           style={{ backgroundColor: theme.bg, ...pageFilterStyle }}
-          className="flex-1 select-text overflow-y-auto"
+          className="reader-pages flex-1 select-text overflow-y-auto"
         >
           <div className="mx-auto max-w-2xl px-6 py-12 sm:px-10" style={{ color: theme.text }}>
             {displayChapters.map((chapter, chapterIndex) => {
@@ -1659,7 +1676,6 @@ export function FlowReaderPage() {
         </div>
       ) : (
         <div
-          onMouseUp={handleMouseUp}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           style={{ backgroundImage: 'radial-gradient(ellipse at center, rgba(0,0,0,0.06) 0%, transparent 70%)' }}
@@ -1723,7 +1739,7 @@ export function FlowReaderPage() {
                       padding: `${MARGIN_SIZE_FRACTION[settings.marginSize] * 100}%`,
                       ...pageFilterStyle,
                     }}
-                    className="flex h-full w-full flex-col overflow-hidden select-text"
+                    className="reader-pages flex h-full w-full flex-col overflow-hidden select-text"
                   >
                     {renderPageText(page)}
                   </div>

@@ -9,7 +9,7 @@ from typing import Any
 from . import prompts
 from .db import connection
 from .embeddings import Embedder
-from .llm import Llm, LlmFailed
+from .llm import TRANSLATION_READ_TIMEOUT, Llm, LlmFailed
 from .search import search
 
 ASK_EXCERPTS = 12
@@ -196,6 +196,47 @@ def recommendations(user_id: str, llm: Llm) -> dict[str, Any]:
     return {"recommendations": picks, "model": llm.model}
 
 
+# Unicode blocks of the scripts a translation into these languages is written in. A translation
+# with many letters from some other script, or mostly Latin letters, is the model losing the plot
+# (stray Korean in a Tamil page, English left as it was), not a translation.
+SCRIPT_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
+    "Tamil": ((0x0B80, 0x0BFF),),
+    "Hindi": ((0x0900, 0x097F),),
+    "Marathi": ((0x0900, 0x097F),),
+    "Bengali": ((0x0980, 0x09FF),),
+    "Telugu": ((0x0C00, 0x0C7F),),
+    "Kannada": ((0x0C80, 0x0CFF),),
+    "Malayalam": ((0x0D00, 0x0D7F),),
+    "Arabic": ((0x0600, 0x06FF), (0x0750, 0x077F)),
+    "Urdu": ((0x0600, 0x06FF), (0x0750, 0x077F)),
+    "Hebrew": ((0x0590, 0x05FF),),
+    "Russian": ((0x0400, 0x04FF),),
+    "Ukrainian": ((0x0400, 0x04FF),),
+    "Thai": ((0x0E00, 0x0E7F),),
+    "Japanese": ((0x3040, 0x30FF), (0x4E00, 0x9FFF)),
+    "Korean": ((0xAC00, 0xD7AF), (0x1100, 0x11FF)),
+    "Chinese (Simplified)": ((0x4E00, 0x9FFF),),
+    "Chinese (Traditional)": ((0x4E00, 0x9FFF),),
+}
+STRAY_SCRIPT_RATIO = 0.03
+UNTRANSLATED_LATIN_RATIO = 0.35
+GARBLE_CHECKED_FROM_CHARS = 150
+
+
+def looks_garbled(result: str, target_language: str) -> bool:
+    """A translation into a non-Latin-script language that isn't written in that script."""
+    ranges = SCRIPT_RANGES.get(target_language)
+    if not ranges:
+        return False
+    letters = [c for c in result if c.isalpha()]
+    if len(letters) < 40:
+        return False
+    in_target = sum(1 for c in letters if any(lo <= ord(c) <= hi for lo, hi in ranges))
+    latin = sum(1 for c in letters if c.isascii())
+    stray = len(letters) - in_target - latin
+    return stray / len(letters) > STRAY_SCRIPT_RATIO or latin / len(letters) > UNTRANSLATED_LATIN_RATIO
+
+
 # Below this much of the source's length, a long passage's translation is a cut-off or a
 # summary, not a translation (Tamil and other scripts run shorter than English, so the bar is low).
 MIN_TRANSLATION_RATIO = 0.25
@@ -219,10 +260,15 @@ def translate(text: str, target_language: str, llm: Llm) -> dict[str, Any]:
         translated = llm.generate_text(
             system=prompts.TRANSLATE_SYSTEM,
             prompt=prompts.translate_prompt(text, target_language),
+            timeout=TRANSLATION_READ_TIMEOUT,
+            translation=True,
         )
         result = prompts.unescape(translated).strip()
         # The shared endpoint sometimes answers a long passage with a few lines; say so rather
         # than hand back a translation with most of the page missing.
-        if len(text) < CHECKED_FROM_CHARS or len(result) >= MIN_TRANSLATION_RATIO * len(text):
+        complete = len(text) < CHECKED_FROM_CHARS or len(result) >= MIN_TRANSLATION_RATIO * len(text)
+        garbled = len(text) >= GARBLE_CHECKED_FROM_CHARS and looks_garbled(result, target_language)
+        if complete and not garbled:
             return {"text": result, "model": llm.model}
-    raise LlmFailed("The translation came back incomplete")
+        problem = "garbled" if garbled else "incomplete"
+    raise LlmFailed(f"The translation came back {problem}")

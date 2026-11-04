@@ -243,7 +243,7 @@ test.describe('questions about a book and chapter summaries', () => {
   test('a question about a book is book talk; records and commands are not', () => {
     expect(isBookTalk('tell me about more days at morisaki bookshop')).toBe(true);
     expect(isBookTalk('is dune worth reading?')).toBe(true);
-    expect(isBookTalk('who wrote the left hand of darkness')).toBe(true);
+    expect(isBookTalk('who wrote the left hand of darkness')).toBe(false); // the library knows the author
     expect(isBookTalk('what is this book about')).toBe(true);
     expect(isBookTalk('how many books did i finish this year')).toBe(false);
     expect(isBookTalk('what is on my tbr list')).toBe(false);

@@ -4,6 +4,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
 import { useShelves } from '../../lib/api/shelves';
 import type { MetadataCandidate, Work } from '../../lib/api/types';
+import { fuzzyMatches } from '../../lib/fuzzy-match';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BookCover } from '../library/BookCover';
 
@@ -50,9 +51,7 @@ export function LibrarySearchBox({
   const q = query.trim().toLowerCase();
   const inLibrary = useMemo(() => {
     if (!q) return [];
-    return works
-      .filter((w) => w.title.toLowerCase().includes(q) || w.authors.some((a) => a.toLowerCase().includes(q)))
-      .sort((a, b) => a.title.localeCompare(b.title));
+    return works.filter((w) => fuzzyMatches(q, w.title, ...w.authors)).sort((a, b) => a.title.localeCompare(b.title));
   }, [works, q]);
 
   // An outside result that is the same book as one already owned would only invite a duplicate.
@@ -64,6 +63,16 @@ export function LibrarySearchBox({
 
   const showPanel = isOpen && q.length > 0;
   const searching = search.isFetching || debounced !== q;
+  // The outside catalogues can take a while; say so instead of leaving a bare spinner.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!searching) {
+      setSlow(false);
+      return undefined;
+    }
+    const handle = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(handle);
+  }, [searching]);
 
   function close() {
     setIsOpen(false);
@@ -139,8 +148,11 @@ export function LibrarySearchBox({
           <div className="flex flex-col gap-1 border-t border-paper-200 pt-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-paper-600">Not in your library yet</h3>
             {searching && outside.length === 0 && (
-              <div className="flex justify-center py-3">
+              <div role="status" className="flex flex-col items-center gap-1 py-3 text-center">
                 <Spinner />
+                <p className="text-xs text-paper-600">
+                  {slow ? 'Still searching the catalogues. This can take a few seconds…' : 'Searching the catalogues…'}
+                </p>
               </div>
             )}
             {!searching && outside.length === 0 && <p className="py-1.5 text-sm text-paper-700">No other books found.</p>}

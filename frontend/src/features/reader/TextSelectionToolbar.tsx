@@ -1,9 +1,10 @@
 import { FileText, Languages, Quote, X, Check } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Spinner } from '../../components/ui/Spinner';
 import { useTranslatePassage } from '../../lib/api/ai';
 import { errorMessage } from '../../lib/error-message';
+import { useElapsedFlag } from '../../lib/use-elapsed-flag';
 import type { HighlightColor } from '../../lib/annotation-colors';
 import { COLOR_HEX_MAP } from '../../lib/annotation-colors';
 
@@ -19,20 +20,43 @@ export interface SelectionTranslation {
 
 const MAX_TRANSLATABLE_SELECTION = 3_000;
 
+/** Above the selected text when there is room, below it when there isn't; never over it. */
+function popupTop(top: number, bottom: number, height: number): number {
+  const above = top - height - 10;
+  if (above >= 10) return above;
+  const below = bottom + 10;
+  return Math.min(below, Math.max(10, window.innerHeight - height - 10));
+}
+
 interface TextSelectionToolbarProps {
   selectedText: string;
   x: number;
+  /** Top and bottom of the selected text on screen: the popup sits clear of both. */
   y: number;
+  bottom?: number;
   onSaveHighlight: (color: HighlightColor, note?: string, isQuote?: boolean) => void;
   onClose: () => void;
   translation?: SelectionTranslation;
 }
 
-export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onClose, translation }: TextSelectionToolbarProps) {
+export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlight, onClose, translation }: TextSelectionToolbarProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(120);
+  // The note box and a translation make it taller, so it is measured as it changes.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    setHeight(el.offsetHeight);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
   const translate = useTranslatePassage(translation?.editionId);
   const language = translation?.language ?? null;
+  const slow = useElapsedFlag(translate.isPending, 12_000);
   const rtl = Boolean(language && translation?.languages.find((l) => l.code === language)?.rtl);
 
   function runTranslation(code: string) {
@@ -65,7 +89,9 @@ export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onCl
 
   return (
     <div
-      style={{ left: Math.max(10, Math.min(x, window.innerWidth - 320)), top: Math.max(10, y - 60) }}
+      ref={ref}
+      data-selection-toolbar
+      style={{ left: Math.max(10, Math.min(x - 144, window.innerWidth - 298)), top: popupTop(y, bottom ?? y, height) }}
       className="fixed z-50 flex flex-col rounded-xl border border-paper-300 bg-paper-50/95 p-2 shadow-2xl backdrop-blur transition-all w-72"
     >
       <div className="flex items-center justify-between border-b border-paper-200 pb-1.5 mb-1.5 px-1">
@@ -185,6 +211,11 @@ export function TextSelectionToolbar({ selectedText, x, y, onSaveHighlight, onCl
               {translate.isPending && (
                 <p role="status" className="flex items-center gap-2 text-paper-700">
                   <Spinner className="h-3.5 w-3.5" /> Translating…
+                  {slow && (
+                    <button type="button" onClick={() => translate.reset()} className="font-medium text-moss-700 underline">
+                      Taking a while — cancel
+                    </button>
+                  )}
                 </p>
               )}
               {translate.data && (

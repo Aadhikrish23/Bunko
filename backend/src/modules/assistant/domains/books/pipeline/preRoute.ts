@@ -34,7 +34,8 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
 
   const titles = books.map((b) => b.title);
   const lastReply = recentExchanges.get(userId).slice(-1)[0]?.assistant ?? '';
-  const currentTitle = lastNamedTitle(lastReply, titles) ?? session.references.currentBook?.displayName ?? pageTitle ?? null;
+  // On a book's page, "it" and "this one" are that book, before whatever was discussed last.
+  const currentTitle = pageTitle ?? lastNamedTitle(lastReply, titles) ?? session.references.currentBook?.displayName ?? null;
   const reply = (text: string): PreRouteOutcome => ({ kind: 'reply', response: { success: true, message: text } });
   const plan = (intents: AIIntent[]): PreRouteOutcome => ({ kind: 'plan', plan: { id: requestId, requestId, intents } });
 
@@ -44,12 +45,6 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // A "yes" with nothing waiting for one (the question expired, or the server restarted).
   if (isConfirmReply(message)) {
     return reply("There's nothing waiting for a yes right now; that question may have expired. Tell me again what you'd like and I'll ask once more.");
-  }
-
-  // Questions about the reader's own records, answered from their data.
-  if (LOOKS_LIKE_QUESTION.test(message.trim()) || isQuestionOnly(message)) {
-    const answer = await answerFromLibrary(withPageBook(message, pageTitle), { userId, books, shelves, currentTitle });
-    if (answer) return reply(answer);
   }
 
   // "summarize chapter 3 of this book": that chapter's text, summarized -- never a library search
@@ -76,6 +71,12 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     const asked = pointer ? `${message} (the book in question: ${pointer})` : withPageBook(message, pageTitle);
     const answer = await model.answerSafely(asked, requestContext).catch(() => '');
     if (answer.trim()) return reply(answer.trim());
+  }
+
+  // Questions about the reader's own records, answered from their data.
+  if (LOOKS_LIKE_QUESTION.test(message.trim()) || isQuestionOnly(message)) {
+    const answer = await answerFromLibrary(withPageBook(message, pageTitle), { userId, books, shelves, currentTitle });
+    if (answer) return reply(answer);
   }
 
   // "what should I read next?" needs no planning.

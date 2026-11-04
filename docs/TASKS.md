@@ -1288,7 +1288,7 @@ Depends on: T-103
 ### T-123 — Black-box round 14 on Phase 15
 Depends on: T-120, T-121, T-122
 
-- [ ] Run a code-blind black-box round; fix what it finds (see `docs/qa/blackbox-rounds.json`)
+- [x] Round 14 run (scores 8/6/7/8/7/7/7/8/8/5, overall 7; 18 issues R14-01–R14-18); 12 fixed (incl. Tamil translation made fast and clean by switching translation to better models and rejecting garbled output, typo-tolerant library search, selection popup placement and visibility, undoable shelf removal, assistant "it" on a book page), the rest by design, not reproduced, or backlog — see `docs/qa/blackbox-rounds.json`
 
 ---
 
@@ -1312,7 +1312,7 @@ Depends on: T-120, T-121, T-122
 | 12 — Library Assistant Chat | T-093 – T-105 (13) | **In Progress** |
 | 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **100% Complete** |
 | 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **100% Complete** |
-| 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant | T-120 – T-123 (4) | **In Progress** |
+| 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant | T-120 – T-123 (4) | **100% Complete** |
 
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module
