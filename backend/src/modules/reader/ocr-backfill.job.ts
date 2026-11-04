@@ -5,6 +5,7 @@ import { prisma } from '../../config/prisma';
 import { logger } from '../../lib/logger';
 import type { ChapterGraph, ChapterUnit } from './chapter-graph';
 import { resolveOcrLanguage } from './ocr-language';
+import { OCR_VERSION } from './ocr-state';
 import { indexPdf } from './pdf-indexer';
 
 // T-037a: backfills real chapter text for a scanned PDF (no native
@@ -58,7 +59,7 @@ export async function runOcrBackfill(editionId: string): Promise<void> {
   const save = async (finished: ChapterUnit[], status: 'running' | 'done' | 'failed', pagesDone: number, totalPages: number) => {
     const byId = new Map(finished.map((unit) => [unit.structuralId, unit]));
     const units = existingGraph.units.map((unit) => byId.get(unit.structuralId) ?? unit);
-    const graph: ChapterGraph = { ...existingGraph, units, ocr: { status, pagesDone, totalPages, updatedAt: new Date().toISOString() } };
+    const graph: ChapterGraph = { ...existingGraph, units, ocr: { status, pagesDone, totalPages, updatedAt: new Date().toISOString(), version: OCR_VERSION } };
     await prisma.edition.update({ where: { id: editionId }, data: { chapterGraph: graph as object } });
   };
 

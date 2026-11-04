@@ -45,6 +45,8 @@ export interface OcrState {
   pagesDone: number;
   totalPages: number;
   updatedAt: string;
+  /** Which version of the reading-into-text produced this; a better one re-reads the book (OCR_VERSION). */
+  version?: number;
 }
 
 export interface ChapterGraph {

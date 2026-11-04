@@ -2,6 +2,7 @@ import * as napiCanvas from '@napi-rs/canvas';
 import { AppError } from '../../lib/app-error';
 import { logger } from '../../lib/logger';
 import { CURRENT_CHAPTER_GRAPH_VERSION, type ChapterGraph, type ChapterUnit } from './chapter-graph';
+import { readingTextFromLines, type OcrLine } from './ocr-text';
 import { generateTextAnchors, normalizeText } from './text-anchor';
 
 interface OutlineNode {
@@ -260,8 +261,16 @@ export async function indexPdf(
     if (!options?.ocrWorker) return '';
     try {
       const png = await renderPageToPng(doc, pageNumber);
-      const { data } = await options.ocrWorker.recognize(png);
-      return data.text ?? '';
+      const { data } = await options.ocrWorker.recognize(png, {}, { text: true, blocks: true });
+      // Only the lines Tesseract is sure of, joined into paragraphs; its plain `text` keeps the
+      // scan's own line breaks and the nonsense it reads into illustrations.
+      const lines: OcrLine[] = [];
+      for (const block of data.blocks ?? []) {
+        for (const paragraph of block.paragraphs ?? []) {
+          for (const line of paragraph.lines ?? []) lines.push({ text: line.text ?? '', confidence: line.confidence ?? 0, bbox: line.bbox });
+        }
+      }
+      return lines.length > 0 ? readingTextFromLines(lines) : data.text ?? '';
     } catch (err) {
       // One page's OCR failing shouldn't sink the whole document —
       // leave that page's text empty and keep going (T-037a graceful
