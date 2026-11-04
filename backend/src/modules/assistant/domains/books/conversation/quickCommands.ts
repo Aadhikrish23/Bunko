@@ -179,6 +179,13 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:remove|delete|get rid of)\s+(.+?)(?:\s+from\s+(?:my\s+)?library)?$/i)) && !/\b(review|rating|note|shelf)\b/i.test(text)) {
     return [intent(BookIntent.RemoveBook, [bookT(clean(m[1]!.replace(/,\s*(?:i\s+)?(?:don'?t|do not|no longer)\b.*$/i, '')))])];
   }
+  // "mark it dnf" (no "as"), and "it's a dnf" about the book the clause before named.
+  if ((m = text.match(/^(?:please\s+)?mark\s+(.+?)\s+(dnf|did not finish|finished|done|read|reading|abandoned|dropped)$/i)) && toStatus(m[2]!)) {
+    return [intent(BookIntent.SetStatus, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Status, value: toStatus(m[2]!)! }])];
+  }
+  if ((m = text.match(/^(?:it'?s|its|it is)\s+(?:a\s+|now\s+)?(dnf|did not finish|finished|done)$/i)) && toStatus(m[1]!)) {
+    return [intent(BookIntent.SetStatus, [bookT('it')], [{ type: IntentParameterType.Status, value: toStatus(m[1]!)! }])];
+  }
   if ((m = text.match(/^(?:please\s+)?(?:mark|set|move)\s+(.+?)\s+(?:as|to)\s+(.+)$/i))) {
     const raw = m[2]!.replace(/\s+(?:because|since)\b.*$/i, '');
     const status = toStatus(raw);
@@ -234,7 +241,11 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
         ]),
       );
     }
-    if (favourite) out.push(intent(BookIntent.RateBook, [bookT(clean(rest))], [{ type: IntentParameterType.Boolean, value: true }]));
+    if (favourite) {
+      const rating = out.find((i) => i.type === BookIntent.RateBook);
+      if (rating) rating.parameters.push({ type: IntentParameterType.Boolean, value: true });
+      else out.push(intent(BookIntent.RateBook, [bookT(clean(rest))], [{ type: IntentParameterType.Boolean, value: true }]));
+    }
     return out;
   }
   if ((m = text.match(/^(?:please\s+)?(?:add|save|track)\s+(.+?)(?:\s+to\s+(?:my\s+)?(?:library|want to read list|reading list|list))?$/i)) && !/\bshelf\b/i.test(text)) {
@@ -250,6 +261,7 @@ export function splitClauses(message: string): string[] {
     .map((c) =>
       c
         .trim()
+        .replace(/^(?:(?:no|nope)[\s,]+)?(?:i meant|i mean)\b[\s,]*/i, '')
         .replace(/^(?:(?:and|also|then|ok|okay|so|oh|well|btw|plus|but|alright|right)\b[\s,]*)+/i, '')
         .trim(),
     )

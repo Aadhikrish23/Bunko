@@ -175,8 +175,8 @@ test.describe('round 19: "it" after a clause, new shelf with books, favourites, 
 
   test('"favourite it" is a favourite on the book just named, not a comment or a book called it', () => {
     const intents = run('just finished the hobbit! 5 stars, favourite it, and move it back to comfort reads', ['Comfort Reads']);
-    expect(intents?.map((i) => i.type)).toEqual(['SetStatus', 'RateBook', 'RateBook', 'OrganizeShelf']);
-    expect(intents?.[3]?.targets.map((t) => t.name)).toContain('the hobbit');
+    expect(intents?.map((i) => i.type)).toEqual(['SetStatus', 'RateBook', 'OrganizeShelf']);
+    expect(intents?.[2]?.targets.map((t) => t.name)).toContain('the hobbit');
   });
 
   test('"get rid of X, dont need it" removes X', () => {
@@ -188,5 +188,31 @@ test.describe('round 19: "it" after a clause, new shelf with books, favourites, 
   test('undo with "all that" and a reason; a trilogy question is book talk', () => {
     expect(UNDO_ASK.test('undo all that, you added a random book i never mentioned')).toBe(true);
     expect(isBookTalk('is the fifth season by jemisin the first book of a trilogy?')).toBe(true);
+  });
+});
+
+test.describe('round 21: favourite with the rating, "mark it dnf", "its a dnf", longer undo reasons', () => {
+  const titles = ['Circe', 'Klara and the Sun', 'A Wizard of Earthsea'];
+  const run = (m: string, shelves: string[] = []) => parseCommands(normalizeSlang(m), titles, shelves);
+
+  test('"5 stars, favourite it" is one rating that is also a favourite', () => {
+    const intents = run('just finsihed circe! 5 stars, favourite it');
+    expect(intents?.map((i) => i.type)).toEqual(['SetStatus', 'RateBook']);
+    expect(intents?.[1]?.parameters.map((p) => p.value)).toEqual([5, true]);
+  });
+
+  test('"move X to <shelf> and mark it dnf" and "put X on the <shelf> shelf, and its a dnf" do both parts', () => {
+    const a = run('finished a wizard of earthsea, loved it, 5 stars. also move klara and the sun to rainy sunday and mark it dnf', ['Rainy Sunday']);
+    expect(a?.map((i) => i.type)).toEqual(['SetStatus', 'RateBook', 'OrganizeShelf', 'SetStatus']);
+    const b = run('no, i meant put klara and the sun onto the rainy sunday shelf, and its a dnf', ['Rainy Sunday']);
+    expect(b?.map((i) => i.type)).toEqual(['OrganizeShelf', 'SetStatus']);
+    expect(b?.[1]?.targets[0]?.name).toBe('Klara and the Sun');
+  });
+
+  test('undo with a reason of any kind is an undo; undo followed by a command is not', () => {
+    expect(UNDO_ASK.test('undo that, dune was fine where it was')).toBe(true);
+    expect(UNDO_ASK.test('hm undo that last bit please, klara isnt a dnf i just paused')).toBe(true);
+    expect(UNDO_ASK.test('undo that. rate dune 4')).toBe(false);
+    expect(UNDO_ASK.test('undo')).toBe(true);
   });
 });

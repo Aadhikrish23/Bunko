@@ -111,7 +111,7 @@ function rankToRead(books: BookRecord[], hint: string): Pick[] {
     .sort((a, b) => b.score - a.score);
 }
 
-const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones']);
+export const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones']);
 
 export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: string[] }> {
   readonly category = 'recommendation';
@@ -126,7 +126,7 @@ export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: s
         { titles: [] },
         books.length === 0
           ? 'Add a few books first and I can suggest what to read next.'
-          : "Your Want to Read list is empty, so there's nothing on it to pick from yet. Add a few books you're curious about and ask again.",
+          : "Nothing is waiting on your Want to Read list to pick from, so here are ideas from your taste instead.",
       );
     }
     // A mood or topic they asked for ("something cozy"): say plainly when nothing on the list is described that way.

@@ -119,7 +119,7 @@ export function BookDetailPage() {
 
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
         <div className="w-32 sm:w-36 flex-shrink-0">
-          <BookCover title={data.title} coverImageUrl={data.coverImageUrl} />
+          <BookCover title={data.title} coverImageUrl={data.coverImageUrl} workId={data.id} authors={data.authors} />
           <button
             type="button"
             onClick={() => setIsEditingCover((v) => !v)}

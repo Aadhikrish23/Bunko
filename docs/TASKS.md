@@ -1341,8 +1341,15 @@ Depends on: T-128
 - [x] Catalogue search: Open Library always starts at once, the franchise check no longer adds its own wait, a thin answer from a keyed catalogue is joined with Open Library's; a swap of two letters is one typo ("the name of the wnid" finds the book); "Unknown" is no author; a search for a person lists her own books first
 - [x] End Session form no longer jumps, "Just started" for a session under a minute, a session note confirms, the custom-book form asks for pages and first-published year
 
-### T-130 — Black-box round 21
+### T-130 — Black-box round 21 fixes (scores 8/8/7/9/8/8/9/6/9/8, overall 8)
 Depends on: T-129
+
+- [x] Privacy: all cached data is cleared on sign-in, sign-up and sign-out, so a second account on the same browser never sees the first one's library
+- [x] Assistant: undo with any reason, a favourite rides on the rating, "mark it dnf" / "its a dnf" / "no, i meant ...", "im on page 50" answered honestly, two questions joined by a comma, mood recommendations also answered from the reader's taste (adult readers), the assistant knows it can favourite
+- [x] Book page: a book without a cover shows the same stand-in everywhere as on its shelf; series named from sibling books; author records dropped from search; four-letter typo forgiven in the shelf filter
+
+### T-131 — Black-box round 22
+Depends on: T-130
 
 - [ ] Run the next round; every module must score at least 8
 

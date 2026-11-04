@@ -85,7 +85,7 @@ export function JournalPage() {
                 {formatDate(entry.startTime)}
               </div>
               <Link to={`/library/${entry.book.workId}`} className="focus-visible:focus-ring w-10 shrink-0 rounded-md" aria-hidden="true" tabIndex={-1}>
-                <BookCover title={entry.book.title} coverImageUrl={entry.book.coverImageUrl} />
+                <BookCover title={entry.book.title} coverImageUrl={entry.book.coverImageUrl} workId={entry.book.workId} />
               </Link>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium text-paper-700 sm:hidden">{formatDate(entry.startTime)}</p>

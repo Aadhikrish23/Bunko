@@ -90,7 +90,7 @@ export function BookQuickActionModal({ workId, onClose }: BookQuickActionModalPr
         {work && (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <div className="mx-auto w-28 shrink-0 overflow-hidden rounded-md shadow-md sm:mx-0">
-              <BookCover title={work.title} coverImageUrl={work.coverImageUrl} />
+              <BookCover title={work.title} coverImageUrl={work.coverImageUrl} workId={work.id} authors={work.authors} />
             </div>
 
             <div className="flex flex-1 flex-col gap-3">

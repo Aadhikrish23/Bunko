@@ -47,7 +47,7 @@ export function SeriesPanel({ seriesName, siblings: allSiblings }: { seriesName:
               onClick={() => sibling.inLibrary && navigate(`/library/${sibling.workId}`)}
               className="focus-visible:focus-ring w-full disabled:cursor-default"
             >
-              <BookCover title={sibling.title} coverImageUrl={sibling.coverImageUrl} />
+              <BookCover title={sibling.title} coverImageUrl={sibling.coverImageUrl} workId={sibling.workId} />
             </button>
             <p className="mt-1.5 line-clamp-2 text-xs font-medium text-paper-800">{sibling.title}</p>
             {sibling.inLibrary ? (

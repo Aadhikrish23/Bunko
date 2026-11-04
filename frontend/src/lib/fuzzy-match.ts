@@ -50,5 +50,9 @@ export function fuzzyMatches(query: string, ...fields: string[]): boolean {
   const typed = normalize(query).split(' ').filter(Boolean);
   if (typed.length === 0) return false;
   const words = fields.flatMap((field) => normalize(field).split(' ')).filter(Boolean);
-  return typed.every((t) => words.some((w) => wordMatches(t, w)));
+  // With another typed word found exactly ("le" in "le gwin"), a slip in a four-letter word is believable too.
+  const anotherIsExact = (t: string) => typed.length >= 2 && typed.some((o) => o !== t && o.length >= 2 && words.includes(o));
+  return typed.every(
+    (t) => words.some((w) => wordMatches(t, w)) || (t.length === 4 && anotherIsExact(t) && words.some((w) => w.length === 4 && distanceWithin(t, w, 1) <= 1)),
+  );
 }

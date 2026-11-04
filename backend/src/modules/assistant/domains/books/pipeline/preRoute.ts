@@ -24,6 +24,7 @@ import {
   tasteSummary,
 } from '../conversation/bookTalk';
 import { undoLastChange, UNDO_ASK } from './undo';
+import { MOOD_STOPWORDS } from '../actions/readTools';
 
 /**
  * Everything before (and instead of) the model: questions answered from the reader's own
@@ -75,6 +76,18 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     return reply("There's nothing waiting for a yes right now; that question may have expired. Tell me again what you'd like and I'll ask once more.");
   }
 
+  // "started klara, im on page 50 now": the rest is done; the page is the reader's own to record, and the reply says so.
+  const pageProgress = /(?:[.;,]\s*|\s+and\s+)\s*(?:i'?m|im|i am|now)\s+(?:on|at)\s+(?:page|p\.?)\s*\d+(?:\s+now)?\s*[.!]*$/i.exec(message);
+  if (pageProgress && pageProgress.index > 0) {
+    const note = 'I can’t set your page from here: the reader keeps your place as you read, or end a session from the book’s page and say where you stopped.';
+    const rest = message.slice(0, pageProgress.index).trim();
+    requestContext.rawMessage = rest;
+    const inner = await preRoute({ userId, requestId, message: rest, client, session, requestContext, model });
+    return inner.kind === 'reply'
+      ? { ...inner, response: { ...inner.response, message: `${inner.response.message}\n\n${note}` } }
+      : { ...inner, notice: `${inner.notice ?? ''}${note}\n\n` };
+  }
+
   // "read dune for 20 mins yesterday": a session can only be logged in the Journal; say so, don't guess a status.
   // Only that part of the message: "finished circe, 5 stars. also read 40 mins of the hobbit" still does the first part.
   if (asksToLogSession(message)) {
@@ -89,7 +102,10 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   }
 
   // Two questions in one message ("is it a trilogy? and who wrote piranesi"): each is answered, one after the other.
-  const twoQuestions = /^(.{6,}?\?)\s*(?:and\s+|also\s+)?((?:who|what|when|where|why|how|which|is|are|was|does|did|do|can)\b[^?]{4,}\??)$/i.exec(message.trim());
+  const QUESTION_WORD = '(?:who|what|when|where|why|how|which|is|are|was|does|did|do|can)\\b';
+  const twoQuestions =
+    new RegExp(`^(.{6,}?\\?)\\s*(?:and\\s+|also\\s+)?(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim()) ??
+    new RegExp(`^(${QUESTION_WORD}[^?]{3,}?)\\s*[,;]?\\s+(?:and|also)\\s+(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim());
   if (twoQuestions && !EXPLICIT_ACTION.test(message)) {
     const first = await preRoute({ userId, requestId, message: twoQuestions[1]!, client, session, requestContext: { ...requestContext, rawMessage: twoQuestions[1]! }, model });
     const second = await preRoute({ userId, requestId, message: twoQuestions[2]!, client, session, requestContext: { ...requestContext, rawMessage: twoQuestions[2]! }, model });
@@ -196,7 +212,11 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
       { type: BookIntent.RecommendBook, confidence: 1, targets: [], parameters: [{ type: IntentParameterType.Text, value: message }] },
     ];
     // "something like Piranesi": their own list first, then the model for books beyond it.
-    if (DISCOVERY_ASK.test(message)) intents.push({ type: BookIntent.AskQuestion, confidence: 1, targets: [], parameters: [] });
+    // Beyond their own list: books like one they named, a mood or topic they gave, or no waiting list to pick from at all.
+    const hasMood = norm(message).split(' ').some((w) => w.length >= 4 && !MOOD_STOPWORDS.has(w));
+    if (DISCOVERY_ASK.test(message) || hasMood || !books.some((b) => b.status === 'WANT_TO_READ')) {
+      intents.push({ type: BookIntent.AskQuestion, confidence: 1, targets: [], parameters: [] });
+    }
     return plan(intents);
   }
 

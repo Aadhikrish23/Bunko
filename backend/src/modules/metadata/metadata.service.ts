@@ -1156,6 +1156,8 @@ SELECT DISTINCT ?item ?itemLabel ?seriesLabel ?universeLabel ?olId ?image ?pubDa
     };
 
     let discoveredSeriesName: string | null = targetSeriesName;
+    // What the siblings say their series is: better than the book's own label, which is only a fallback.
+    let seriesFromData: string | null = null;
     const books: RelatedBook[] = [];
     const seen = new Set<string>();
     const lowerCurrentTitle = title.toLowerCase().trim();
@@ -1173,6 +1175,7 @@ SELECT DISTINCT ?item ?itemLabel ?seriesLabel ?universeLabel ?olId ?image ?pubDa
       if (!discoveredSeriesName) {
         discoveredSeriesName = b.seriesLabel?.value || b.universeLabel?.value || null;
       }
+      seriesFromData ??= b.seriesLabel?.value || b.universeLabel?.value || null;
 
       if (seen.has(bookTitle.toLowerCase())) continue;
       seen.add(bookTitle.toLowerCase());
@@ -1198,7 +1201,7 @@ SELECT DISTINCT ?item ?itemLabel ?seriesLabel ?universeLabel ?olId ?image ?pubDa
     if (!discoveredSeriesName && books.length === 0) return null;
 
     return {
-      seriesName: discoveredSeriesName || title,
+      seriesName: seriesFromData || discoveredSeriesName || title,
       books,
     };
   } catch (err) {
@@ -1577,7 +1580,9 @@ const SEARCH_DEADLINE_MS = 12_000;
  */
 export function authorsOwnBooksFirst<T extends { title: string; authors: string[] }>(query: string, ranked: T[]): T[] {
   const byThem = (c: T) => c.authors.some((a) => titleKey(a).split(' ').length >= 2 && queryCoverage(query, '', [a]) >= 1);
-  const theirs = ranked.filter(byThem);
+  // (An entry titled with the person's own name is the catalogue's author record, not a book.)
+  const isTheirName = (c: T) => c.authors.some((a) => titleKey(a).replace(/\b[a-z]\b/g, '').replace(/\s+/g, ' ').trim() === titleKey(c.title).replace(/\b[a-z]\b/g, '').replace(/\s+/g, ' ').trim());
+  const theirs = ranked.filter((c) => byThem(c) && !isTheirName(c));
   if (theirs.length < 3) return ranked;
   return [...theirs, ...ranked.filter((c) => !byThem(c))];
 }

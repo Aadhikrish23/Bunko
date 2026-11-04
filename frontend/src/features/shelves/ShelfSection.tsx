@@ -107,7 +107,9 @@ export function ShelfSection({
   }, [sortSignal]);
 
   // The page names an arrangement ("Title, A → Z"); a shelf that has no order of its own yet starts in it, so the label is true.
-  const noOrderYet = order.length === 0 && !hasLocalOrder;
+  // (An order left on this browser by another account names books that are not here: that is no order either.)
+  const hasOrderOfItsOwn = order.some((id) => works.some((w) => w.id === id));
+  const noOrderYet = !hasOrderOfItsOwn && !hasLocalOrder;
   const settled = !shelfId || !arrangementQuery.isLoading;
   const savedOnServer = (arrangementQuery.data?.workIds?.length ?? 0) > 0;
   useEffect(() => {

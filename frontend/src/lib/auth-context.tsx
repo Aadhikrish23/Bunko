@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, refreshSession } from './api/client';
 import { getAccessToken, setAccessToken } from './api/token-store';
@@ -47,6 +48,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -115,17 +117,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const data = await api.post<AuthResponseData>('/auth/login', { email, password });
+    // Nothing the last person on this browser looked at may show for the next one.
+    queryClient.clear();
     setAccessToken(data.accessToken);
     rememberUser(data.user);
     setUser(data.user);
-  }, []);
+  }, [queryClient]);
 
   const register = useCallback(async (email: string, password: string, displayName: string) => {
     const data = await api.post<AuthResponseData>('/auth/register', { email, password, displayName });
+    queryClient.clear();
     setAccessToken(data.accessToken);
     rememberUser(data.user);
     setUser(data.user);
-  }, []);
+  }, [queryClient]);
 
   // Signing out removes this user's offline data from the device too —
   // downloads, cached lists, and anything not yet synced (the caller warns
@@ -136,11 +141,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.post('/auth/logout').catch(() => undefined);
     const offlineUserId = getOfflineUser();
     setAccessToken(null);
+    queryClient.clear();
     setUser(null);
     setOfflineUser(null);
     forgetUser();
     if (offlineUserId) void deleteUserDatabase(offlineUserId);
-  }, []);
+  }, [queryClient]);
 
   const updateUser = useCallback((next: AuthUser) => {
     setUser(next);

@@ -15,7 +15,7 @@ import { listJoin, rankByTitle } from '../text/match';
 // (if still empty). One level: the last change only, for half an hour.
 
 export const UNDO_ASK =
-  /^\s*(?:(?:actually|ok(?:ay)?|oh|oops|wait|no|hmm|sorry|um|ugh)[,!.\s]+)*(?:please\s+)?(?:can you\s+)?(undo|undo (that|it|this|all of that|all that|everything|the last (one|change|thing))|revert( that| it)?|take (that|it) back|put it back|never ?mind,? undo)(?:\s+please)?(?:[.!,;-]+\s*(?:i|it|that|this|because|cos|coz|i'm|im|my|not|wrong|you|we|there|the|didn'?t|haven'?t|hadn'?t)\b[^]*)?[.!]*\s*$/i;
+  /^\s*(?:(?:actually|ok(?:ay)?|oh|oops|wait|no|hmm+|hm+|sorry|um|ugh)[,!.\s]+)*(?:please\s+)?(?:can you\s+)?(?:undo|revert|take (?:that|it) back|put it back|never ?mind,? undo)(?:\s+(?:that|it|this|all of that|all that|everything|(?:the |that )?last (?:one|change|thing|bit|part)))?(?:\s+please)?(?:[.!,;-]+\s*(?!(?:add|put|rate|mark|set|remove|delete|note|make|start|finish|move|create|log|review|summari[sz]e|undo)\b)\S[^]*)?[.!]*\s*$/i;
 
 interface BookState {
   workId: string;

@@ -4222,6 +4222,153 @@
           "status": "Not a bug"
         }
       ]
+    },
+    {
+      "round": 21,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account with one readable EPUB.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 8
+        },
+        "library_adding_finding_books": {
+          "score": 8
+        },
+        "book_page_and_details": {
+          "score": 7
+        },
+        "reading_experience": {
+          "score": 9
+        },
+        "tracking_journal_statistics": {
+          "score": 8
+        },
+        "shelves_organizing": {
+          "score": 8
+        },
+        "notes_highlights_reviews": {
+          "score": 9
+        },
+        "assistant_chat": {
+          "score": 6
+        },
+        "look_and_feel": {
+          "score": 9
+        },
+        "speed_reliability": {
+          "score": 8
+        },
+        "overall": {
+          "score": 8
+        }
+      },
+      "issues": [
+        {
+          "id": "R21-01",
+          "area": "first_impression_onboarding",
+          "severity": "major",
+          "title": "The previous account's library showed after signing in as someone else",
+          "fix": "All cached data is cleared on sign-in, sign-up and sign-out (the 20-second freshness added in round 17 had made it visible). Verified in the browser: the second account's own counts show at once.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-02",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Undo with a reason fails (\"undo that, dune was fine where it was\")",
+          "fix": "Any reason after \"undo that\" is an undo, unless it goes on with a command.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-03",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Parts of multi-part messages silently dropped",
+          "fix": "A favourite rides on the rating; \"im on page 50\" is answered with what the assistant cannot do; \"who wrote X, and what year did Y come out?\" answers both.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-04",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Assistant said it cannot favourite books",
+          "fix": "It can; the answer prompt now lists what it can and cannot do.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-05",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"move X to a shelf\" read backwards; \"dnf\" misread",
+          "fix": "\"mark it dnf\", \"its a dnf\" and \"no, i meant ...\" are understood, naming the book just spoken of.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-06",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "Mood recommendations opened with an empty-list message and suggested children's classics",
+          "fix": "With no waiting list or a mood asked for, the model also answers from the reader's taste, and is told to suggest for an adult reader.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-07",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "Same book shows different covers; no series info",
+          "fix": "A book without a cover shows the same stand-in on its page, popup, search and journal as on its shelf; a series is named from its sibling books on Wikidata when that lookup answers.",
+          "status": "Partly fixed"
+        },
+        {
+          "id": "R21-08",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "Author record listed as a book",
+          "fix": "An entry titled with the author's own name is dropped.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-10",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Filter forgave \"tolkein\" but not \"le gwin\"",
+          "fix": "A slip in a four-letter word is forgiven when another typed word matches exactly.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-11",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Title sort looked unsorted until re-picked",
+          "fix": "An order left on the browser by another account no longer counts as the shelf's own order.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R21-12",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Dark theme leaves the chrome light",
+          "fix": "By design (the reading theme changes the page only).",
+          "status": "Not a bug"
+        },
+        {
+          "id": "R21-13",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Translated page has a blank gap",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R21-14",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "Noisy genre and language counts",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        }
+      ]
     }
   ]
 }

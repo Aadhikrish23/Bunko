@@ -129,7 +129,7 @@ export function LibrarySearchBox({
                         className="focus-visible:focus-ring flex w-full items-center gap-3 rounded-md p-1.5 text-left hover:bg-paper-100"
                       >
                         <div className="w-8 shrink-0">
-                          <BookCover title={work.title} coverImageUrl={work.coverImageUrl} />
+                          <BookCover title={work.title} coverImageUrl={work.coverImageUrl} workId={work.id} authors={work.authors} />
                         </div>
                         <span className="min-w-0">
                           <span className="block truncate font-display text-sm text-paper-900">{work.title}</span>
