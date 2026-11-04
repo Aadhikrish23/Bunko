@@ -8,7 +8,7 @@ export interface ShelfDto {
 }
 
 export async function listShelves(userId: string): Promise<ShelfDto[]> {
-  const shelves = await prisma.shelf.findMany({ where: { userId }, orderBy: { name: 'asc' } });
+  const shelves = await prisma.shelf.findMany({ where: { userId }, orderBy: [{ createdAt: 'asc' }, { name: 'asc' }] });
   return shelves.map((shelf) => ({ id: shelf.id, name: shelf.name }));
 }
 

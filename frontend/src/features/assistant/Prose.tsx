@@ -2,16 +2,23 @@ import { markTitles, toBlocks } from './thread';
 
 /** Prose with the reader's own book titles set in the book face (DESIGN.md: serif names it). */
 export function Prose({ text, titles }: { text: string; titles: string[] }) {
-  const runs = (line: string) =>
-    markTitles(line, titles).map((run, i) =>
+  const titled = (part: string, key: string) =>
+    markTitles(part, titles).map((run, i) =>
       run.title ? (
-        <span key={i} className="font-display font-medium text-paper-900">
+        <span key={`${key}-${i}`} className="font-display font-medium text-paper-900">
           {run.text}
         </span>
       ) : (
-        <span key={i}>{run.text}</span>
+        <span key={`${key}-${i}`}>{run.text}</span>
       ),
     );
+  // The model sometimes writes markdown; show **bold** and *italic* as such rather than as asterisks.
+  const runs = (line: string) =>
+    line.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map((piece, i) => {
+      if (/^\*\*[^*]+\*\*$/.test(piece)) return <strong key={i}>{titled(piece.slice(2, -2), String(i))}</strong>;
+      if (/^\*[^*]+\*$/.test(piece)) return <em key={i}>{titled(piece.slice(1, -1), String(i))}</em>;
+      return titled(piece, String(i));
+    });
   return (
     <div className="flex flex-col gap-2">
       {toBlocks(text).map((block, i) =>

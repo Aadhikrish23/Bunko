@@ -41,7 +41,24 @@ export function findChapter(units: Unit[], number: number): Unit | undefined {
   return units.filter((unit) => unit.text.trim().length > 0)[number - 1];
 }
 
-export async function summarizeChapter(userId: string, workId: string, chapterNumber: number): Promise<ChapterSummary> {
+/** Which chapter: a number ("chapter 3"), a name ("A Ledger in Salt"), or one the reader's reader is on (its id). */
+export type ChapterSelector = { number: number } | { name: string } | { structuralId: string };
+
+const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** The chapter whose title is (or contains, or is contained in) the name asked for. */
+export function findChapterByName(units: Unit[], name: string): Unit | undefined {
+  const wanted = plain(name);
+  if (wanted.length < 3) return undefined;
+  const withText = units.filter((unit) => unit.text.trim().length > 0);
+  return (
+    withText.find((unit) => plain(unit.label) === wanted) ??
+    withText.find((unit) => plain(unit.label).includes(wanted) || (plain(unit.label).length >= 4 && wanted.includes(plain(unit.label))))
+  );
+}
+
+export async function summarizeChapter(userId: string, workId: string, selector: ChapterSelector | number): Promise<ChapterSummary> {
+  const chosen: ChapterSelector = typeof selector === 'number' ? { number: selector } : selector;
   const consent = await prisma.aiConsent.findUnique({ where: { userId } });
   if (!consent?.translation) {
     throw new AppError(
@@ -61,9 +78,21 @@ export async function summarizeChapter(userId: string, workId: string, chapterNu
 
   const work = await prisma.work.findUnique({ where: { id: workId }, select: { title: true } });
   const graph = await ensureIndexed(copy.edition, copy.digitalFile);
-  const unit = findChapter(graph.units, chapterNumber);
-  if (!unit) {
-    throw new AppError('NOT_FOUND', `I couldn’t find a chapter ${chapterNumber} in that book’s text.`);
+  const unit =
+    'number' in chosen
+      ? findChapter(graph.units, chosen.number)
+      : 'name' in chosen
+        ? findChapterByName(graph.units, chosen.name)
+        : graph.units.find((candidate) => candidate.structuralId === chosen.structuralId);
+  if (!unit || unit.text.trim().length === 0) {
+    throw new AppError(
+      'NOT_FOUND',
+      'number' in chosen
+        ? `I couldn’t find a chapter ${chosen.number} in that book’s text.`
+        : 'name' in chosen
+          ? `I couldn’t find a chapter called “${chosen.name}” in that book’s text.`
+          : 'I couldn’t find the text of the chapter you’re on.',
+    );
   }
 
   const text = unit.text.trim();

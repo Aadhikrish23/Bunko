@@ -33,6 +33,7 @@ export function AddBookDialog({
   initialQuery = '',
   initialCandidate = null,
   startManual = false,
+  initialManualTitle = '',
 }: {
   onClose: () => void;
   onAdded: (workId: string, title: string) => void;
@@ -42,11 +43,13 @@ export function AddBookDialog({
   initialCandidate?: MetadataCandidate | null;
   // Opens straight on the custom-book form.
   startManual?: boolean;
+  // What was searched for, carried into the custom-book form's title.
+  initialManualTitle?: string;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [selectedLang, setSelectedLang] = useState('all');
   const [selectedCandidate, setSelectedCandidate] = useState<MetadataCandidate | null>(initialCandidate);
-  const [manualTitle, setManualTitle] = useState('');
+  const [manualTitle, setManualTitle] = useState(initialManualTitle);
   const [manualAuthor, setManualAuthor] = useState('');
   const [manualOriginalLang, setManualOriginalLang] = useState('English');
   const [manualReadingLang, setManualReadingLang] = useState('English');

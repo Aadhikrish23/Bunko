@@ -358,6 +358,9 @@ model Shelf {
   userId String
   user   User   @relation(fields: [userId], references: [id])
   name   String
+  // When it was made, so a new shelf goes at the bottom of the bookcase (R15-19). Shelves made
+  // before this column existed share one timestamp and so stay in name order.
+  createdAt DateTime @default(now())
 
   works ShelfWork[]
 

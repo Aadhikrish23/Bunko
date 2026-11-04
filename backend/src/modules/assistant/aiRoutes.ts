@@ -11,7 +11,7 @@ const chatSchema = z
   .object({
     message: z.string().trim().min(1, "Please tell me what you'd like to do.").max(2_000),
     // The book page the reader has open, for "this one".
-    client: z.object({ pageBookId: z.string().uuid().optional() }).strict().optional(),
+    client: z.object({ pageBookId: z.string().uuid().optional(), pageChapterId: z.string().max(500).optional() }).strict().optional(),
   })
   .strict();
 

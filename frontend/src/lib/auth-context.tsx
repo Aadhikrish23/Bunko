@@ -39,7 +39,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -128,7 +128,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Signing out removes this user's offline data from the device too —
   // downloads, cached lists, and anything not yet synced (the caller warns
   // about the last one first).
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    // The server forgets the session first (its refresh cookie would otherwise sign this browser straight
+    // back in on the next page load); with no network the device still signs out locally.
+    await api.post('/auth/logout').catch(() => undefined);
     const offlineUserId = getOfflineUser();
     setAccessToken(null);
     setUser(null);

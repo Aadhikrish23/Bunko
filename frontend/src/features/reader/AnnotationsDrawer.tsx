@@ -17,6 +17,9 @@ interface AnnotationsDrawerProps {
   onClose: () => void;
 }
 
+// A meaning search ranks everything it holds; the best few are what a reader wants.
+const MEANING_RESULTS_SHOWN = 5;
+
 export function AnnotationsDrawer({
   editionId,
   annotations,
@@ -47,10 +50,10 @@ export function AnnotationsDrawer({
   const searchResults = meaningSearch ? meaningResults : keywordResults;
   const results: Array<{ key: string; id: string; label: string; isNote: boolean; excerpt: string; inThisEdition: boolean }> =
     meaningSearch
-      ? (meaningResults.data?.results ?? []).map((r) => ({
+      ? (meaningResults.data?.results ?? []).slice(0, MEANING_RESULTS_SHOWN).map((r) => ({
           key: `${r.sourceType}-${r.sourceId}`,
           id: r.sourceId,
-          label: r.sourceType === 'NOTE' ? 'Note' : r.sourceType === 'REVIEW' ? 'Review' : 'Highlight',
+          label: `${r.sourceType === 'NOTE' ? 'Note' : r.sourceType === 'REVIEW' ? 'Review' : 'Highlight'} · ${r.title}`,
           isNote: r.sourceType !== 'ANNOTATION',
           excerpt: r.excerpt,
           inThisEdition: r.sourceType === 'ANNOTATION',

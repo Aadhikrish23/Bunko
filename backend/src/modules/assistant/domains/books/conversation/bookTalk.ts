@@ -12,7 +12,7 @@ import { listJoin } from '../text/match';
 
 /** Words that ask about a book itself. ("Who wrote X" is a fact the library holds, so the library answers it.) */
 const BOOK_TALK =
-  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what do you (?:know|think)|summar(?:y|ize|ise)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
+  /\b(tell me (?:more )?about|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what\b[^.?!]{0,60}\b(?:is|are|was|its|it's) about\b|what do you (?:know|think)|summar(?:y|ize|ise)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
 
 /** Questions about the reader's own records, which the library answers (or the planner handles). */
 const ABOUT_MY_LIBRARY =
@@ -36,23 +36,64 @@ const NUMBER = `(\\d{1,3}|${Object.keys(NUMBER_WORDS).join('|')})`;
 const CHAPTER_REF = new RegExp(`\\b(?:chapter|ch\\.?)\\s*${NUMBER}\\b|\\b${NUMBER}\\s+chapter\\b`, 'i');
 const SUMMARY_WORDS = /\b(summar(?:y|ize|ise)|recap|sum up|what (?:happens|happened|goes on|is it about|'?s it about)|tell me (?:what|about)|explain|go over|catch me up|gist)\b/i;
 
-/** "summarize chapter 3 of X", "what happens in the first chapter", "give me a recap of ch 12". */
-export function chapterSummaryAsk(message: string): { chapter: number } | undefined {
-  if (!SUMMARY_WORDS.test(message)) return undefined;
-  const match = message.match(CHAPTER_REF);
-  if (!match) return undefined;
-  const word = (match[1] ?? match[2] ?? '').toLowerCase();
-  const chapter = /^\d+$/.test(word) ? Number(word) : NUMBER_WORDS[word];
-  return chapter && chapter > 0 ? { chapter } : undefined;
+export interface ChapterAsk {
+  chapter?: number;
+  name?: string;
+  /** "this chapter": the one the reader is on. */
+  current?: boolean;
 }
 
+const THIS_CHAPTER = /\b(?:this|the current|current|that)\s+chapter\b|\bchapter\s+(?:i'?m|i am|we'?re)\s+(?:on|in|reading)\b/i;
+// "the chapter A Ledger in Salt from X" (the last "from"), or "the chapter Forty-Two of X" (the last "of").
+const NAMED_CHAPTER_FROM = /\b(?:the\s+)?chapter\s+(?:called|named|titled)?\s*["“']?([^"”'?!.]{3,80}?)["”']?\s+from\s+\S/i;
+const NAMED_CHAPTER_OF = /\b(?:the\s+)?chapter\s+(?:called|named|titled)?\s*["“']?([^"”'?!.]{3,80})["”']?\s+of\s+\S[^]*$/i;
+
+/** "summarize chapter 3 of X", "what happens in the first chapter", "...the chapter A Ledger in Salt from X", "this chapter". */
+export function chapterSummaryAsk(message: string): ChapterAsk | undefined {
+  if (!SUMMARY_WORDS.test(message)) return undefined;
+  if (THIS_CHAPTER.test(message)) return { current: true };
+  const match = message.match(CHAPTER_REF);
+  if (match) {
+    const word = (match[1] ?? match[2] ?? '').toLowerCase();
+    const chapter = /^\d+$/.test(word) ? Number(word) : NUMBER_WORDS[word];
+    return chapter && chapter > 0 ? { chapter } : undefined;
+  }
+  const name = (message.match(NAMED_CHAPTER_FROM) ?? message.match(NAMED_CHAPTER_OF))?.[1]?.trim();
+  return name ? { name } : undefined;
+}
+
+// "add the hobbit to my tbr and tell me what its about": a command and a question in one message.
+const QUESTION_CLAUSE =
+  /^(.+?)\s*(?:,|;|\band\b|\bthen\b|\balso\b|&)\s*((?:tell me|what(?:'s| is| are)|who|how|why|when|is (?:it|that|this)|can you tell|do you know|give me a (?:summary|recap|rundown))\b.*)$/i;
+
+export function splitCommandAndQuestion(message: string): { command: string; question: string } | null {
+  const m = message.match(QUESTION_CLAUSE);
+  if (!m) return null;
+  const command = m[1]!.trim().replace(/[,;&]+$/, '').trim();
+  const question = m[2]!.trim();
+  return CHANGE_WORDS.test(command) && !CHANGE_WORDS.test(question) ? { command, question } : null;
+}
+
+// "read dune for 20 mins yesterday, p 140 to 160": logging a reading session, which only the Journal can do.
+const LOGS_A_SESSION = /\b(?:read|reading|spent)\b[^.?!]{0,50}?\b\d+(?:\.\d+)?\s*(?:min|mins|minutes|hr|hrs|hours?)\b/i;
+export const asksToLogSession = (message: string) => LOGS_A_SESSION.test(message) && !/\?\s*$/.test(message.trim());
+
 /** The reply to a chapter-summary ask for one book: the summary, or a plain reason it can't be given. */
-export async function chapterSummaryReply(userId: string, book: BookRecord, chapter: number): Promise<string> {
+export async function chapterSummaryReply(userId: string, book: BookRecord, ask: ChapterAsk, pageChapterId?: string): Promise<string> {
+  if (ask.current && !pageChapterId) {
+    return 'I can only tell which chapter you’re on while you’re reading. Open the book and ask again, or say the chapter number, like “summarize chapter 2”.';
+  }
+  const chapter = ask.chapter ?? 0;
   try {
-    const result = await summarizeChapter(userId, book._id, chapter);
+    const result = await summarizeChapter(
+      userId,
+      book._id,
+      ask.current ? { structuralId: pageChapterId! } : ask.name ? { name: ask.name } : { number: chapter },
+    );
     const note = result.partial ? ' (It’s a long chapter, so this is from its first part.)' : '';
     // A chapter titled only by its name still says which number was asked for.
-    const label = /^(?:chapter|ch\.?)\s*\d/i.test(result.chapterLabel) ? result.chapterLabel : `Chapter ${chapter}, “${result.chapterLabel}”`;
+    const label =
+      /^(?:chapter|ch\.?)\s*\d/i.test(result.chapterLabel) || !ask.chapter ? result.chapterLabel : `Chapter ${chapter}, “${result.chapterLabel}”`;
     return `Here’s ${label} of ${book.title}, summarized by AI:\n\n${result.summary}${note}`;
   } catch (error) {
     if (error instanceof AppError) return error.message;

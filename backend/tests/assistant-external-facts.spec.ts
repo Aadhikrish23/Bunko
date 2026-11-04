@@ -73,9 +73,15 @@ test.describe('describeCandidate', () => {
     expect(describeCandidate(candidate({ title: 'Obscure', authors: [], firstPublishYear: null }))).toBe('Obscure.');
   });
 
+  test('leaves out Open Library\'s "description": it is the book\'s own first sentence, not a blurb', () => {
+    const line = describeCandidate(candidate({ title: 'Dune', externalSource: 'open-library', description: 'First sentence of the book itself.' }));
+    expect(line).not.toContain('First sentence');
+    expect(line).not.toContain('Catalogue blurb');
+  });
+
   test('adds the blurb, shortened, and the series and language when known', () => {
     const line = describeCandidate(
-      candidate({ title: 'Dune', seriesName: 'Dune Chronicles', originalLanguage: 'English', description: `${'word '.repeat(200)}` }),
+      candidate({ title: 'Dune', externalSource: 'google-books', seriesName: 'Dune Chronicles', originalLanguage: 'English', description: `${'word '.repeat(200)}` }),
     );
     expect(line).toContain('part of the Dune Chronicles series');
     expect(line).toContain('originally in English');

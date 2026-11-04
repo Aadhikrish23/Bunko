@@ -417,9 +417,15 @@ function toOpenLibraryCandidate(doc: OpenLibraryDoc, targetLang?: string): Metad
 // tomorrow" returned Macbeth editions first), so a title= search runs alongside it and the two
 // are merged; searchBookMetadata then ranks by how closely each title matches.
 async function searchOpenLibrary(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
-  const [general, byTitle] = await Promise.all([
-    searchOpenLibraryBy('q', query, targetLang),
-    searchOpenLibraryBy('title', query, targetLang),
+  const generalSearch = searchOpenLibraryBy('q', query, targetLang);
+  const titleSearch = searchOpenLibraryBy('title', query, targetLang);
+  // The title search answers in about a second; the free-text one can take four. Once the title search
+  // has results, the free-text one gets a short moment more, not its full wait; with none (a typo), it is
+  // all there is, so it is waited for.
+  const byTitle = await titleSearch;
+  const general = await Promise.race([
+    generalSearch,
+    new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), byTitle.length > 0 ? 1_200 : 8_000)),
   ]);
   const seen = new Set<string>();
   return [...byTitle, ...general].filter((c) => {
@@ -1219,7 +1225,18 @@ async function searchWikidataBooks(query: string): Promise<MetadataCandidate[]> 
   }
 }
 
+// Covers are a nicety on a search result and are filled in again when the book is added, so a search does not
+// wait on the cover lookups for more than a moment.
+const COVER_ENRICH_BUDGET_MS = 1_500;
+
 async function enrichMissingCovers(candidates: MetadataCandidate[]): Promise<MetadataCandidate[]> {
+  return Promise.race([
+    enrichMissingCoversUnbounded(candidates),
+    new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve(candidates), COVER_ENRICH_BUDGET_MS)),
+  ]);
+}
+
+async function enrichMissingCoversUnbounded(candidates: MetadataCandidate[]): Promise<MetadataCandidate[]> {
   const needsCover = candidates.some((c) => !c.coverImageUrl);
   if (!needsCover) return candidates;
 

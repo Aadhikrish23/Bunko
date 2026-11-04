@@ -12,6 +12,8 @@ import { ShelfRow } from './ShelfRow';
 
 export interface SortSignal {
   option: SortOption;
+  /** Last to first (newest, highest, Z to A). */
+  descending: boolean;
   nonce: number;
 }
 
@@ -95,7 +97,9 @@ export function ShelfSection({
   // persisted-order path as a drag, so the result can still be dragged again afterward.
   useEffect(() => {
     if (!sortSignal) return;
-    persistOrder(sortWorksForOption(works, sortSignal.option).map((w) => w.id));
+    const sorted = sortWorksForOption(works, sortSignal.option);
+    if (sortSignal.descending) sorted.reverse();
+    persistOrder(sorted.map((w) => w.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortSignal]);
 

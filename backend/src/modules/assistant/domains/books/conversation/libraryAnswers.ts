@@ -102,7 +102,8 @@ export async function answerFromLibrary(question: string, ctx: AnswerContext): P
 
   // About one book: rating, review, status, author, shelves, notes.
   if (about) {
-    if (/\b(rate|rated|rating|stars?|score)\b/.test(q)) {
+    if (/\b(rate|rated|rating|stars?|score)\b/.test(q) || /\b(did i|do i|have i) (?:\w+ )?(?:like|love|enjoy|hate|dislike)\b|\bhow did i (?:find|like|rate)\b/.test(q)) {
+      if (!about.rating && about.status === 'FINISHED') return `You finished ${about.title} but haven't rated it yet.`;
       return about.rating ? `You rated ${about.title} ${countWord(about.rating, 'star')}.` : `You haven't rated ${about.title} yet.`;
     }
     if (/\b(review|reviewed)\b/.test(q)) {
@@ -133,14 +134,10 @@ export async function answerFromLibrary(question: string, ctx: AnswerContext): P
     if (/\b(do i have|is .+ in my library|have i got|do i own)\b/.test(q)) {
       return `Yes, ${about.title} is in your library (${STATUS_LABEL[about.status]}).`;
     }
-    // A named book, but no narrower pattern matched (an opinion/discussion
-    // question like "what do you think of X?" -- answers here are never
-    // from the model, so there's no opinion to give), still gets a
-    // book-aware reply instead of the generic library-wide fallback
-    // (R9-02: the reply didn't even mention the book that was asked about).
-    const parts = [`${about.title} is marked ${STATUS_LABEL[about.status]}`];
-    if (about.rating) parts.push(`you rated it ${countWord(about.rating, 'star')}`);
-    return `I can't give opinions, only what's in your library: ${listJoin(parts)}. Ask about a rating, review, notes, author or shelf for more.`;
+    // A named book, but nothing in the reader's records answers it ("who's the narrator in X", "how many pages is
+    // X"): not for the library to answer. The caller hands it to the model with what is known about the book,
+    // instead of replying with the book's status as if that were the question.
+    return undefined;
   }
 
   // Shelves: "what shelves do I have", "what's on my sci-fi shelf".

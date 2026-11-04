@@ -1293,6 +1293,21 @@ Depends on: T-120, T-121, T-122
 
 - [x] Round 14 run (scores 8/6/7/8/7/7/7/8/8/5, overall 7; 18 issues R14-01–R14-18); 12 fixed (incl. Tamil translation made fast and clean by switching translation to better models and rejecting garbled output, typo-tolerant library search, selection popup placement and visibility, undoable shelf removal, assistant "it" on a book page), the rest by design, not reproduced, or backlog — see `docs/qa/blackbox-rounds.json`
 
+### T-124 — Black-box round 15 fixes (scores 7/6/6/7/8/7/7/5/8/5, overall 6)
+Depends on: T-120, T-121, T-122
+
+- [x] Sign out ends the session on the server (`POST /auth/logout` revokes the refresh token and clears its cookie); before, the cookie signed the browser straight back in on the next page load
+- [x] Assistant: "it" is the book the reader last named or asked about (held or not), the page's book first; adding a book already held (typo, missing article) says so instead of creating a duplicate; factual questions about an owned book ("narrator of X", "how many pages") go to the model with the book's facts instead of a status reply; "add X and tell me what it is about" does both; "summarize the chapter <name>" and "this chapter" work (the reader sends the open chapter); logging a session by chat says it cannot rather than guessing a status; markdown shown as bold/italic; no quoting of book text
+- [x] Catalogue search: Open Library's title search no longer waits on its slower free-text one, and cover lookups are capped at 1.5 s (searches ~3-4 s, were 4-7 s)
+- [x] Reader: the "Mark as finished" bar overlays the book instead of taking its height (which re-flowed the pages and changed the count); the highlight popup only opens for text in the book and closes when the selection goes or the layout changes
+- [x] Shelves: a new shelf goes at the bottom (`Shelf.createdAt`); sort can be reversed and the picker shows the current sort; bigger move arrows
+- [x] Smaller: the custom-book form keeps what was searched for; the end-of-session field is marked required with a reason; the journal note sits under its quote; search by meaning shows the book and the best five; a missing synopsis is filled from the catalogues in the background
+
+### T-125 — Black-box round 16
+Depends on: T-124
+
+- [ ] Run the next round; every module must score at least 8
+
 ---
 
 ## Ticket Count Summary
@@ -1315,7 +1330,7 @@ Depends on: T-120, T-121, T-122
 | 12 — Library Assistant Chat | T-093 – T-105 (13) | **In Progress** |
 | 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **100% Complete** |
 | 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **100% Complete** |
-| 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant | T-120 – T-123 (4) | **100% Complete** |
+| 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant | T-120 – T-125 (6) | **In Progress** |
 
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module

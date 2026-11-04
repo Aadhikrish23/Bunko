@@ -70,6 +70,34 @@ test.describe('POST /auth/login', () => {
   });
 });
 
+test.describe('POST /auth/logout', () => {
+  test('ends the session on the server: neither the current nor the previous refresh token works afterwards (R15-01)', async ({ request }) => {
+    const email = `logout-${randomUUID()}@example.com`;
+    const registered = await request.post('/api/v1/auth/register', {
+      data: { email, password: 'correct-horse-battery-staple', displayName: 'Logout Check' },
+    });
+    const firstCookie = extractCookie(registered, 'refreshToken');
+    const refreshed = await request.post('/api/v1/auth/refresh', { headers: { Cookie: firstCookie } });
+    const secondCookie = extractCookie(refreshed, 'refreshToken');
+
+    const out = await request.post('/api/v1/auth/logout', { headers: { Cookie: secondCookie } });
+    expect(out.status()).toBe(200);
+    // The cookie is cleared in the browser too.
+    expect(out.headersArray().some((h) => h.name.toLowerCase() === 'set-cookie' && h.value.startsWith('refreshToken=;'))).toBe(true);
+
+    // The grace window for the previous token must not be a way back in.
+    for (const cookie of [secondCookie, firstCookie]) {
+      const again = await request.post('/api/v1/auth/refresh', { headers: { Cookie: cookie } });
+      expect(again.status()).toBe(401);
+    }
+  });
+
+  test('is harmless without a session or with a garbage token', async ({ request }) => {
+    expect((await request.post('/api/v1/auth/logout')).status()).toBe(200);
+    expect((await request.post('/api/v1/auth/logout', { headers: { Cookie: 'refreshToken=not-a-token' } })).status()).toBe(200);
+  });
+});
+
 test.describe('POST /auth/refresh', () => {
   test('rotates the refresh token, tolerates one immediate replay of the old one, and rejects it once it is no longer current or previous (R5-06)', async ({
     request,

@@ -5,7 +5,9 @@ import { prisma } from '../../../../../config/prisma';
 import { createWork, deleteWork, updateWork } from '../../../../library/library.service';
 import { searchBookMetadata, type MetadataCandidate } from '../../../../metadata/metadata.service';
 import { STATUS_LABEL, isPausedWord, toStatus, type ReadingStatus } from '../data/status';
-import { norm, titleScore } from '../text/match';
+import { distance } from 'fastest-levenshtein';
+import { loadLibrary } from '../data/library';
+import { mainTitle, norm, titleScore } from '../text/match';
 
 export interface BookResult {
   title: string;
@@ -20,6 +22,32 @@ export async function ownBook(userId: string, workId: string) {
     where: { userId_workId: { userId, workId } },
     include: { work: { select: { title: true } } },
   });
+}
+
+/** How alike two titles are as typed, 0-1, ignoring a leading article and any subtitle: "left hand of darknes" ~ "The Left Hand of Darkness". */
+function titleLikeness(a: string, b: string): number {
+  const bare = (t: string) => norm(mainTitle(t)).replace(/^(the|a|an)\s+/, '');
+  const x = bare(a);
+  const y = bare(b);
+  const longest = Math.max(x.length, y.length);
+  return longest === 0 ? 0 : 1 - distance(x, y) / longest;
+}
+
+// A typo or a missing article is still the same book; "dune" is not "dune messiah".
+const SAME_BOOK = 0.85;
+
+/** The book already in the reader's library that this is, or undefined. */
+export function ownedCopyOf<T extends { title: string }>(title: string, owned: T[]): T | undefined {
+  // Or most of the title's words, none of them added ("klara and sun"): three or more, so "dune" is not "dune messiah".
+  const typed = norm(title).split(' ').filter(Boolean);
+  const coversTitle = (book: T) => {
+    const words = norm(mainTitle(book.title)).split(' ').filter(Boolean);
+    return typed.length >= 3 && typed.every((w) => words.includes(w)) && typed.length / words.length >= 0.7;
+  };
+  return owned
+    .map((book) => ({ book, likeness: coversTitle(book) ? 1 : titleLikeness(title, book.title) }))
+    .filter((c) => c.likeness >= SAME_BOOK)
+    .sort((a, b) => b.likeness - a.likeness)[0]?.book;
 }
 
 /** Best metadata match for what the reader asked for: title first, author as a tie-breaker. */
@@ -42,6 +70,13 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
     const asked = (input.bookName || '').trim();
     if (!asked) return this.failure('Which book should I add?');
 
+    // Already on their shelves, perhaps under a typo or without the article: say so, never add a second copy.
+    const owned = await loadLibrary(context.userId);
+    const existing = ownedCopyOf((asked.split(/\s+by\s+/i)[0] ?? asked).trim(), owned);
+    if (existing) {
+      return this.success({ title: existing.title, workId: existing._id }, `${existing.title} is already in your library (${STATUS_LABEL[existing.status]}).`, { alreadyInLibrary: true });
+    }
+
     const candidates = await searchBookMetadata(asked).catch(() => [] as MetadataCandidate[]);
     const best = bestCandidate(asked, candidates);
     // Never add some other book: below a confident match, say what was found instead.
@@ -55,6 +90,11 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
     }
 
     const c = best.candidate;
+    // The catalogue's own title for it may be the one already held (a copy added without a catalogue id).
+    const sameTitle = ownedCopyOf(c.title, owned);
+    if (sameTitle) {
+      return this.success({ title: sameTitle.title, workId: sameTitle._id }, `${sameTitle.title} is already in your library (${STATUS_LABEL[sameTitle.status]}).`, { alreadyInLibrary: true });
+    }
     const { dto, alreadyInLibrary } = await createWork(context.userId, {
       title: c.title,
       authors: c.authors,

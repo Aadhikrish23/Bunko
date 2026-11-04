@@ -115,8 +115,10 @@ export function JournalPage() {
                         ) : (
                           <Highlighter className="mt-0.5 h-3 w-3 shrink-0 text-paper-500" />
                         )}
-                        <span className="italic">&quot;{annotation.text}&quot;</span>
-                        {annotation.note && <span className="text-paper-600"> — {annotation.note}</span>}
+                        <div className="min-w-0 flex-1">
+                          <p className="italic">&quot;{annotation.text}&quot;</p>
+                          {annotation.note && <p className="mt-1 break-words text-paper-700">{annotation.note}</p>}
+                        </div>
                       </li>
                     ))}
                     {entry.notes.map((note) => (

@@ -88,6 +88,25 @@ export async function login(input: LoginInput): Promise<{ user: AuthUser; tokens
 // access token expires) without opening a real reuse window (R5-06).
 const REFRESH_GRACE_MS = 10_000;
 
+/**
+ * Signing out ends the session on the server: the refresh token (and the one before it, which the
+ * rotation grace window would still accept) stops working, so reloading a page can't restore it.
+ * A missing, malformed or expired token is already signed out, so it is not an error.
+ */
+export async function logout(refreshToken: string | undefined): Promise<void> {
+  if (!refreshToken) return;
+  let payload: RefreshTokenPayload;
+  try {
+    payload = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as RefreshTokenPayload;
+  } catch {
+    return;
+  }
+  await prisma.user.updateMany({
+    where: { id: payload.sub },
+    data: { currentRefreshTokenId: null, previousRefreshTokenId: null, previousRefreshTokenExpiresAt: null },
+  });
+}
+
 export async function refresh(refreshToken: string): Promise<AuthTokens> {
   let payload: RefreshTokenPayload;
   try {

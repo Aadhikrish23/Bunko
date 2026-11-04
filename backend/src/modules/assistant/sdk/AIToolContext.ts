@@ -3,6 +3,8 @@ export interface AIClientCapabilities {
   canLaunchGames: boolean;
   /** The game page the user has open (library id or RAWG id), for "this game". */
   pageBookId?: string;
+  /** The chapter open in the reader, so "this chapter" means something. */
+  pageChapterId?: string;
   /** The collection page the user has open, for "this collection". */
   pageCollectionId?: string;
 }

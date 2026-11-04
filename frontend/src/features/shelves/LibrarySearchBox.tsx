@@ -24,7 +24,8 @@ export function LibrarySearchBox({
   works: Work[];
   onOpenWork: (workId: string) => void;
   onPickCandidate: (candidate: MetadataCandidate) => void;
-  onAddManually: () => void;
+  /** The custom-book form, with what was searched for as its title. */
+  onAddManually: (title: string) => void;
 }) {
   const shelves = useShelves();
   const [query, setQuery] = useState('');
@@ -184,7 +185,7 @@ export function LibrarySearchBox({
             <button
               type="button"
               onClick={() => {
-                onAddManually();
+                onAddManually(query.trim());
                 close();
               }}
               className="focus-visible:focus-ring mt-1 self-start rounded text-xs font-medium text-moss-700 hover:underline"

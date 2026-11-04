@@ -101,9 +101,9 @@ export class AIController {
       const userId = requireUserId(req);
       // The message and a summary of the library go to the AI provider (AI_DATA_POLICY §2).
       await requireConsent(userId, "generative");
-      const { message, client: raw = {} } = req.body as { message: string; client?: { pageBookId?: string } };
+      const { message, client: raw = {} } = req.body as { message: string; client?: { pageBookId?: string; pageChapterId?: string } };
       const requestId = crypto.randomUUID();
-      const client = { canLaunchGames: false, pageBookId: raw.pageBookId };
+      const client = { canLaunchGames: false, pageBookId: raw.pageBookId, pageChapterId: raw.pageChapterId };
 
       try {
         const result = await runExclusivePerUser(userId, () => aiService.chat(userId, message, requestId, client));

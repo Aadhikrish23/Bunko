@@ -46,6 +46,16 @@ export async function loginHandler(
   }
 }
 
+export async function logoutHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    await authService.logout(req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined);
+    res.clearCookie(REFRESH_COOKIE_NAME, { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/v1/auth' });
+    sendOk(res, { signedOut: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function refreshHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const token = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;

@@ -5,7 +5,7 @@
 export const CORRECTION = /\b(i said|i meant|wrong (book|one)|not that one|wait,? no|that'?s wrong|no,? i (meant|said)|didn'?t ask)\b/i;
 
 export const LOOKS_LIKE_QUESTION =
-  /\?\s*$|^(what|whats|what's|how|is|are|should|which|why|does|do|did|can|could|would|who|when|where|any|have)\b/i;
+  /\?\s*$|^(what|whats|what's|how|hows|is|are|should|which|why|does|do|did|can|could|would|who|whos|who's|when|where|wheres|any|have)\b/i;
 
 /** The model's own short replies worth keeping as they are: refusals, "didn't catch that". */
 export const KEEP_MODEL_REPLY = /\b(can'?t|cannot|didn'?t catch|not sure what|rephrase)\b/i;

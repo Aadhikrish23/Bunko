@@ -173,12 +173,14 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
     <div className="flex flex-col gap-3 rounded-md border border-paper-200 p-3">
       {error && <ErrorBanner message={error} />}
       <Input
-        label="Ending chapter / page"
+        label="Ending chapter / page (required)"
         placeholder="e.g. Chapter 10"
+        required
         value={endPosition}
         onChange={(e) => setEndPosition(e.target.value)}
         autoFocus
       />
+      {!endPosition.trim() && <p className="-mt-2 text-xs text-paper-600">Say where you stopped to save this session.</p>}
       <Input
         label="Reflection (optional)"
         placeholder="Add a quick reflection…"

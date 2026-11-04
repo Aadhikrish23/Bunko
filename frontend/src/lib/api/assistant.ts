@@ -19,11 +19,11 @@ const LIBRARY_KEYS = [['works'], ['shelves'], ['review'], ['notes'], ['statistic
 
 export function useAssistantChat() {
   const queryClient = useQueryClient();
-  const { pageBookId } = useAssistantPage();
+  const { pageBookId, pageChapterId } = useAssistantPage();
   return useMutation({
     // The book the reader is looking at rides along, so "summarize this book" knows which.
     mutationFn: (message: string) =>
-      api.post<AssistantReply>('/assistant/chat', { message, ...(pageBookId ? { client: { pageBookId } } : {}) }),
+      api.post<AssistantReply>('/assistant/chat', { message, ...(pageBookId ? { client: { pageBookId, ...(pageChapterId ? { pageChapterId } : {}) } } : {}) }),
     onSuccess: (reply) => {
       if (reply.status === 'SUCCESS' || reply.status === 'PARTIAL') {
         for (const queryKey of LIBRARY_KEYS) void queryClient.invalidateQueries({ queryKey });

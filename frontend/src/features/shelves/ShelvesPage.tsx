@@ -49,8 +49,8 @@ export function ShelvesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const addQuery = searchParams.get('add') ?? '';
   const [isAddBookOpen, setIsAddBookOpen] = useState(addQuery !== '');
-  const [addStart, setAddStart] = useState<{ candidate: MetadataCandidate | null; manual: boolean }>({ candidate: null, manual: false });
-  function openAddBook(start: { candidate: MetadataCandidate | null; manual: boolean } = { candidate: null, manual: false }) {
+  const [addStart, setAddStart] = useState<{ candidate: MetadataCandidate | null; manual: boolean; title?: string }>({ candidate: null, manual: false });
+  function openAddBook(start: { candidate: MetadataCandidate | null; manual: boolean; title?: string } = { candidate: null, manual: false }) {
     setAddStart(start);
     setIsAddBookOpen(true);
   }
@@ -171,9 +171,11 @@ export function ShelvesPage() {
     }
   }
 
-  function handleApplySort(option: SortOption) {
+  const [sortDescending, setSortDescending] = useState(false);
+  function handleApplySort(option: SortOption, descending = sortDescending) {
     setActiveSort(option);
-    setSortSignal((prev) => ({ option, nonce: (prev?.nonce ?? 0) + 1 }));
+    setSortDescending(descending);
+    setSortSignal((prev) => ({ option, descending, nonce: (prev?.nonce ?? 0) + 1 }));
   }
 
   const allItems = useMemo(() => works.data?.items ?? [], [works.data?.items]);
@@ -333,7 +335,7 @@ export function ShelvesPage() {
           works={allItems}
           onOpenWork={openBook}
           onPickCandidate={(candidate) => openAddBook({ candidate, manual: false })}
-          onAddManually={() => openAddBook({ candidate: null, manual: true })}
+          onAddManually={(title) => openAddBook({ candidate: null, manual: true, title })}
         />
       </div>
 
@@ -409,18 +411,12 @@ export function ShelvesPage() {
 
       {/* Page-level controls (T-116): apply to every shelf row below at once, rather than one shelf at a time */}
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {activeSort && (
-          <span className="text-xs text-paper-600">
-            Arranged by {SORT_OPTIONS.find((o) => o.value === activeSort)?.label.toLowerCase()}
-          </span>
-        )}
         <select
           aria-label="Sort every shelf by"
-          defaultValue=""
+          value={activeSort ?? ''}
           onChange={(e) => {
             const value = e.target.value as SortOption | '';
             if (value) handleApplySort(value);
-            e.target.value = '';
           }}
           className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 py-1.5 pl-2 pr-1.5 text-xs font-medium text-paper-800"
         >
@@ -433,6 +429,18 @@ export function ShelvesPage() {
             </option>
           ))}
         </select>
+
+        {activeSort && (
+          <button
+            type="button"
+            onClick={() => handleApplySort(activeSort, !sortDescending)}
+            aria-pressed={sortDescending}
+            title={sortDescending ? 'Arranged last to first; click for first to last' : 'Arranged first to last; click to reverse'}
+            className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 px-2 py-1.5 text-xs font-medium text-paper-800 hover:bg-paper-100"
+          >
+            {sortDescending ? 'Z → A / newest first' : 'A → Z / oldest first'}
+          </button>
+        )}
 
         <div className="inline-flex rounded-lg border border-paper-300 bg-paper-50 p-0.5 text-xs font-medium">
           <button
@@ -544,6 +552,7 @@ export function ShelvesPage() {
           initialQuery={addQuery}
           initialCandidate={addStart.candidate}
           startManual={addStart.manual}
+          initialManualTitle={addStart.title}
           onClose={closeAddBook}
           onAdded={(workId, title) => {
             closeAddBook();

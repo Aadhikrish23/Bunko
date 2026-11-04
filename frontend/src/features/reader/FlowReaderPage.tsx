@@ -220,10 +220,11 @@ export function FlowReaderPage() {
   const flashTimerRef = useRef<number | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const work = useWork(manifest.data?.workId);
-  useAssistantPageBook(manifest.data?.workId);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const updateStatus = useUpdateWorkStatus();
   const [currentStructuralId, setCurrentStructuralId] = useState<string | null>(null);
+  // The Assistant knows which book, and which chapter, is open: "this chapter" means something to it.
+  useAssistantPageBook(manifest.data?.workId, currentStructuralId ?? undefined);
 
   // Chapter translation (SRS §20.5, T-091): the chosen language is
   // remembered per edition on this device; the translations themselves
@@ -898,6 +899,21 @@ export function FlowReaderPage() {
     );
   }
 
+  // The popup belongs to the selection: when the selection goes (a click elsewhere), so does it, unless the reader is
+  // working inside the popup itself. A new layout moves the text out from under it, so it goes too.
+  useEffect(() => {
+    function onSelectionChange() {
+      if (window.getSelection()?.toString().trim()) return;
+      if (document.activeElement?.closest('[data-selection-toolbar]')) return;
+      setActiveSelection(null);
+    }
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => document.removeEventListener('selectionchange', onSelectionChange);
+  }, []);
+  useEffect(() => {
+    setActiveSelection(null);
+  }, [settings, bookWidth, bookHeight]);
+
   // Opening a panel or the assistant leaves the selection popup behind otherwise.
   useEffect(() => {
     if (showSettingsDrawer || showTranslatePanel || assistantOpen) setActiveSelection(null);
@@ -919,6 +935,9 @@ export function FlowReaderPage() {
     const selection = window.getSelection();
     const text = selection?.toString()?.trim();
     if (!selection || !text) return;
+    // Only text in the book is the book's to highlight: not what was typed in a search box or a note.
+    const anchor = selection.anchorNode instanceof Element ? selection.anchorNode : selection.anchorNode?.parentElement;
+    if (!anchor?.closest('.reader-pages')) return;
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
     const lines = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
@@ -1862,9 +1881,12 @@ export function FlowReaderPage() {
 
       {/* The end of the book (R4-07): offer to mark it finished. */}
       {positionResolved && (atLastView || (isContinuous && scrollProgressPercent >= 99.5)) && work.data && work.data.status !== 'FINISHED' && (
+        // Laid over the foot of the book rather than added under it: a bar that takes height from the page area
+        // makes the book measure itself again, and the pages and the count change under the reader (R15-11).
+        <div className="relative h-0">
         <div
           style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
-          className="flex flex-wrap items-center justify-center gap-3 border-t px-4 py-2 text-sm"
+          className="absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-center gap-3 border-t px-4 py-2 text-sm shadow-md"
         >
           <span className="font-display">The end. Finished {work.data.title}?</span>
           <Button
@@ -1874,6 +1896,7 @@ export function FlowReaderPage() {
           >
             Mark as finished
           </Button>
+        </div>
         </div>
       )}
 

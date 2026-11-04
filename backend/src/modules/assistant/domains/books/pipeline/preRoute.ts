@@ -13,7 +13,15 @@ import { DISCOVERY_ASK, EXPLICIT_ACTION, LOOKS_LIKE_QUESTION, MENTIONS_POINTER, 
 import { IntentTargetType } from '../../../intent/IntentTargetType';
 import { namedTitles } from '../text/match';
 import { externalFactsFor, titlesAsked } from '../conversation/externalFacts';
-import { chapterSummaryAsk, chapterSummaryReply, factsAboutBooks, isBookTalk, tasteSummary } from '../conversation/bookTalk';
+import {
+  asksToLogSession,
+  chapterSummaryAsk,
+  chapterSummaryReply,
+  factsAboutBooks,
+  isBookTalk,
+  splitCommandAndQuestion,
+  tasteSummary,
+} from '../conversation/bookTalk';
 import { undoLastChange, UNDO_ASK } from './undo';
 
 /**
@@ -25,8 +33,11 @@ import { undoLastChange, UNDO_ASK } from './undo';
 const POLITE_REQUEST =
   /^\s*(?:hey|hi|ok|okay)?[\s,]*(?:can|could|would|will)\s+you\s+(?:please\s+)?(?=(?:put|add|mark|set|move|rate|remove|delete|take|create|make|note|review|start|shelve|file|undo)\b)/i;
 
+// "it" / "that one" in a command: the book the reader themselves last named.
+const POINTER_WORD = /\b(it|that one|this one|that book)\b/i;
+
 export async function preRoute({ userId, requestId, message: said, client, session, requestContext, model }: PreRouteInput): Promise<PreRouteOutcome> {
-  const message = said.replace(POLITE_REQUEST, '').replace(/\?\s*$/, (q) => (POLITE_REQUEST.test(said) ? '' : q));
+  let message = said.replace(POLITE_REQUEST, '').replace(/\?\s*$/, (q) => (POLITE_REQUEST.test(said) ? '' : q));
   const [books, shelves] = await Promise.all([loadLibrary(userId), loadShelves(userId)]);
   requestContext.library = snapshotOf(books, shelves);
   requestContext.recentExchanges = recentExchanges.get(userId);
@@ -34,9 +45,16 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   requestContext.page = pageTitle ? { bookTitle: pageTitle } : {};
 
   const titles = books.map((b) => b.title);
-  const lastReply = recentExchanges.get(userId).slice(-1)[0]?.assistant ?? '';
+  const recent = recentExchanges.get(userId);
+  const lastReply = recent.slice(-1)[0]?.assistant ?? '';
+  const lastUserMessage = recent.slice(-1)[0]?.user ?? '';
+  // The book the reader themselves last named or asked about, held or not ("who wrote the name of the
+  // wind" -> "add it"): not whichever book the assistant's own reply, or an older turn, happened to name.
+  const lastUserBook = namedTitles(lastUserMessage, titles)[0] ?? titlesAsked(lastUserMessage)[0] ?? null;
+  const lastUserOwned = lastUserBook && titles.includes(lastUserBook) ? lastUserBook : null;
   // On a book's page, "it" and "this one" are that book, before whatever was discussed last.
-  const currentTitle = pageTitle ?? lastNamedTitle(lastReply, titles) ?? session.references.currentBook?.displayName ?? null;
+  const currentTitle = pageTitle ?? lastUserOwned ?? lastNamedTitle(lastReply, titles) ?? session.references.currentBook?.displayName ?? null;
+  const shelfNames = shelves.map((s) => s.name);
   const reply = (text: string): PreRouteOutcome => ({ kind: 'reply', response: { success: true, message: text } });
   const plan = (intents: AIIntent[]): PreRouteOutcome => ({ kind: 'plan', plan: { id: requestId, requestId, intents } });
 
@@ -48,9 +66,29 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     return reply("There's nothing waiting for a yes right now; that question may have expired. Tell me again what you'd like and I'll ask once more.");
   }
 
+  // "read dune for 20 mins yesterday": a session can only be logged in the Journal; say so, don't guess a status.
+  if (asksToLogSession(message)) {
+    return reply('I can’t log a reading session from here yet. Add it in the Journal with “Log a session”, or start a session from the book’s page and I’ll leave the rest to you.');
+  }
+
+  // "add it to my tbr" after a question about a book the reader doesn't hold: "it" is that book.
+  if (!pageTitle && lastUserBook && POINTER_WORD.test(message) && EXPLICIT_ACTION.test(message) && namedTitles(message, titles).length === 0) {
+    message = message.replace(POINTER_WORD, lastUserBook);
+  }
+
+  // What the model is given to answer about a book: the reader's record of it and what the catalogues say.
+  const answerAbout = async (subject: string[], asked: string): Promise<string> => {
+    const catalogue = await externalFactsFor(subject.length > 0 ? subject : titlesAsked(message));
+    requestContext.facts =
+      [await factsAboutBooks(books.filter((b) => subject.includes(b.title))), catalogue && `From the book catalogues:\n${catalogue}`]
+        .filter(Boolean)
+        .join('\n') || undefined;
+    return (await model.answerSafely(asked, requestContext).catch(() => '')).trim();
+  };
+
   // "summarize chapter 3 of this book": that chapter's text, summarized -- never a library search
   // (the planner once read "Chapter 1" as a title and found nothing).
-  const chapterAsk = chapterSummaryAsk(withPageBook(message, pageTitle));
+  const chapterAsk = chapterSummaryAsk(message) ?? chapterSummaryAsk(withPageBook(message, pageTitle));
   if (chapterAsk) {
     const named = namedTitles(message, titles)[0];
     const title = named ?? pageTitle ?? currentTitle;
@@ -58,7 +96,18 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     if (!book) {
       return reply('Which book is that chapter in? Tell me its title, like "summarize chapter 1 of Piranesi", or open the book first and say "this book".');
     }
-    return reply(await chapterSummaryReply(userId, book, chapterAsk.chapter));
+    return reply(await chapterSummaryReply(userId, book, chapterAsk, client.pageChapterId));
+  }
+
+  // "add the hobbit to my tbr and tell me what its about": do the command, and answer the question first.
+  const compound = splitCommandAndQuestion(message);
+  if (compound && !RECOMMEND_ASK.test(compound.question)) {
+    const command = withPageBook(compound.command, pageTitle);
+    const quick = parseCommands(command, titles, shelfNames);
+    const planned = quick ? { id: requestId, requestId, intents: quick } : await model.planWithRetry(command, requestContext);
+    const about = planned.intents[0]?.targets?.[0]?.name;
+    const answer = await answerAbout(about ? [about] : [], about ? `${compound.question} (the book in question: ${about})` : compound.question);
+    return { kind: 'plan', plan: planned, ...(answer ? { notice: `${answer}\n\n` } : {}) };
   }
 
   // "tell me about X", "is it worth reading?": a question about a book itself, answered by the
@@ -69,22 +118,27 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     const named = namedTitles(message, titles);
     // "it" / "this one" means the book on the page, or the one just discussed.
     const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? (pageTitle ?? currentTitle) : null;
-    const subject = pointer ? [pointer] : named;
-    // What the catalogues say about the book (year, language, blurb) beside the reader's own record of it.
-    const catalogue = await externalFactsFor(subject.length > 0 ? subject : titlesAsked(message));
-    requestContext.facts =
-      [await factsAboutBooks(books.filter((b) => subject.includes(b.title))), catalogue && `From the book catalogues:\n${catalogue}`]
-        .filter(Boolean)
-        .join('\n') || undefined;
-    const asked = pointer ? `${message} (the book in question: ${pointer})` : withPageBook(message, pageTitle);
-    const answer = await model.answerSafely(asked, requestContext).catch(() => '');
-    if (answer.trim()) return reply(answer.trim());
+    const answer = await answerAbout(pointer ? [pointer] : named, pointer ? `${message} (the book in question: ${pointer})` : withPageBook(message, pageTitle));
+    if (answer) return reply(answer);
   }
 
   // Questions about the reader's own records, answered from their data.
-  if (LOOKS_LIKE_QUESTION.test(message.trim()) || isQuestionOnly(message)) {
+  const isQuestion = LOOKS_LIKE_QUESTION.test(message.trim()) || isQuestionOnly(message);
+  if (isQuestion) {
     const answer = await answerFromLibrary(withPageBook(message, pageTitle), { userId, books, shelves, currentTitle });
     if (answer) return reply(answer);
+  }
+
+  // A question about a book the records couldn't answer ("who's the narrator in X", "how many pages is X"):
+  // the model, with what is known about the book, instead of the planner (which only searches the library).
+  if (isQuestion && !RECOMMEND_ASK.test(message) && !EXPLICIT_ACTION.test(message)) {
+    const named = namedTitles(message, titles);
+    const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? currentTitle : null;
+    const subject = pointer ? [pointer] : named;
+    if (subject.length > 0) {
+      const answer = await answerAbout(subject, pointer ? `${message} (the book in question: ${pointer})` : message);
+      if (answer) return reply(answer);
+    }
   }
 
   // "what should I read next?" needs no planning.
@@ -102,7 +156,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   }
 
   // "rate dune 4", "finished circe", "put dune on my sci-fi shelf": no model needed.
-  const quick = parseCommands(withPageBook(message, pageTitle), titles, shelves.map((s) => s.name));
+  const quick = parseCommands(withPageBook(message, pageTitle), titles, shelfNames);
   if (quick) {
     // "finished circe, 4 stars and put it on comfort reads": "it" is the book this message
     // names, not whatever the last turn was about.

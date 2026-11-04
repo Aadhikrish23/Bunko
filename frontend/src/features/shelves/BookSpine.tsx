@@ -48,7 +48,7 @@ function MoveButtons({
   return (
     <div
       className={`pointer-events-none absolute z-10 hidden items-center gap-0.5 group-hover:flex group-focus-within:flex ${
-        vertical ? 'inset-x-0 top-1 justify-center' : 'inset-x-0 -top-7 justify-center'
+        vertical ? 'inset-x-0 top-1 justify-center' : 'inset-x-0 -top-9 justify-center'
       }`}
     >
       <button
@@ -59,9 +59,9 @@ function MoveButtons({
         }}
         disabled={!onMoveLeft}
         aria-label={`Move "${title}" earlier on the shelf`}
-        className="focus-visible:focus-ring pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
+        className="focus-visible:focus-ring pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
       >
-        <ChevronLeft className="h-3.5 w-3.5" />
+        <ChevronLeft className="h-4 w-4" />
       </button>
       <button
         type="button"
@@ -71,9 +71,9 @@ function MoveButtons({
         }}
         disabled={!onMoveRight}
         aria-label={`Move "${title}" later on the shelf`}
-        className="focus-visible:focus-ring pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
+        className="focus-visible:focus-ring pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
       >
-        <ChevronRight className="h-3.5 w-3.5" />
+        <ChevronRight className="h-4 w-4" />
       </button>
     </div>
   );

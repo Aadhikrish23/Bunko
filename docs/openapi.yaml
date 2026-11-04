@@ -76,6 +76,24 @@ paths:
                     properties:
                       accessToken: { type: string }
 
+  /auth/logout:
+    post:
+      summary: End the session (revokes the refresh token and clears its cookie)
+      description: "Signing out must end the session on the server, or the refresh cookie signs the browser straight back in. A missing or invalid token is already signed out, so it is not an error."
+      security: []
+      responses:
+        "200":
+          description: Signed out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      signedOut: { type: boolean }
+
   /users/me:
     get:
       summary: Get the authenticated user's own profile (SRS §23)
