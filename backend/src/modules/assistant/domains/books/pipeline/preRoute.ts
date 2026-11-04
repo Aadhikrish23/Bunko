@@ -12,6 +12,7 @@ import { isQuestionOnly, lastNamedTitle } from './planChecks';
 import { DISCOVERY_ASK, EXPLICIT_ACTION, LOOKS_LIKE_QUESTION, MENTIONS_POINTER, POINTS_BACK, RECOMMEND_ASK } from './patterns';
 import { IntentTargetType } from '../../../intent/IntentTargetType';
 import { namedTitles } from '../text/match';
+import { externalFactsFor, titlesAsked } from '../conversation/externalFacts';
 import { chapterSummaryAsk, chapterSummaryReply, factsAboutBooks, isBookTalk, tasteSummary } from '../conversation/bookTalk';
 import { undoLastChange, UNDO_ASK } from './undo';
 
@@ -62,12 +63,19 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
 
   // "tell me about X", "is it worth reading?": a question about a book itself, answered by the
   // model from the book's own details -- not a record of the reader's, and not a command.
-  if (isBookTalk(message) && !RECOMMEND_ASK.test(message)) {
+  // "Who wrote X" is the library's to answer for a book it holds; for one it doesn't, the catalogues are.
+  const asksAuthorOfOther = /\bwho (?:wrote|is the author of)\b/i.test(message) && namedTitles(message, titles).length === 0 && titlesAsked(message).length > 0;
+  if ((isBookTalk(message) || asksAuthorOfOther) && !RECOMMEND_ASK.test(message)) {
     const named = namedTitles(message, titles);
     // "it" / "this one" means the book on the page, or the one just discussed.
     const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? (pageTitle ?? currentTitle) : null;
     const subject = pointer ? [pointer] : named;
-    requestContext.facts = await factsAboutBooks(books.filter((b) => subject.includes(b.title)));
+    // What the catalogues say about the book (year, language, blurb) beside the reader's own record of it.
+    const catalogue = await externalFactsFor(subject.length > 0 ? subject : titlesAsked(message));
+    requestContext.facts =
+      [await factsAboutBooks(books.filter((b) => subject.includes(b.title))), catalogue && `From the book catalogues:\n${catalogue}`]
+        .filter(Boolean)
+        .join('\n') || undefined;
     const asked = pointer ? `${message} (the book in question: ${pointer})` : withPageBook(message, pageTitle);
     const answer = await model.answerSafely(asked, requestContext).catch(() => '');
     if (answer.trim()) return reply(answer.trim());
@@ -82,7 +90,9 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // "what should I read next?" needs no planning.
   if (RECOMMEND_ASK.test(message) && !EXPLICIT_ACTION.test(message)) {
     // What this reader loved and gave up on, so a suggestion is theirs and not generic.
-    requestContext.facts = tasteSummary(books);
+    // "something like X": what the catalogues say X is, so "like" means something even for a book not on their shelves.
+    const likeCatalogue = DISCOVERY_ASK.test(message) ? await externalFactsFor(titlesAsked(message).slice(0, 1)) : undefined;
+    requestContext.facts = [tasteSummary(books), likeCatalogue && `The book they want something like (catalogue):\n${likeCatalogue}`].filter(Boolean).join('\n') || undefined;
     const intents: AIIntent[] = [
       { type: BookIntent.RecommendBook, confidence: 1, targets: [], parameters: [{ type: IntentParameterType.Text, value: message }] },
     ];

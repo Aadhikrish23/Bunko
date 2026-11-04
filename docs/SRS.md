@@ -1474,6 +1474,9 @@ that".
 -   **Answers questions about a book.** "What's this one about?", "is
     it worth reading?", "tell me about it" get a plain-text answer
     (never an action) written from the book's details in the library
+    and from the book catalogues Bunko already searches when adding a
+    book (year, original language, series, blurb), so a book that is not
+    in the library is answered from what the catalogue says about it,
     plus the model's general knowledge, labelled as AI-generated and
     never inventing what it isn't sure of. "This book" means the book
     whose page the reader is on, or the one just discussed.

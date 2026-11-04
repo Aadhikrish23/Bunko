@@ -1273,6 +1273,7 @@ Depends on: T-114
 - [x] Translate this page (or spread): small requests, kept per reader (`POST /ai/editions/:id/translate-passage`), so turning back is free
 - [x] Translate a selection from the selection popup
 - [x] Chapter translation segments are ~1,500 characters (were 6,000); ai-service skips a model the account cannot use (NIM 404), and rejects a translation far shorter than its source (retries once)
+- [x] An interrupted scanned-book read resumes from the pages it finished (and only those) instead of starting over
 - [x] Scanned PDFs (no usable text layer) read into text again: OCR had failed on every page of books that draw their text as glyphs (two copies of the canvas library); it now renders through pdfjs's own canvas, saves progress every 20 pages so text appears as it is read, restarts a stalled run when the book is opened, and the reader shows "reading its pages into text: N of M" instead of blank pages
 - [x] Root cause of "The AI service could not complete this request": a listed-but-unusable fallback model and a primary model too slow for long passages (not chapter size alone)
 
@@ -1282,6 +1283,7 @@ Depends on: T-103
 - [x] A question about a book ("tell me about X", "is X worth reading?") is answered by the model from verified facts about the book instead of being planned as a library search
 - [x] "Summarize chapter N of this/that book" summarizes that chapter (`/internal/chapter-summary` on ai-service), under the translation (book-text) consent plus the generated-insights consent and daily allowance; stores nothing
 - [x] The book page and the reader tell the Assistant which book "this book" is (`client.pageBookId`)
+- [x] External book facts: a question about a book (owned or not), "who wrote X" for a book not in the library, and "something like X" look X up in the metadata catalogues (year, language, series, blurb; 8 s limit, cached) and hand the model only what the catalogue gives — the books pack's counterpart of RoninArc's game-database lookup
 - [x] A reader's taste (loved / didn't finish / reading now) grounds "what should I read next?" suggestions
 - [x] The compact Assistant launcher is available in the reader
 - [x] Consent label and AI_DATA_POLICY updated (policy version 2026-11-04.1)

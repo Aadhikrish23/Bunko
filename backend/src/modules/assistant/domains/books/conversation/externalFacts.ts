@@ -1,0 +1,112 @@
+import { searchBookMetadata, type MetadataCandidate } from '../../../../metadata/metadata.service';
+import { logger } from '../../../../../lib/logger';
+import { titleScore } from '../text/match';
+
+// Facts about a book from the catalogues Bunko already searches when adding one (Open Library and the
+// others), so the assistant's answer about a book it doesn't hold a record of -- or a record that has no
+// year, language or blurb -- rests on what the catalogue says, not on the model's memory of it. The
+// books pack's counterpart of RoninArc's game-database lookup.
+
+/** What reads as a book title in "tell me about X", "is X worth reading?", "something like X"... */
+const ASKED_ABOUT: RegExp[] = [
+  /\btell me (?:more )?about\s+(.+?)\s*(?:[?.!,]|$)/i,
+  /\bwhat(?:'s| is| are)\s+(.+?)\s+about\b/i,
+  /\b(?:is|was|are)\s+(.+?)\s+(?:worth|good|any good|a good read|hard|long|slow|dark|sad|funny|scary|heavy|difficult)\b/i,
+  /\bshould i (?:read|start|try)\s+(.+?)\s*(?:\s(?:or|next|first|before|after|if)\b|[?.!,]|$)/i,
+  /\bwho (?:wrote|is the author of|are the characters in)\s+(.+?)\s*(?:[?.!,]|$)/i,
+  /\bwhen (?:was|did)\s+(.+?)\s+(?:publish|written|come out|released)/i,
+  /\b(?:books?|something|anything|novels?)?\s*(?:like|similar to)\s+(.+?)\s*(?:[?.!,]|$)/i,
+  /\bsummar(?:y|ize|ise)(?: of)?\s+(.+?)\s*(?:[?.!,]|$)/i,
+  /\bhow long is\s+(.+?)\s*(?:[?.!,]|$)/i,
+];
+
+/** Words those patterns catch that aren't a book ("is it good", "something like that"). */
+const NOT_A_BOOK =
+  /^(?:it|this|that|this one|that one|this book|that book|the book|one|something|anything|more|them|these|those|him|her|there|next|first|now|today|tonight|later|again|soon|my (?:list|library|shelf)|(?:a|any|the) (?:book|novel|story)s?)$/i;
+
+function cleanTitle(raw: string): string | null {
+  const title = raw
+    .replace(/^["“'‘]+|["”'’]+$/g, '')
+    .replace(/^(?:the (?:book|novel)\s+)/i, '')
+    .replace(/\s+(?:book|novel)$/i, '')
+    .trim();
+  if (!title || title.length > 120 || NOT_A_BOOK.test(title)) return null;
+  return title;
+}
+
+/** The book titles a question is about, in the order asked (a plain guess: the catalogue decides if they exist). */
+export function titlesAsked(message: string): string[] {
+  const found: string[] = [];
+  for (const pattern of ASKED_ABOUT) {
+    const raw = message.match(pattern)?.[1];
+    const title = raw ? cleanTitle(raw) : null;
+    if (title && !found.some((t) => t.toLowerCase() === title.toLowerCase())) found.push(title);
+  }
+  return found;
+}
+
+// How well a catalogue entry must match the title asked for before its facts are trusted as that book's.
+const MIN_MATCH_SCORE = 75;
+
+/** The catalogue entry that is the book asked about, if any is close enough; richer entries win ties. */
+export function bestCandidate(title: string, candidates: MetadataCandidate[]): MetadataCandidate | undefined {
+  // "Piranesi by Susanna Clarke": the title part is what is matched, the author part only breaks ties.
+  const [asked, author] = title.split(/\s+by\s+/i);
+  const richness = (c: MetadataCandidate) => (c.firstPublishYear ? 1 : 0) + (c.description ? 1 : 0) + (c.authors.length ? 1 : 0);
+  return candidates
+    .map((candidate) => ({
+      candidate,
+      score:
+        titleScore(asked ?? title, candidate.title) +
+        (author && candidate.authors.some((a) => a.toLowerCase().includes(author.trim().toLowerCase())) ? 5 : 0),
+    }))
+    .filter((s) => s.score >= MIN_MATCH_SCORE)
+    .sort((a, b) => b.score - a.score || richness(b.candidate) - richness(a.candidate))[0]?.candidate;
+}
+
+const BLURB_CHARS = 450;
+
+/** One line of facts, only what the catalogue actually gives: nothing is filled in. */
+export function describeCandidate(c: MetadataCandidate): string {
+  const parts = [
+    c.authors.length ? `by ${c.authors.slice(0, 3).join(', ')}` : null,
+    c.firstPublishYear ? `first published ${c.firstPublishYear}` : null,
+    c.originalLanguage ? `originally in ${c.originalLanguage}` : null,
+    c.seriesName ? `part of the ${c.seriesName} series` : null,
+    c.partsCount ? `${c.partsCount} parts` : null,
+  ].filter(Boolean);
+  const blurb = c.description?.replace(/\s+/g, ' ').trim();
+  const shown = blurb ? `${blurb.slice(0, BLURB_CHARS)}${blurb.length > BLURB_CHARS ? '…' : ''}` : '';
+  return `${c.title}${parts.length ? ` (${parts.join('; ')})` : ''}.${shown ? ` Catalogue blurb: ${shown}` : ''}`;
+}
+
+// A search is several seconds of catalogue calls; the answer shouldn't wait on it longer than this.
+const LOOKUP_TIMEOUT_MS = 8_000;
+const cache = new Map<string, { at: number; line: string | null }>();
+const CACHE_MS = 60 * 60 * 1000;
+
+async function lookUp(title: string): Promise<string | null> {
+  const key = title.toLowerCase();
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.line;
+  let line: string | null = null;
+  try {
+    const results = await Promise.race([
+      searchBookMetadata(title.split(/\s+by\s+/i)[0] ?? title),
+      new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), LOOKUP_TIMEOUT_MS)),
+    ]);
+    const best = bestCandidate(title, results);
+    line = best ? describeCandidate(best) : null;
+    // Only a real answer is remembered: a timeout or an outage shouldn't hide the book for an hour.
+    if (line || results.length > 0) cache.set(key, { at: Date.now(), line });
+  } catch (error) {
+    logger.warn({ err: error, title }, 'Book facts lookup failed');
+  }
+  return line;
+}
+
+/** Catalogue facts for up to two of the books a question names; empty when nothing matched or the catalogues were slow. */
+export async function externalFactsFor(titles: string[]): Promise<string | undefined> {
+  const lines = (await Promise.all(titles.slice(0, 2).map(lookUp))).filter((l): l is string => l !== null);
+  return lines.length ? lines.join('\n') : undefined;
+}

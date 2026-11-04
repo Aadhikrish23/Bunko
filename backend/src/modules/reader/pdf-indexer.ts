@@ -196,6 +196,8 @@ export async function indexPdf(
   options?: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ocrWorker?: any;
+    /** Units a run of this same version already read (a run that was cut short): reused, not read again. */
+    alreadyRead?: Map<string, ChapterUnit>;
     /** Called every few pages of an OCR run with the units finished so far, so text can appear as it is read. */
     onProgress?: (finished: ChapterUnit[], pagesDone: number, totalPages: number) => Promise<void>;
   }
@@ -353,6 +355,11 @@ export async function indexPdf(
     // — no separate id scheme to keep in sync. Each unit is a page, not a
     // true chapter, since there's no structural signal to group pages by.
     for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+      const before = options?.alreadyRead?.get(String(pageNumber));
+      if (before) {
+        units.push(before);
+        continue;
+      }
       const text = hasTextLayer || options?.ocrWorker ? await extractPageText(pageNumber) : '';
       units.push({
         structuralId: String(pageNumber),

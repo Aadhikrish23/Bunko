@@ -64,9 +64,18 @@ export async function runOcrBackfill(editionId: string): Promise<void> {
   };
 
   try {
-    await save([], 'running', 0, existingGraph.units.length);
+    // A run of this version that was cut short (the server restarted) picks up where it stopped. Pages
+    // are read in order, one unit per page, so what it finished is exactly the first `pagesDone`: text
+    // further on is from an earlier version of the reading and is read again, not trusted.
+    const resumable =
+      existingGraph.ocr?.version === OCR_VERSION && existingGraph.ocr.totalPages === existingGraph.units.length
+        ? existingGraph.units.slice(0, existingGraph.ocr.pagesDone).filter((unit) => unit.text.length > 0)
+        : [];
+    const alreadyRead = resumable.length > 0 ? new Map(resumable.map((unit) => [unit.structuralId, unit])) : undefined;
+    await save(resumable, 'running', alreadyRead ? existingGraph.ocr!.pagesDone : 0, existingGraph.units.length);
     const graph = await indexPdf(buffer, {
       ocrWorker,
+      alreadyRead,
       onProgress: (finished, pagesDone, totalPages) => save(finished, 'running', pagesDone, totalPages),
     });
     const unitsWithText = graph.units.filter((u) => u.text.length > 0).length;
