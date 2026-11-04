@@ -16,6 +16,8 @@ export interface AIRequestContext {
   page?: { bookTitle?: string; collectionName?: string };
   /** Facts from the game database about the games a question names (answer mode only). */
   facts?: string;
+  /** The message as typed, before shorthand is spelled out (a shelf's own name may contain shorthand). */
+  rawMessage?: string;
 }
 
 

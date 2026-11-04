@@ -61,6 +61,29 @@ test.describe('already owned', () => {
 });
 
 import { isBookTalk } from '../src/modules/assistant/domains/books/conversation/bookTalk';
+import { parseCommands } from '../src/modules/assistant/domains/books/conversation/quickCommands';
+import { normalizeSlang } from '../src/modules/assistant/domains/books/conversation/normalize';
+test.describe('shelves with status-like names, and several commands in one message (round 16)', () => {
+  const titles = ['Piranesi', 'The Hobbit', 'Circe', 'Dune'];
+  const shelves = ['Winter tbr', 'Comfort Reads'];
+  const summary = (message: string) =>
+    parseCommands(message, titles, shelves)?.map((i) => [i.type, ...i.targets.map((t) => t.name)].join(':'));
+
+  test('"winter tbr" is a shelf, not a status, and stays "winter tbr" when shorthand is spelled out elsewhere', () => {
+    expect(summary('put piranesi on winter tbr')).toEqual(['OrganizeShelf:Winter tbr:piranesi']);
+    expect(summary('please put piranesi on winter tbr')).toEqual(['OrganizeShelf:Winter tbr:piranesi']);
+    expect(summary('add piranesi to my Winter tbr shelf')).toEqual(['OrganizeShelf:Winter tbr:piranesi']);
+    expect(summary('put piranesi on my want to read list')).toEqual(['SetStatus:piranesi']);
+    expect(normalizeSlang('add piranesi to my Winter tbr shelf', new Set(['winter', 'tbr']))).toBe('add piranesi to my Winter tbr shelf');
+    expect(normalizeSlang('add piranesi to my tbr')).toBe('add piranesi to my want to read list');
+  });
+
+  test('both halves of "dnf the hobbit and started circe", and both books of "finished dune and circe"', () => {
+    expect(summary('dnf the hobbit and started circe')).toEqual(['SetStatus:the hobbit', 'SetStatus:circe']);
+    expect(summary('finished dune and circe')).toEqual(['SetStatus:dune', 'SetStatus:circe']);
+  });
+});
+
 test.describe('what is it about', () => {
   test('"tell me what X is about" is a question about the book', () => {
     expect(isBookTalk('tell me what the hobbit is about')).toBe(true);

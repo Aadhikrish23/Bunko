@@ -56,6 +56,9 @@ export interface Mark {
   end: number;
   color: string;
   id: string;
+  /** Carries a margin note (shown with a dotted underline) / was saved as a quote (solid underline). */
+  note?: boolean;
+  quote?: boolean;
 }
 
 /** A fragment cut into plain and highlighted runs. */

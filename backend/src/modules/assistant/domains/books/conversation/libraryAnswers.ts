@@ -106,6 +106,11 @@ export async function answerFromLibrary(question: string, ctx: AnswerContext): P
       if (!about.rating && about.status === 'FINISHED') return `You finished ${about.title} but haven't rated it yet.`;
       return about.rating ? `You rated ${about.title} ${countWord(about.rating, 'star')}.` : `You haven't rated ${about.title} yet.`;
     }
+    if (/\bwhat did i (?:think|say|write|feel)\b|\bmy (?:thoughts|opinion|take|verdict)\b/.test(q)) {
+      if (about.reviewBody) return `Here’s what you wrote about ${about.title}${about.rating ? ` (${countWord(about.rating, 'star')})` : ''}: “${about.reviewBody}”`;
+      if (about.rating) return `You rated ${about.title} ${countWord(about.rating, 'star')} but didn’t write a review.`;
+      return `You haven’t reviewed or rated ${about.title} yet.`;
+    }
     if (/\b(review|reviewed)\b/.test(q)) {
       if (about.reviewBody) return `Your review of ${about.title}: "${about.reviewBody}"`;
       return about.rating ? `You rated ${about.title} ${countWord(about.rating, 'star')} but didn't write a review.` : `You haven't reviewed ${about.title}.`;

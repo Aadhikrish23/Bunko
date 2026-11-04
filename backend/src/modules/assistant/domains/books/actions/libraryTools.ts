@@ -98,7 +98,7 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
     const { dto, alreadyInLibrary } = await createWork(context.userId, {
       title: c.title,
       authors: c.authors,
-      genres: [],
+      genres: c.genres ?? [],
       seriesName: c.seriesName ?? null,
       coverImageUrl: c.coverImageUrl,
       externalSource: c.externalSource,
@@ -108,6 +108,9 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
       language: c.language ?? null,
       partsCount: c.partsCount ?? null,
       chaptersCount: c.chaptersCount ?? null,
+      firstPublishYear: c.firstPublishYear ?? null,
+      pageCount: c.pageCount ?? null,
+      publisher: c.publisher ?? null,
     });
     const by = c.authors[0] ? ` by ${c.authors[0]}` : '';
     if (alreadyInLibrary) {

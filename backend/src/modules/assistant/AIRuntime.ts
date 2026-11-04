@@ -98,6 +98,7 @@ export class AIRuntime {
         profiler.startLayer("conversation");
         const { session, requestContext } = await conversationRuntime.loadOrResume(userId, cleanRequest, requestId);
         profiler.stopLayer("conversation");
+        if (requestContext) requestContext.rawMessage = request.trim().replace(/\s+/g, " ");
 
         profiler.startLayer("memory");
         const memoryContext = await memoryRuntime.loadMemoryContext(userId);

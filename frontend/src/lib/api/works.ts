@@ -45,6 +45,10 @@ export type CreateWorkInput =
       language?: string | null;
       partsCount?: number | null;
       chaptersCount?: number | null;
+      /** What the catalogue entry states, kept with the book for its page. */
+      firstPublishYear?: number | null;
+      pageCount?: number | null;
+      publisher?: string | null;
       /** Set at creation (T-119) instead of a follow-up PATCH /works/:id. */
       status?: ReadingStatus;
       /** Only meaningful with status: 'FINISHED'; null means "don't know when" (SRS §18.2). */

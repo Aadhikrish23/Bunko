@@ -15,6 +15,10 @@ export interface MetadataCandidate {
   language?: string | null;
   partsCount?: number | null;
   chaptersCount?: number | null;
+  /** What a book page tells the reader (R16-05); only what the catalogue states. */
+  pageCount?: number | null;
+  publisher?: string | null;
+  genres?: string[];
 }
 
 export interface RelatedBook {
@@ -88,6 +92,26 @@ export function parsePartsAndChapters(desc: string | null | undefined): { partsC
   return { partsCount, chaptersCount };
 }
 
+// Subjects and categories as catalogues give them are mostly shelving noise ("Accessible book", "Protected DAISY",
+// "Large type books"); what is left is the few real genres, short and in a sensible case.
+const NOISY_SUBJECT = /(accessible|protected|daisy|large type|reading level|nyt|bestseller|in library|library|specimens?|schools?|study guide|textbook|collection|translations? into|juvenile literature|lending|open library|new york times|^fiction, general$|^general$)/i;
+
+export function cleanSubjects(raw: string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw ?? []) {
+    // "Fiction / Fantasy / Epic" is a path: its last step is the genre.
+    const subject = (item.split(/\s*(?:\/|--)\s*/).pop() ?? item).trim();
+    if (!subject || subject.length > 28 || NOISY_SUBJECT.test(subject)) continue;
+    const display = subject.charAt(0).toUpperCase() + subject.slice(1);
+    if (seen.has(display.toLowerCase())) continue;
+    seen.add(display.toLowerCase());
+    out.push(display);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
 function cleanDescription(raw: string): string {
   return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -104,6 +128,9 @@ interface GoogleBooksItem {
     publishedDate?: string;
     description?: string;
     language?: string;
+    pageCount?: number;
+    categories?: string[];
+    publisher?: string;
     imageLinks?: {
       thumbnail?: string;
       smallThumbnail?: string;
@@ -145,6 +172,9 @@ function toGoogleCandidate(item: GoogleBooksItem, targetLang?: string): Metadata
     language: userLang || detectedLang || 'English',
     partsCount,
     chaptersCount,
+    pageCount: info.pageCount && info.pageCount > 0 ? info.pageCount : null,
+    publisher: info.publisher ?? null,
+    genres: cleanSubjects(info.categories),
   };
 }
 
@@ -361,6 +391,9 @@ interface OpenLibraryDoc {
   isbn?: string[];
   first_publish_year?: number;
   first_sentence?: string | string[] | { value?: string };
+  number_of_pages_median?: number;
+  subject?: string[];
+  publisher?: string[];
 }
 
 interface OpenLibrarySearchResponse {
@@ -410,6 +443,9 @@ function toOpenLibraryCandidate(doc: OpenLibraryDoc, targetLang?: string): Metad
     language: userLang || 'English',
     partsCount,
     chaptersCount,
+    pageCount: doc.number_of_pages_median && doc.number_of_pages_median > 0 ? doc.number_of_pages_median : null,
+    publisher: doc.publisher?.[0] ?? null,
+    genres: cleanSubjects(doc.subject),
   };
 }
 
@@ -437,7 +473,7 @@ async function searchOpenLibrary(query: string, targetLang?: string): Promise<Me
 }
 
 async function searchOpenLibraryBy(param: 'q' | 'title', query: string, targetLang?: string): Promise<MetadataCandidate[]> {
-  const fields = 'key,title,author_name,cover_i,cover_edition_key,first_publish_year,isbn,first_sentence';
+  const fields = 'key,title,author_name,cover_i,cover_edition_key,first_publish_year,isbn,first_sentence,number_of_pages_median,subject,publisher';
   let url = `${OPEN_LIBRARY_SEARCH_URL}?${param}=${encodeURIComponent(query)}&limit=${MAX_RESULTS}&fields=${fields}`;
   if (targetLang && targetLang !== 'all') {
     url += `&language=${encodeURIComponent(targetLang)}`;
@@ -1227,7 +1263,7 @@ async function searchWikidataBooks(query: string): Promise<MetadataCandidate[]> 
 
 // Covers are a nicety on a search result and are filled in again when the book is added, so a search does not
 // wait on the cover lookups for more than a moment.
-const COVER_ENRICH_BUDGET_MS = 1_500;
+const COVER_ENRICH_BUDGET_MS = 900;
 
 async function enrichMissingCovers(candidates: MetadataCandidate[]): Promise<MetadataCandidate[]> {
   return Promise.race([
@@ -1474,7 +1510,7 @@ const SEARCH_CACHE_SECONDS = 3600;
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v3:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1518,8 +1554,118 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
     if (allCandidates.length >= 5) break;
   }
 
-  return rankByTitleMatch(trimmed, allCandidates, preferred);
+  const ranked = tidyResults(trimmed, rankByTitleMatch(trimmed, allCandidates, preferred));
+  if (ranked.length > 0 || trimmed.split(/\s+/).length < 3) return ranked;
+
+  // Nothing close: probably a typo the catalogues' own matching can't forgive ("left hand of darknes"). One more
+  // try with the last word dropped, which finds the book by the rest of its title; the result is still judged
+  // against what was actually typed, so a wrong book can't slip through.
+  const shorter = trimmed.split(/\s+/).slice(0, -1).join(' ');
+  const retry: MetadataCandidate[] = [];
+  const seenRetry = new Set<string>();
+  for (const c of await executeWaterfallSearch(shorter, targetLang)) {
+    const key = `${c.title.toLowerCase()}-${(c.authors || []).join(',').toLowerCase()}`;
+    if (!seenRetry.has(key)) {
+      seenRetry.add(key);
+      retry.push(c);
+    }
+  }
+  return tidyResults(trimmed, rankByTitleMatch(trimmed, retry, preferred));
 }
+
+// Summaries, study guides, box sets and the like are other books about the book, not the book (and a
+// reader who searches "dune summary" or "complete collection" does want them).
+const NOT_THE_BOOK =
+  /\b(summary of|summary:|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|books? \d+\s*[-–]\s*\d+)\b/i;
+
+export function isNotTheBook(title: string, query: string): boolean {
+  if (!NOT_THE_BOOK.test(title)) return false;
+  // Asked for by name: "dune summary", "lord of the rings box set".
+  const wanted = NOT_THE_BOOK.exec(title)?.[0]?.toLowerCase().split(/\s+/) ?? [];
+  return !wanted.some((w) => w.length > 3 && query.toLowerCase().includes(w));
+}
+
+/** How many of the typed words (three letters or more) the title or its authors hold, give or take one typo. */
+export function queryCoverage(query: string, title: string, authors: string[]): number {
+  const typed = titleKey(query).split(' ').filter((w) => w.length >= 3 && !['the', 'and', 'for'].includes(w));
+  if (typed.length === 0) return 1;
+  const have = titleKey(`${title} ${authors.join(' ')}`).split(' ');
+  const near = (a: string, b: string) => a === b || (a.length >= 4 && b.length >= 4 && Math.max(a.length, b.length) >= 5 && levenshtein(a, b) <= 1);
+  return typed.filter((w) => have.some((h) => near(w, h))).length / typed.length;
+}
+
+function levenshtein(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j]!;
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length]!;
+}
+
+/** The title without a trailing ". Author" / " by Author" some catalogues append, in a comparable form. */
+function editionKey(c: { title: string; authors: string[] }): string {
+  let title = titleKey(c.title.split(/\s*[:;(\[]/)[0] ?? c.title).replace(/^(the|a|an) /, '');
+  for (const author of c.authors) {
+    const a = titleKey(author);
+    if (a && title.endsWith(` ${a}`)) title = title.slice(0, -a.length - 1).trim();
+  }
+  return title;
+}
+
+const surname = (author: string | undefined) => titleKey(author ?? '').split(' ').pop() ?? '';
+
+/**
+ * What a reader should see for a search: no summaries or box sets, nothing that doesn't hold most of what
+ * was typed, and one entry per book (not one per edition: the richest, and the one credited to fewest
+ * people, since a graphic-novel adaptation lists its adapters beside the author).
+ */
+export function tidyResults<T extends MetadataCandidate>(query: string, ranked: T[]): T[] {
+  const relevant = ranked.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
+  const richness = (c: T) => (c.coverImageUrl ? 2 : 0) + (c.firstPublishYear ? 1 : 0) + (c.pageCount ? 1 : 0) + (c.description ? 1 : 0) + ((c.genres?.length ?? 0) > 0 ? 1 : 0);
+  const kept: T[] = [];
+  for (const c of relevant) {
+    const key = editionKey(c);
+    const twin = kept.findIndex((k) => {
+      if (editionKey(k) !== key) return false;
+      const a = surname(k.authors[0]);
+      const b = surname(c.authors[0]);
+      // The same book: the same first author, or one credit list contains the other's author.
+      return a === b || k.authors.some((x) => surname(x) === b) || c.authors.some((x) => surname(x) === a);
+    });
+    if (twin === -1) {
+      kept.push(c);
+    } else {
+      const k = kept[twin]!;
+      if (c.authors.length < k.authors.length || (c.authors.length === k.authors.length && richness(c) > richness(k))) kept[twin] = c;
+    }
+  }
+  // Several credits for one title: when most of them agree on an author, the lone others are mislabelled
+  // editions or look-alikes ("The Hobbit" by six different people), not other books. Where there is no
+  // clear majority (two books that share a title) all stay.
+  const byKey = new Map<string, T[]>();
+  for (const c of kept) byKey.set(editionKey(c), [...(byKey.get(editionKey(c)) ?? []), c]);
+  const dominant = new Map<string, string>();
+  for (const [key, group] of byKey) {
+    const counts = new Map<string, number>();
+    for (const c of group) counts.set(surname(c.authors[0]), (counts.get(surname(c.authors[0])) ?? 0) + 1);
+    const [top, count] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+    if (count >= 2) dominant.set(key, top);
+  }
+  return kept
+    .filter((c) => {
+      const top = dominant.get(editionKey(c));
+      return top === undefined || surname(c.authors[0]) === top || c.authors.some((a) => surname(a) === top);
+    })
+    .slice(0, MAX_TIDY_RESULTS);
+}
+
+const MAX_TIDY_RESULTS = 8;
 
 function titleKey(text: string): string {
   return text

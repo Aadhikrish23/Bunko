@@ -7,6 +7,7 @@ import { Card } from '../../components/ui/Card';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PageSpinner } from '../../components/ui/Spinner';
+import type { Work } from '../../lib/api/types';
 import { useDeleteWork, useUpdateWorkCover, useUpdateWorkStatus, useWork } from '../../lib/api/works';
 import { errorMessage } from '../../lib/error-message';
 import { BookSummaryPanel } from '../ai/BookSummaryPanel';
@@ -55,6 +56,31 @@ const FORMAT_LABELS = { PHYSICAL: 'Physical', EPUB: 'EPUB', PDF: 'PDF' } as cons
 function toDateInput(iso: string): string {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** First published, pages, publisher, genres, languages: only what is known, nothing filled in. */
+function BookFacts({ work }: { work: Work }) {
+  const facts: [string, string][] = [
+    work.firstPublishYear ? ['First published', String(work.firstPublishYear)] : null,
+    work.pageCount ? ['Pages', work.pageCount.toLocaleString()] : null,
+    work.publisher ? ['Publisher', work.publisher] : null,
+    work.genres.length > 0 ? ['Genres', work.genres.join(', ')] : null,
+    work.originalLanguage ? ['Written in', work.originalLanguage] : null,
+    work.language && work.language !== work.originalLanguage ? ['Your copy in', work.language] : null,
+    work.partsCount ? ['Parts', String(work.partsCount)] : null,
+    work.chaptersCount ? ['Chapters', String(work.chaptersCount)] : null,
+  ].filter((fact): fact is [string, string] => fact !== null);
+  if (facts.length === 0) return null;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      {facts.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-paper-600">{label}</dt>
+          <dd className="text-paper-900">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export function BookDetailPage() {
@@ -123,6 +149,8 @@ export function BookDetailPage() {
           </div>
 
           {data.description && <Synopsis text={cleanSynopsis(data.description)} />}
+
+          <BookFacts work={data} />
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <label htmlFor={`status-${data.id}`} className="text-sm text-paper-700">

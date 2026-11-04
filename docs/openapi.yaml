@@ -2262,6 +2262,9 @@ components:
             language: { type: string, nullable: true }
             partsCount: { type: integer, nullable: true }
             chaptersCount: { type: integer, nullable: true }
+            firstPublishYear: { type: integer, nullable: true }
+            pageCount: { type: integer, nullable: true, description: "As the catalogue entry states it; never guessed" }
+            publisher: { type: string, nullable: true }
             status: { $ref: "#/components/schemas/ReadingStatus" }
             finishedAt: { type: string, format: date-time, nullable: true, description: "Only meaningful with status FINISHED; null means don't know when (SRS §18.2), same default a follow-up PATCH would have" }
             shelfId: { type: string, format: uuid, description: "Puts the book straight on this shelf (T-115 exclusive membership applies; a shelfId already holding something else for this book can't happen for a work being created here, so this never conflicts)" }
@@ -2294,6 +2297,9 @@ components:
         language: { type: string, nullable: true }
         partsCount: { type: integer, nullable: true }
         chaptersCount: { type: integer, nullable: true }
+        pageCount: { type: integer, nullable: true }
+        publisher: { type: string, nullable: true }
+        genres: { type: array, items: { type: string }, description: "A few real genres from the catalogue's subjects" }
 
     WorkResponse:
       type: object
@@ -2340,6 +2346,9 @@ components:
             language: { type: string, nullable: true }
             partsCount: { type: integer, nullable: true }
             chaptersCount: { type: integer, nullable: true }
+            firstPublishYear: { type: integer, nullable: true, description: "From the catalogue entry; filled in the background for older books" }
+            pageCount: { type: integer, nullable: true }
+            publisher: { type: string, nullable: true }
             seriesWorks:
               type: array
               description: >

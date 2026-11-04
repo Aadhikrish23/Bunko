@@ -57,6 +57,10 @@ export interface Work {
   language?: string | null;
   partsCount?: number | null;
   chaptersCount?: number | null;
+  /** What the catalogue states about the book; null when it doesn't say. */
+  firstPublishYear?: number | null;
+  pageCount?: number | null;
+  publisher?: string | null;
   // Only populated on a single-work GET, empty on library-list rows.
   seriesWorks: SeriesSibling[];
   // When this book joined the library (shelf "date added" sort, T-111).
@@ -78,6 +82,9 @@ export interface MetadataCandidate {
   language?: string | null;
   partsCount?: number | null;
   chaptersCount?: number | null;
+  pageCount?: number | null;
+  publisher?: string | null;
+  genres?: string[];
 }
 
 export interface Shelf {

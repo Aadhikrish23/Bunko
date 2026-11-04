@@ -112,6 +112,12 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:create|make|start|add)\s+(?:a\s+)?(?:new\s+)?shelf\s+(?:called|named)\s+(.+)$/i))) {
     return [intent(BookIntent.CreateShelf, [shelfT(clean(m[1]!))])];
   }
+  // "put piranesi on winter tbr": a shelf the reader has, by its exact name, is a shelf even when its name reads like a
+  // status ("tbr", "finished", "reading"). Checked before anything reads the words as a status.
+  if ((m = text.match(/^(?:please\s+)?(?:put|add|move|shelve|file|stick)\s+(.+?)\s+(?:on|onto|to|in|into|under)\s+(?:my\s+|the\s+)?(.+?)(?:\s+shelf)?$/i))) {
+    const shelf = shelfNames.find((name) => norm(name) === norm(m![2]!));
+    if (shelf) return [intent(BookIntent.OrganizeShelf, [shelfT(shelf), bookT(clean(m[1]!))])];
+  }
   if ((m = text.match(/^(?:please\s+)?(?:take|remove|move)\s+(.+?)\s+(?:off|out of|from)\s+(?:my\s+|the\s+)?(.+?)\s+shelf$/i))) {
     return [intent(BookIntent.OrganizeShelf, [shelfT(clean(m[2]!)), bookT(clean(m[1]!))], [{ type: IntentParameterType.Boolean, value: false }])];
   }
@@ -194,7 +200,8 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
       .map((t) => ({ t, key: norm(mainTitle(t)) }))
       .filter(({ key }) => key.length >= 3 && said.startsWith(`${key} `))
       .sort((a, b) => b.key.length - a.key.length)[0];
-    if (ownedLead) rest = ownedLead.t;
+    // "finished dune and circe": the other book after the "and" is not trailing words to drop.
+    if (ownedLead && !/^and\s/i.test(said.slice(ownedLead.key.length).trim())) rest = ownedLead.t;
     const status = toStatus(verb.replace(/^'m /, ''));
     if (!status) return undefined;
     const out = [
@@ -222,7 +229,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
 /** "add dune and mark it reading" -> clauses; undefined when splitting would be a guess. */
 export function splitClauses(message: string): string[] {
   return message
-    .split(/\s*(?:;|\.\s+|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:add|rate|mark|set|put|take|remove|delete|note|review|start|finish|create|make)\b))\s*/i)
+    .split(/\s*(?:;|\.\s+|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up)\b))\s*/i)
     .map((c) =>
       c
         .trim()

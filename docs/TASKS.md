@@ -1303,8 +1303,17 @@ Depends on: T-120, T-121, T-122
 - [x] Shelves: a new shelf goes at the bottom (`Shelf.createdAt`); sort can be reversed and the picker shows the current sort; bigger move arrows
 - [x] Smaller: the custom-book form keeps what was searched for; the end-of-session field is marked required with a reason; the journal note sits under its quote; search by meaning shows the book and the best five; a missing synopsis is filled from the catalogues in the background
 
-### T-125 — Black-box round 16
+### T-125 — Black-box round 16 fixes (scores 7/5/4/8/7/7/6/6/8/6, overall 6)
 Depends on: T-124
+
+- [x] Book pages say what is known: first published, pages, publisher, genres, languages (new `Work.firstPublishYear/pageCount/publisher`; catalogue entries carry pages, publisher and subjects; older books are filled in the background; the assistant knows them)
+- [x] Catalogue search: one entry per book (not per edition), no summaries or box sets, nothing that does not hold most of what was typed, a typo gets a second try on the rest of the title; uncached searches ~2-3 s
+- [x] Assistant: a shelf named like a status ("Winter tbr") stays a shelf (the message as typed reaches the commands); "dnf X and started Y" and "finished X and Y" do every part; "what happens in <chapter title>" and "summarize the <title> chapter"; "remove the <shelf> shelf" says it can't; "what did I think of X" quotes the reader's own review; the whole waiting list in recommendations
+- [x] Search by meaning only shows close matches (similarity at least 0.5 and near the best)
+- [x] Smaller: the sidebar name updates after saving a profile; signing in returns to the page asked for; the shelf sort is remembered; "Back to search" keeps the query; the chapters list is a styled panel over the page; the finish prompt is a small pill; a note shows as a dotted underline and a quote as a solid one
+
+### T-126 — Black-box round 17
+Depends on: T-125
 
 - [ ] Run the next round; every module must score at least 8
 
@@ -1330,7 +1339,7 @@ Depends on: T-124
 | 12 — Library Assistant Chat | T-093 – T-105 (13) | **In Progress** |
 | 13 — NVIDIA Migration, Shelves Merge & Assistant Launcher | T-106 – T-112 (7) | **100% Complete** |
 | 14 — Shelves Redesign, Session Management & Reader Fixes | T-113 – T-119 (7) | **100% Complete** |
-| 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant | T-120 – T-125 (6) | **In Progress** |
+| 15 — Single Bookcase, One Reader, Page Translation & a Smarter Assistant | T-120 – T-126 (7) | **In Progress** |
 
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module

@@ -26,9 +26,10 @@ const REPLACEMENTS: [RegExp, string][] = [
   [/\b(thx|ty)\b/gi, 'thanks'],
 ];
 
-export function normalizeSlang(message: string): string {
+/** `keep`: words to leave as typed (the words of a shelf's name: "Winter tbr" is not "Winter want to read list"). */
+export function normalizeSlang(message: string, keep: ReadonlySet<string> = new Set()): string {
   let out = message;
-  for (const [pattern, replacement] of REPLACEMENTS) out = out.replace(pattern, replacement);
+  for (const [pattern, replacement] of REPLACEMENTS) out = out.replace(pattern, (match) => (keep.has(match.toLowerCase()) ? match : replacement));
   // "want to read list list" after "tbr list".
   return out.replace(/\bwant to read list list\b/gi, 'want to read list');
 }

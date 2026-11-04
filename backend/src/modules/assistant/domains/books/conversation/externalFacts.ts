@@ -74,6 +74,9 @@ export function describeCandidate(c: MetadataCandidate): string {
     c.originalLanguage ? `originally in ${c.originalLanguage}` : null,
     c.seriesName ? `part of the ${c.seriesName} series` : null,
     c.partsCount ? `${c.partsCount} parts` : null,
+    c.pageCount ? `${c.pageCount} pages` : null,
+    c.publisher ? `published by ${c.publisher}` : null,
+    c.genres && c.genres.length > 0 ? `genres: ${c.genres.slice(0, 4).join(', ')}` : null,
   ].filter(Boolean);
   // Open Library's description field is the book's own first sentence, not a blurb: left out.
   const blurb = c.externalSource === 'open-library' ? undefined : c.description?.replace(/\s+/g, ' ').trim();

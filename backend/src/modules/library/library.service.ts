@@ -58,6 +58,10 @@ export interface WorkSummaryDto {
   language: string | null;
   partsCount: number | null;
   chaptersCount: number | null;
+  // From the catalogue entry the book was added from; null when it has none (or the book was added by hand).
+  firstPublishYear: number | null;
+  pageCount: number | null;
+  publisher: string | null;
   // Only populated on a single-work GET, not on list views (avoids an
   // N+1 for every row in a library listing) — see getWork/getUserWorkOrThrow.
   seriesWorks: SeriesSiblingDto[];
@@ -111,6 +115,9 @@ function toWorkDto(
     language: userWork.work.language,
     partsCount: userWork.work.partsCount,
     chaptersCount: userWork.work.chaptersCount,
+    firstPublishYear: userWork.work.firstPublishYear,
+    pageCount: userWork.work.pageCount,
+    publisher: userWork.work.publisher,
     seriesWorks,
     addedAt: userWork.addedAt,
     rating,
@@ -252,7 +259,10 @@ async function getUserWorkOrThrow(userId: string, workId: string): Promise<WorkS
   // Same for a missing cover, and only one that's clearly this book (pickMatchingCover).
   if (!userWork.work.coverImageUrl) fillCoverInBackground(userWork.work.id, userWork.work.title, authorNames);
   // A book page with no synopsis gets one from the catalogues for next time (R15-15).
-  if (!userWork.work.description) fillDetailsInBackground(userWork.work.id, userWork.work.title, authorNames);
+  const w = userWork.work;
+  if (!w.description || !w.pageCount || !w.firstPublishYear || w.genres.length === 0) {
+    fillDetailsInBackground(w.id, w.title, authorNames);
+  }
   // A spine image only ever comes from an upload or generation (T-109) --
   // never from metadata -- so the guard is simply "still missing."
   if (!userWork.work.spineImageUrl) {
@@ -312,10 +322,26 @@ function fillDetailsInBackground(workId: string, title: string, authors: string[
   detailsTriedAt.set(workId, Date.now());
   void (async () => {
     const candidates = await searchBookMetadata(authors[0] ? `${title} ${authors[0]}` : title);
-    const match = candidates.find((c) => c.externalSource !== 'open-library' && c.description && c.description.trim().length >= 40 && isSameBook(title, authors, c));
-    if (match?.description) {
-      await prisma.work.updateMany({ where: { id: workId, description: null }, data: { description: match.description.trim() } });
-    }
+    const same = candidates.filter((c) => isSameBook(title, authors, c));
+    if (same.length === 0) return;
+    const first = <T>(pick: (c: (typeof same)[number]) => T | null | undefined): T | undefined => {
+      for (const c of same) {
+        const value = pick(c);
+        if (value !== null && value !== undefined) return value;
+      }
+      return undefined;
+    };
+    // Each fact only where still missing, so a reader's own entry (or an earlier fill) is never overwritten.
+    const description = same.find((c) => c.externalSource !== 'open-library' && c.description && c.description.trim().length >= 40)?.description?.trim();
+    const pageCount = first((c) => c.pageCount);
+    const firstPublishYear = first((c) => c.firstPublishYear);
+    const publisher = first((c) => c.publisher);
+    const genres = first((c) => (c.genres && c.genres.length > 0 ? c.genres : null));
+    if (description) await prisma.work.updateMany({ where: { id: workId, description: null }, data: { description } });
+    if (pageCount) await prisma.work.updateMany({ where: { id: workId, pageCount: null }, data: { pageCount } });
+    if (firstPublishYear) await prisma.work.updateMany({ where: { id: workId, firstPublishYear: null }, data: { firstPublishYear } });
+    if (publisher) await prisma.work.updateMany({ where: { id: workId, publisher: null }, data: { publisher } });
+    if (genres) await prisma.work.updateMany({ where: { id: workId, genres: { isEmpty: true } }, data: { genres } });
   })().catch((err) => logger.warn({ err, workId }, 'Synopsis lookup failed'));
 }
 
@@ -461,6 +487,9 @@ export async function createWork(
         language: input.language ?? null,
         partsCount: input.partsCount ?? null,
         chaptersCount: input.chaptersCount ?? null,
+        firstPublishYear: input.firstPublishYear ?? null,
+        pageCount: input.pageCount ?? null,
+        publisher: input.publisher ?? null,
         externalSource: input.externalSource ?? null,
         externalId: input.externalId ?? null,
       },

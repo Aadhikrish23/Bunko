@@ -128,9 +128,21 @@ async function generate<T>(userId: string, path: string, body: Record<string, un
   return { ...result, generated: true as const };
 }
 
+// Similarity (0-1) below which a hit is not "about" the query: measured on a real account, an unrelated query
+// ("pizza recipes and tax forms") tops out around 0.47 while related ones score 0.55-0.65. And among the rest,
+// only those near the best one are worth showing.
+export const MIN_MEANING_SCORE = 0.5;
+export const MEANING_SCORE_BAND = 0.12;
+
+export function closeMatches<T extends { score?: number }>(results: T[]): T[] {
+  const best = Math.max(0, ...results.map((r) => r.score ?? 0));
+  return results.filter((r) => (r.score ?? 0) >= MIN_MEANING_SCORE && (r.score ?? 0) >= best - MEANING_SCORE_BAND);
+}
+
 export async function search(userId: string, q: string) {
   await requireConsent(userId, 'semanticSearch');
-  return callAi<{ results: unknown[] }>('POST', '/internal/search', { userId, query: q, limit: 20 }, 30_000);
+  const found = await callAi<{ results: Array<{ score?: number }> }>('POST', '/internal/search', { userId, query: q, limit: 20 }, 30_000);
+  return { ...found, results: closeMatches(found.results) };
 }
 
 export function ask(userId: string, question: string) {

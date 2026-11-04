@@ -84,6 +84,10 @@ model Work {
   language         String?
   partsCount       Int?
   chaptersCount    Int?
+  // What a book page tells the reader about the book, from the catalogue entry it was added from (R16-05).
+  firstPublishYear Int?
+  pageCount        Int?
+  publisher        String?
   externalSource String? // e.g. "open-library"; null if manually entered
   externalId     String? // e.g. Open Library work key ("OL45804W")
   createdAt      DateTime @default(now())

@@ -131,7 +131,7 @@ export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: s
     // Only real reasons are given; with none, say once why these ones.
     const reasoned = ranked.filter((p) => p.reason !== WAITING).slice(0, 3);
     if (reasoned.length > 0) {
-      const others = ranked.filter((p) => p.reason === WAITING).slice(0, 3 - Math.min(3, reasoned.length) || 2);
+      const others = ranked.filter((p) => p.reason === WAITING).slice(0, 6);
       const lines = reasoned.map((p) => `- ${byLine(p)}: ${p.reason}.`);
       const also = others.length ? `\n\nAlso waiting on your list: ${others.map((p) => p.book.title).join(', ')}.` : '';
       return this.success({ titles: reasoned.map((p) => p.book.title) }, `From your Want to Read list, I'd start with:\n${lines.join('\n')}${also}`);

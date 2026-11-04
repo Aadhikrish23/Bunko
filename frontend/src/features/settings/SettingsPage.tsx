@@ -14,7 +14,7 @@ import { DevicesList } from '../sync/DevicesList';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 
 export function SettingsPage() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: ['profile'], queryFn: () => api.get<Profile>('/users/me') });
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
@@ -23,8 +23,10 @@ export function SettingsPage() {
 
   const updateProfile = useMutation({
     mutationFn: (name: string) => api.patch<Profile>('/users/me', { displayName: name }),
-    onSuccess: () => {
+    onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
+      // The sidebar shows the name from the signed-in user, not from this page's own query.
+      if (user) updateUser({ ...user, displayName: updated.displayName });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     },

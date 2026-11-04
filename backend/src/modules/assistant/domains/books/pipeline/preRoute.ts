@@ -7,15 +7,16 @@ import { BookIntent } from '../intent/BookIntent';
 import { loadLibrary, loadShelves, snapshotOf } from '../data/library';
 import { answerFromLibrary } from '../conversation/libraryAnswers';
 import { parseCommands } from '../conversation/quickCommands';
-import { withPageBook } from '../conversation/normalize';
+import { normalizeSlang, withPageBook } from '../conversation/normalize';
 import { isQuestionOnly, lastNamedTitle } from './planChecks';
 import { DISCOVERY_ASK, EXPLICIT_ACTION, LOOKS_LIKE_QUESTION, MENTIONS_POINTER, POINTS_BACK, RECOMMEND_ASK } from './patterns';
 import { IntentTargetType } from '../../../intent/IntentTargetType';
-import { namedTitles } from '../text/match';
+import { matchShelf, namedTitles, norm } from '../text/match';
 import { externalFactsFor, titlesAsked } from '../conversation/externalFacts';
 import {
   asksToLogSession,
   chapterSummaryAsk,
+  chapterNamedIn,
   chapterSummaryReply,
   factsAboutBooks,
   isBookTalk,
@@ -37,8 +38,14 @@ const POLITE_REQUEST =
 const POINTER_WORD = /\b(it|that one|this one|that book)\b/i;
 
 export async function preRoute({ userId, requestId, message: said, client, session, requestContext, model }: PreRouteInput): Promise<PreRouteOutcome> {
-  let message = said.replace(POLITE_REQUEST, '').replace(/\?\s*$/, (q) => (POLITE_REQUEST.test(said) ? '' : q));
   const [books, shelves] = await Promise.all([loadLibrary(userId), loadShelves(userId)]);
+  // A shelf named with shorthand ("Winter tbr") must reach the commands as typed, not spelled out as a status.
+  const raw = requestContext.rawMessage ?? said;
+  const keep = new Set(
+    shelves.filter((s) => norm(raw).includes(norm(s.name)) && !norm(said).includes(norm(s.name))).flatMap((s) => s.name.toLowerCase().split(/\s+/)),
+  );
+  const typed = keep.size > 0 ? normalizeSlang(raw, keep) : said;
+  let message = typed.replace(POLITE_REQUEST, '').replace(/\?\s*$/, (q) => (POLITE_REQUEST.test(typed) ? '' : q));
   requestContext.library = snapshotOf(books, shelves);
   requestContext.recentExchanges = recentExchanges.get(userId);
   const pageTitle = client.pageBookId ? books.find((b) => b._id === client.pageBookId)?.title : undefined;
@@ -71,6 +78,16 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     return reply('I can’t log a reading session from here yet. Add it in the Journal with “Log a session”, or start a session from the book’s page and I’ll leave the rest to you.');
   }
 
+  // "remove the Winter tbr shelf": a shelf, not a book. Deleting one is done from the Shelves page.
+  if (/\b(?:delete|remove|get rid of|trash|scrap)\b[^.?!]*\bshel(?:f|ves)\b/i.test(message) && namedTitles(message, titles).length === 0) {
+    const named = shelves.find((s) => norm(message).includes(norm(s.name))) ?? matchShelf(message.replace(/^.*?\b(?:the|my)\s+/i, ''), shelves);
+    return reply(
+      named
+        ? `I can’t delete shelves yet. Use the bin icon on the “${named.name}” row on the Shelves page; the books on it stay in your library.`
+        : 'I can’t delete shelves yet. Use the bin icon on the shelf’s row on the Shelves page; the books on it stay in your library.',
+    );
+  }
+
   // "add it to my tbr" after a question about a book the reader doesn't hold: "it" is that book.
   if (!pageTitle && lastUserBook && POINTER_WORD.test(message) && EXPLICIT_ACTION.test(message) && namedTitles(message, titles).length === 0) {
     message = message.replace(POINTER_WORD, lastUserBook);
@@ -97,6 +114,14 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
       return reply('Which book is that chapter in? Tell me its title, like "summarize chapter 1 of Piranesi", or open the book first and say "this book".');
     }
     return reply(await chapterSummaryReply(userId, book, chapterAsk, client.pageChapterId));
+  }
+
+  // "what happens in the customs house": a chapter named in the message, of the book on the page or the one named.
+  if (/\b(?:summar\w*|recap|what happens|what happened|tell me about|explain|gist)\b/i.test(message)) {
+    const aboutTitle = namedTitles(message, titles)[0] ?? pageTitle ?? currentTitle;
+    const aboutBook = books.find((b) => b.title === aboutTitle);
+    const chapter = aboutBook ? await chapterNamedIn(userId, aboutBook._id, message) : null;
+    if (aboutBook && chapter) return reply(await chapterSummaryReply(userId, aboutBook, { name: chapter.label }));
   }
 
   // "add the hobbit to my tbr and tell me what its about": do the command, and answer the question first.

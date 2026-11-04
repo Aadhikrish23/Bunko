@@ -2,9 +2,10 @@ import { prisma } from '../../../../../config/prisma';
 import { AppError } from '../../../../../lib/app-error';
 import { logger } from '../../../../../lib/logger';
 import { summarizeChapter } from '../../../../ai/chapter-summary.service';
+import { ensureIndexed } from '../../../../reader/reader.service';
 import type { BookRecord } from '../data/library';
 import { STATUS_LABEL } from '../data/status';
-import { listJoin } from '../text/match';
+import { listJoin, norm } from '../text/match';
 
 // Talking about a book (not the reader's records of it): "tell me about X", "is it worth
 // reading?", "summarize chapter 1". These get an answer, never a library search or a change --
@@ -102,6 +103,25 @@ export async function chapterSummaryReply(userId: string, book: BookRecord, ask:
   }
 }
 
+/** The chapter of this book that the message names by title ("the customs house"), if its text is in Bunko. */
+export async function chapterNamedIn(userId: string, workId: string, message: string): Promise<{ label: string } | null> {
+  const copy = await prisma.copy.findFirst({
+    where: { userId, edition: { workId }, digitalFile: { isNot: null }, NOT: { edition: { format: 'PHYSICAL' } } },
+    include: { edition: true, digitalFile: true },
+    orderBy: { acquiredAt: 'desc' },
+  });
+  if (!copy?.digitalFile) return null;
+  const graph = await ensureIndexed(copy.edition, copy.digitalFile).catch(() => null);
+  if (!graph) return null;
+  const said = ` ${norm(message)} `;
+  // The longest title the message contains; "Chapter 3" and "Page 9" are numbers, not names.
+  const hit = graph.units
+    .filter((unit) => unit.text.trim().length > 0 && !/^(?:chapter|page|part|section)\s*\d+$/i.test(unit.label.trim()) && norm(unit.label).length >= 4)
+    .filter((unit) => said.includes(` ${norm(unit.label)} `))
+    .sort((a, b) => norm(b.label).length - norm(a.label).length)[0];
+  return hit ? { label: hit.label } : null;
+}
+
 const SYNOPSIS_CHARS = 700;
 
 /**
@@ -112,7 +132,7 @@ export async function factsAboutBooks(books: BookRecord[]): Promise<string | und
   if (books.length === 0) return undefined;
   const works = await prisma.work.findMany({
     where: { id: { in: books.map((b) => b._id) } },
-    select: { id: true, description: true, originalLanguage: true },
+    select: { id: true, description: true, originalLanguage: true, pageCount: true, firstPublishYear: true, publisher: true },
   });
   const byId = new Map(works.map((w) => [w.id, w]));
   const lines = books.slice(0, 3).map((book) => {
@@ -120,6 +140,9 @@ export async function factsAboutBooks(books: BookRecord[]): Promise<string | und
     const parts = [
       book.authors.length ? `by ${listJoin(book.authors)}` : null,
       work?.originalLanguage ? `originally in ${work.originalLanguage}` : null,
+      work?.firstPublishYear ? `first published ${work.firstPublishYear}` : null,
+      work?.pageCount ? `${work.pageCount} pages` : null,
+      work?.publisher ? `published by ${work.publisher}` : null,
       book.genres.length ? `genres: ${listJoin(book.genres.slice(0, 4))}` : null,
       book.seriesName ? `part of the ${book.seriesName} series` : null,
       `the reader’s status: ${STATUS_LABEL[book.status]}`,

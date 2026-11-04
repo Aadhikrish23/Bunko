@@ -23,7 +23,8 @@ export function LibrarySearchBox({
 }: {
   works: Work[];
   onOpenWork: (workId: string) => void;
-  onPickCandidate: (candidate: MetadataCandidate) => void;
+  /** The book picked, and what was searched for (so "Back to search" can show the results again). */
+  onPickCandidate: (candidate: MetadataCandidate, query: string) => void;
   /** The custom-book form, with what was searched for as its title. */
   onAddManually: (title: string) => void;
 }) {
@@ -163,7 +164,7 @@ export function LibrarySearchBox({
                   <button
                     type="button"
                     onClick={() => {
-                      onPickCandidate(candidate);
+                      onPickCandidate(candidate, query.trim());
                       close();
                     }}
                     className="focus-visible:focus-ring flex w-full items-center gap-3 rounded-md p-1.5 text-left hover:bg-moss-50"

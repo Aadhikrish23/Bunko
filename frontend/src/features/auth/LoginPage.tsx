@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Input } from '../../components/ui/Input';
@@ -10,6 +10,7 @@ import { AuthLayout } from './AuthLayout';
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +22,9 @@ export function LoginPage() {
     setIsSubmitting(true);
     try {
       await login(email, password);
-      navigate('/shelves');
+      // Only a path inside the app: never an address someone could have put in the link.
+      const from = (location.state as { from?: unknown } | null)?.from;
+      navigate(typeof from === 'string' && /^\/(?!\/)/.test(from) && !from.startsWith('/login') ? from : '/shelves');
     } catch (err) {
       setError(errorMessage(err, 'Invalid email or password.'));
     } finally {

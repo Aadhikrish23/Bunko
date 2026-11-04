@@ -88,6 +88,10 @@ export function AddBookDialog({
         partsCount: candidate.partsCount ?? null,
         chaptersCount: candidate.chaptersCount ?? null,
         seriesName: candidate.seriesName || null,
+        genres: candidate.genres ?? [],
+        firstPublishYear: candidate.firstPublishYear ?? null,
+        pageCount: candidate.pageCount ?? null,
+        publisher: candidate.publisher ?? null,
         ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
         ...(shelfId ? { shelfId } : {}),
       });

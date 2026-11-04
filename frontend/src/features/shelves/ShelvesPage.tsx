@@ -49,8 +49,8 @@ export function ShelvesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const addQuery = searchParams.get('add') ?? '';
   const [isAddBookOpen, setIsAddBookOpen] = useState(addQuery !== '');
-  const [addStart, setAddStart] = useState<{ candidate: MetadataCandidate | null; manual: boolean; title?: string }>({ candidate: null, manual: false });
-  function openAddBook(start: { candidate: MetadataCandidate | null; manual: boolean; title?: string } = { candidate: null, manual: false }) {
+  const [addStart, setAddStart] = useState<{ candidate: MetadataCandidate | null; manual: boolean; title?: string; query?: string }>({ candidate: null, manual: false });
+  function openAddBook(start: { candidate: MetadataCandidate | null; manual: boolean; title?: string; query?: string } = { candidate: null, manual: false }) {
     setAddStart(start);
     setIsAddBookOpen(true);
   }
@@ -94,7 +94,14 @@ export function ShelvesPage() {
   const [sortSignal, setSortSignal] = useState<SortSignal | null>(null);
   // The select resets after each use (it re-applies on re-pick), so the last arrangement is
   // named beside it instead (R12-04).
-  const [activeSort, setActiveSort] = useState<SortOption | null>(null);
+  const [activeSort, setActiveSort] = useState<SortOption | null>(() => {
+    try {
+      const saved = localStorage.getItem('bunko:shelves-sort');
+      return SORT_OPTIONS.some((o) => o.value === saved) ? (saved as SortOption) : null;
+    } catch {
+      return null;
+    }
+  });
   // A just-added book stays on the page in its shelf row (T-119) — this is an optional next
   // step, not a forced detour like the old auto-opened BookQuickActionModal.
   const [addedBook, setAddedBook] = useState<{ workId: string; title: string } | null>(null);
@@ -171,8 +178,20 @@ export function ShelvesPage() {
     }
   }
 
-  const [sortDescending, setSortDescending] = useState(false);
+  const [sortDescending, setSortDescending] = useState(() => {
+    try {
+      return localStorage.getItem('bunko:shelves-sort-descending') === '1';
+    } catch {
+      return false;
+    }
+  });
   function handleApplySort(option: SortOption, descending = sortDescending) {
+    try {
+      localStorage.setItem('bunko:shelves-sort', option);
+      localStorage.setItem('bunko:shelves-sort-descending', descending ? '1' : '0');
+    } catch {
+      // the choice just won't be remembered
+    }
     setActiveSort(option);
     setSortDescending(descending);
     setSortSignal((prev) => ({ option, descending, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -334,7 +353,7 @@ export function ShelvesPage() {
         <LibrarySearchBox
           works={allItems}
           onOpenWork={openBook}
-          onPickCandidate={(candidate) => openAddBook({ candidate, manual: false })}
+          onPickCandidate={(candidate, query) => openAddBook({ candidate, manual: false, query })}
           onAddManually={(title) => openAddBook({ candidate: null, manual: true, title })}
         />
       </div>
@@ -549,7 +568,7 @@ export function ShelvesPage() {
 
       {isAddBookOpen && (
         <AddBookDialog
-          initialQuery={addQuery}
+          initialQuery={addQuery || addStart.query || ''}
           initialCandidate={addStart.candidate}
           startManual={addStart.manual}
           initialManualTitle={addStart.title}

@@ -541,7 +541,7 @@ export function FlowReaderPage() {
       const text = texts.get(annotation.position);
       const range = text ? findPassage(text, annotation.text) : null;
       if (!range) continue;
-      const mark = { ...range, color: annotation.color ?? 'yellow', id: annotation.id };
+      const mark = { ...range, color: annotation.color ?? 'yellow', id: annotation.id, note: Boolean(annotation.note), quote: annotation.kind === 'QUOTE' };
       map.set(annotation.position, [...(map.get(annotation.position) ?? []), mark]);
     }
     return map;
@@ -1184,7 +1184,16 @@ export function FlowReaderPage() {
             setShowAnnotationsDrawer(true);
           }}
           title="Your highlight: open highlights"
-          style={{ backgroundColor: tint(hex, highlightAlpha), color: 'inherit', borderRadius: 2, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone', cursor: 'pointer' }}
+          style={{
+            backgroundColor: tint(hex, highlightAlpha),
+            color: 'inherit',
+            borderRadius: 2,
+            boxDecorationBreak: 'clone',
+            WebkitBoxDecorationBreak: 'clone',
+            cursor: 'pointer',
+            // A note shows as a dotted underline, a saved quote as a solid one; a plain highlight has neither.
+            ...(run.mark.note ? { textDecoration: 'underline dotted', textUnderlineOffset: 3 } : run.mark.quote ? { textDecoration: 'underline', textUnderlineOffset: 3 } : {}),
+          }}
         >
           {run.text}
         </mark>
@@ -1631,7 +1640,13 @@ export function FlowReaderPage() {
       )}
 
       {showChapterList && (
-        <div className="max-h-60 overflow-y-auto border-b border-paper-200 bg-paper-50 p-2">
+        <div className="relative z-30 h-0">
+        <div
+          role="dialog"
+          aria-label="Chapters"
+          className="absolute left-2 top-1 max-h-[60vh] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto rounded-xl border border-paper-300 bg-paper-50 p-2 shadow-2xl sm:left-4"
+        >
+          <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-wider text-paper-600">Chapters</p>
           <ul className="flex flex-col gap-0.5">
             {displayChapters.map((chapter) => (
               <li key={chapter.structuralId}>
@@ -1642,13 +1657,14 @@ export function FlowReaderPage() {
                     setShowChapterList(false);
                   }}
                   aria-current={chapter.structuralId === currentStructuralId ? 'true' : undefined}
-                  className="focus-visible:focus-ring w-full rounded-md px-2 py-1.5 text-left text-sm text-paper-700 hover:bg-paper-100 aria-[current]:font-semibold aria-[current]:text-paper-900"
+                  className="focus-visible:focus-ring w-full rounded-md px-2 py-1.5 text-left text-sm text-paper-700 hover:bg-paper-100 aria-[current]:bg-moss-50 aria-[current]:font-semibold aria-[current]:text-moss-900"
                 >
                   {chapter.label}
                 </button>
               </li>
             ))}
           </ul>
+        </div>
         </div>
       )}
 
@@ -1886,7 +1902,7 @@ export function FlowReaderPage() {
         <div className="relative h-0">
         <div
           style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
-          className="absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-center gap-3 border-t px-4 py-2 text-sm shadow-md"
+          className="absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-full border px-4 py-1.5 text-sm shadow-lg"
         >
           <span className="font-display">The end. Finished {work.data.title}?</span>
           <Button
