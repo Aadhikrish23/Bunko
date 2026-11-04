@@ -4095,6 +4095,133 @@
           "status": "Not fixed (backlog)"
         }
       ]
+    },
+    {
+      "round": 20,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Partial round: the dev servers were stopped by the app when a usage limit hit, so the assistant, the second half of the reader, shelf sorting and phone width were not covered.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 8
+        },
+        "library_adding_finding_books": {
+          "score": 6
+        },
+        "book_page_and_details": {
+          "score": 7
+        },
+        "reading_experience": {
+          "score": 7,
+          "reason": "Partial coverage"
+        },
+        "tracking_journal_statistics": {
+          "score": 8
+        },
+        "shelves_organizing": {
+          "score": 8,
+          "reason": "Partial coverage"
+        },
+        "notes_highlights_reviews": {
+          "score": 7,
+          "reason": "Partial coverage"
+        },
+        "assistant_chat": {
+          "score": null,
+          "reason": "Not reached"
+        },
+        "look_and_feel": {
+          "score": 9
+        },
+        "speed_reliability": {
+          "score": 6
+        },
+        "overall": {
+          "score": 7
+        }
+      },
+      "issues": [
+        {
+          "id": "R20-01",
+          "area": "library_adding_finding_books",
+          "severity": "major",
+          "title": "Catalogue search 13-20 s",
+          "fix": "Open Library now always starts at once (also when keyed catalogues are configured); the franchise check waits only a moment past it; a thin answer from a keyed catalogue is joined with Open Library's. Uncached searches measured 2-5 s.",
+          "status": "Fixed (upstream latency remains)"
+        },
+        {
+          "id": "R20-02",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "Misspelt title (\"the name of the wnid\") finds nothing",
+          "fix": "A swap of two letters counts as one slip, and an answer with nothing relevant in it is treated as a miss so the shorter retry runs (5 s, finds the book).",
+          "status": "Fixed"
+        },
+        {
+          "id": "R20-03",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "Duplicate result with author \"Unknown\"",
+          "fix": "\"Unknown\" is read as no author and loses to the named copy.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R20-05",
+          "area": "library_adding_finding_books",
+          "severity": "polish",
+          "title": "Author search lists obscure works first",
+          "fix": "A search for a person lists her own books first (Earthsea, The Dispossessed ...), then the studies and biographies; the author search runs alongside the title search.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R20-06",
+          "area": "tracking_journal_statistics",
+          "severity": "minor",
+          "title": "End Session form jumps when typing",
+          "fix": "The help line is always there.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R20-07",
+          "area": "tracking_journal_statistics",
+          "severity": "minor",
+          "title": "Free-text \"page 45\" not counted",
+          "fix": "It is counted when it follows the previous end position; one that goes backwards counts as zero by design.",
+          "status": "Not a bug"
+        },
+        {
+          "id": "R20-08",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "\"Reading for 0 min\"",
+          "fix": "\"Just started\".",
+          "status": "Fixed"
+        },
+        {
+          "id": "R20-09",
+          "area": "notes_highlights_reviews",
+          "severity": "polish",
+          "title": "No confirmation after saving a session note",
+          "fix": "\"Note saved to this session.\"",
+          "status": "Fixed"
+        },
+        {
+          "id": "R20-10",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "Hand-made book page is sparse",
+          "fix": "The custom form asks for pages and first-published year, which the page then shows.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R20-12",
+          "area": "speed_reliability",
+          "severity": "major",
+          "title": "App unreachable at the end of the session",
+          "fix": "Not an app fault: the dev servers had been stopped when the usage limit paused the session; restarted.",
+          "status": "Not a bug"
+        }
+      ]
     }
   ]
 }

@@ -1335,8 +1335,14 @@ Depends on: T-127
 - [x] Shelves: the title sort ignores leading articles again (a lost regex backslash had broken it; tests added), a picked sort keeps its order on every rack, swapped letters count as one typo in filters
 - [x] Synopsis taglines and film-cast banners trimmed; stale selection popup closed on chapter change; page locked behind dialogs
 
-### T-129 — Black-box round 20
+### T-129 — Black-box round 20 fixes (partial round; scores 8/6/7/7/8/8/7/–/9/6, overall 7)
 Depends on: T-128
+
+- [x] Catalogue search: Open Library always starts at once, the franchise check no longer adds its own wait, a thin answer from a keyed catalogue is joined with Open Library's; a swap of two letters is one typo ("the name of the wnid" finds the book); "Unknown" is no author; a search for a person lists her own books first
+- [x] End Session form no longer jumps, "Just started" for a session under a minute, a session note confirms, the custom-book form asks for pages and first-published year
+
+### T-130 — Black-box round 21
+Depends on: T-129
 
 - [ ] Run the next round; every module must score at least 8
 

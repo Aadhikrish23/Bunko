@@ -41,6 +41,12 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
   const [summary, setSummary] = useState<{ durationSeconds: number | null } | null>(null);
   const [showNoteComposer, setShowNoteComposer] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [noteSaved, setNoteSaved] = useState(false);
+  useEffect(() => {
+    if (!noteSaved) return;
+    const timer = setTimeout(() => setNoteSaved(false), 4000);
+    return () => clearTimeout(timer);
+  }, [noteSaved]);
   // The "saved" line is a confirmation, not a state: after a few seconds the Start button is back.
   useEffect(() => {
     if (!summary) return;
@@ -136,7 +142,7 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
       <div className="flex flex-col gap-2">
         <p className="text-sm text-paper-700" role="status">
           {startedAt
-            ? `Reading for ${Math.max(0, Math.round((now - startedAt.getTime()) / 60_000))} min · started ${startedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+            ? `${Math.round((now - startedAt.getTime()) / 60_000) < 1 ? 'Just started' : `Reading for ${Math.round((now - startedAt.getTime()) / 60_000)} min`} · started ${startedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
             : 'Session in progress…'}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -150,13 +156,18 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
             <X className="h-4 w-4" /> Cancel session
           </Button>
         </div>
+        {noteSaved && (
+          <p role="status" className="flex items-center gap-1.5 text-sm text-moss-700">
+            <Check className="h-4 w-4" /> Note saved to this session.
+          </p>
+        )}
         {showNoteComposer && (
           <NoteComposerModal
             title="Add a session note"
             scopeOptions={[{ value: 'SESSION', label: 'Session' }]}
             isSaving={createNote.isPending}
             onSave={(body, scope) => {
-              createNote.mutate({ scope, body, sessionId }, { onSuccess: () => setShowNoteComposer(false) });
+              createNote.mutate({ scope, body, sessionId }, { onSuccess: () => { setShowNoteComposer(false); setNoteSaved(true); } });
             }}
             onClose={() => setShowNoteComposer(false)}
           />
@@ -186,7 +197,8 @@ export function PhysicalSessionPanel({ copyId, workId }: { copyId: string; workI
         onChange={(e) => setEndPosition(e.target.value)}
         autoFocus
       />
-      {!endPosition.trim() && <p className="-mt-2 text-xs text-paper-600">Say where you stopped to save this session.</p>}
+      {/* The same line either way, so the form below it does not jump as soon as something is typed. */}
+      <p className="-mt-2 text-xs text-paper-600">{endPosition.trim() ? 'Saved with your session.' : 'Say where you stopped to save this session.'}</p>
       <Input
         label="Reflection (optional)"
         placeholder="Add a quick reflection…"

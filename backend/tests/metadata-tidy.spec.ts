@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { isNotTheBook, queryCoverage, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
+import { authorsOwnBooksFirst, isNotTheBook, queryCoverage, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
 
 // Black-box rounds 15-16: catalogue results full of other editions, box sets, study guides and books
 // that have nothing to do with what was typed.
@@ -72,5 +72,37 @@ test.describe('tidyResults, round 18', () => {
     expect(results).toHaveLength(1);
     expect(results[0]!.authors).toEqual(['Frank Herbert']);
     expect(results[0]!.firstPublishYear).toBe(1965);
+  });
+});
+
+test.describe('round 20', () => {
+  test('two swapped letters in a short word still count as typed ("wnid" for "wind")', () => {
+    expect(queryCoverage('the name of the wnid', 'The Name of the Wind', ['Patrick Rothfuss'])).toBe(1);
+    expect(queryCoverage('the name of the wxyz', 'The Name of the Wind', [])).toBeLessThan(1);
+  });
+
+  test('"Unknown" as an author is a gap: the named copy of the book is the one kept', () => {
+    const results = tidyResults('the name of the wind', [
+      c({ title: 'The Name of the Wind', authors: ['Unknown'], coverImageUrl: 'x' }),
+      c({ title: 'The Name of the Wind', authors: ['Patrick Rothfuss'] }),
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.authors).toEqual(['Patrick Rothfuss']);
+  });
+
+  test('a person\'s own books come before books that merely carry her name in the title', () => {
+    const list = [
+      c({ title: 'Ursula K. Le Guin', authors: ['Harold Bloom'] }),
+      c({ title: 'A Wizard of Earthsea', authors: ['Ursula K. Le Guin'] }),
+      c({ title: 'The Dispossessed', authors: ['Ursula K. Le Guin'] }),
+      c({ title: 'The Left Hand of Darkness', authors: ['Ursula K. Le Guin'] }),
+    ];
+    expect(authorsOwnBooksFirst('ursula le guin', list).map((x) => x.title)).toEqual([
+      'A Wizard of Earthsea',
+      'The Dispossessed',
+      'The Left Hand of Darkness',
+      'Ursula K. Le Guin',
+    ]);
+    expect(authorsOwnBooksFirst('dune', list)).toEqual(list);
   });
 });

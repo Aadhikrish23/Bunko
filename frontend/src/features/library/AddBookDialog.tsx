@@ -54,6 +54,8 @@ export function AddBookDialog({
   const [manualOriginalLang, setManualOriginalLang] = useState('English');
   const [manualReadingLang, setManualReadingLang] = useState('English');
   const [manualPartsCount, setManualPartsCount] = useState('');
+  const [manualPages, setManualPages] = useState('');
+  const [manualYear, setManualYear] = useState('');
   const [manualChaptersCount, setManualChaptersCount] = useState('');
   const [manualDescription, setManualDescription] = useState('');
   const [manualCoverUrl, setManualCoverUrl] = useState<string | null>(null);
@@ -111,6 +113,8 @@ export function AddBookDialog({
         description: manualDescription.trim() || null,
         originalLanguage: manualOriginalLang.trim() || null,
         language: manualReadingLang.trim() || 'English',
+        pageCount: manualPages && parseInt(manualPages, 10) > 0 ? parseInt(manualPages, 10) : null,
+        firstPublishYear: manualYear && parseInt(manualYear, 10) > 0 ? parseInt(manualYear, 10) : null,
         partsCount: manualPartsCount ? parseInt(manualPartsCount, 10) : null,
         chaptersCount: manualChaptersCount ? parseInt(manualChaptersCount, 10) : null,
         coverImageUrl: manualCoverUrl,
@@ -264,6 +268,24 @@ export function AddBookDialog({
                 value={manualReadingLang}
                 onChange={(e) => setManualReadingLang(e.target.value)}
                 placeholder="e.g. English"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                label="Pages (optional)"
+                type="number"
+                min={1}
+                value={manualPages}
+                onChange={(e) => setManualPages(e.target.value)}
+                placeholder="e.g. 320"
+              />
+              <Input
+                label="First published (optional)"
+                type="number"
+                min={0}
+                value={manualYear}
+                onChange={(e) => setManualYear(e.target.value)}
+                placeholder="e.g. 1999"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">

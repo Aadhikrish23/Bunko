@@ -455,16 +455,21 @@ function toOpenLibraryCandidate(doc: OpenLibraryDoc, targetLang?: string): Metad
 async function searchOpenLibrary(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const generalSearch = searchOpenLibraryBy('q', query, targetLang);
   const titleSearch = searchOpenLibraryBy('title', query, targetLang);
+  // Two or three plain words can be a person ("ursula le guin"): Open Library's author search lists her books, where
+  // the title search finds only the one book that happens to carry her name.
+  const words = query.trim().split(/\s+/);
+  const looksLikeAName = words.length >= 2 && words.length <= 3 && words.every((w) => /^[\p{L}.'’-]{2,}$/u.test(w)) && !/^(?:the|a|an|of|and)$/i.test(words[0]!);
+  const authorSearch = looksLikeAName ? searchOpenLibraryBy('author', query, targetLang) : Promise.resolve([] as MetadataCandidate[]);
   // The title search answers in about a second; the free-text one can take four. Once the title search
   // has results, the free-text one gets a short moment more, not its full wait; with none (a typo), it is
   // all there is, so it is waited for.
-  const byTitle = await titleSearch;
+  const [byTitle, byAuthor] = await Promise.all([titleSearch, authorSearch]);
   const general = await Promise.race([
     generalSearch,
-    new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), byTitle.length > 0 ? 1_200 : 5_000)),
+    new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), byTitle.length > 0 ? 1_800 : 5_000)),
   ]);
   const seen = new Set<string>();
-  return [...byTitle, ...general].filter((c) => {
+  return [...byTitle, ...byAuthor, ...general].filter((c) => {
     const key = c.externalId || `${c.title}|${c.authors.join(',')}`;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -472,7 +477,7 @@ async function searchOpenLibrary(query: string, targetLang?: string): Promise<Me
   });
 }
 
-async function searchOpenLibraryBy(param: 'q' | 'title', query: string, targetLang?: string): Promise<MetadataCandidate[]> {
+async function searchOpenLibraryBy(param: 'q' | 'title' | 'author', query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const fields = 'key,title,author_name,cover_i,cover_edition_key,first_publish_year,isbn,first_sentence,number_of_pages_median,subject,publisher';
   let url = `${OPEN_LIBRARY_SEARCH_URL}?${param}=${encodeURIComponent(query)}&limit=${MAX_RESULTS}&fields=${fields}`;
   if (targetLang && targetLang !== 'all') {
@@ -1380,6 +1385,7 @@ async function translateQuery(query: string, targetLang?: string): Promise<strin
 // How long each optional lookup may hold a search up. A search that finds nothing used to wait on every one of them
 // in turn; now none holds it past these.
 const UNIVERSE_BUDGET_MS = 3_500;
+const UNIVERSE_GRACE_MS = 1_500;
 const FALLBACK_BUDGET_MS = 4_500;
 
 function withinMs<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -1391,17 +1397,20 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
   // With no paid provider configured, Open Library is the answer for almost every search, so it
   // starts now, alongside the franchise check below, instead of waiting for it (a search was
   // spending several seconds on that check before Open Library was even asked).
-  const openLibraryEarly =
-    !env.GOOGLE_BOOKS_API_KEY && !env.HARDCOVER_API_KEY
-      ? searchOpenLibrary(trimmed, targetLang).then(
-          (candidates) => ({ candidates }),
-          (err: unknown) => ({ err }),
-        )
-      : null;
+  const openLibraryEarly = searchOpenLibrary(trimmed, targetLang).then(
+    (candidates) => ({ candidates }),
+    (err: unknown) => ({ err }),
+  );
 
   // Tier 0: Universe / franchise check (e.g. "grishaverse", "camp half-blood", etc.)
   try {
-    const universeCandidates = lean ? [] : await withinMs(searchUniverseWorks(trimmed), UNIVERSE_BUDGET_MS, []);
+    // The franchise check gets a moment past Open Library's answer, not a wait of its own on top of it.
+    const universeCandidates = lean
+      ? []
+      : await Promise.race([
+          withinMs(searchUniverseWorks(trimmed), UNIVERSE_BUDGET_MS, []),
+          openLibraryEarly.then(() => new Promise<MetadataCandidate[]>((resolve) => setTimeout(() => resolve([]), UNIVERSE_GRACE_MS))),
+        ]);
     if (universeCandidates.length >= 3) {
       const mapped = universeCandidates.map((c) => ({
         ...c,
@@ -1414,6 +1423,11 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
     logger.warn({ err }, 'Universe search check failed; continuing to standard waterfall');
   }
 
+  // What the keyed catalogues found. Three or more is an answer; fewer is thin (a person's name gives one entry),
+  // and Open Library is asked as well and the lists joined.
+  let keyed: MetadataCandidate[] = [];
+  const ENOUGH = 3;
+
   // Tier 1: Google Books if an API key is configured
   if (env.GOOGLE_BOOKS_API_KEY) {
     try {
@@ -1425,7 +1439,8 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
       ]);
       if (googleCandidates.length > 0) {
         const exactFromOl = olByTitle.filter((c) => titleKey(c.title) === titleKey(trimmed)).slice(0, 3);
-        return enrichMissingCovers([...exactFromOl, ...googleCandidates]);
+        keyed = [...exactFromOl, ...googleCandidates];
+        if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
       }
     } catch (err) {
       logger.warn({ err }, 'Google Books search failed; falling back to Hardcover');
@@ -1437,7 +1452,8 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
     try {
       const hardcoverCandidates = await searchHardcover(trimmed, env.HARDCOVER_API_KEY, targetLang);
       if (hardcoverCandidates.length > 0) {
-        return enrichMissingCovers(hardcoverCandidates);
+        keyed = [...keyed, ...hardcoverCandidates];
+        if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
       }
     } catch (err) {
       logger.warn({ err }, 'Hardcover search failed; falling back to Open Library');
@@ -1446,19 +1462,17 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
 
   // Tier 3: Open Library (primary free, zero-config provider)
   try {
-    let olCandidates: MetadataCandidate[];
-    if (openLibraryEarly) {
-      const early = await openLibraryEarly;
-      if ('err' in early) throw early.err;
-      olCandidates = early.candidates;
-    } else {
-      olCandidates = await searchOpenLibrary(trimmed, targetLang);
-    }
-    if (olCandidates.length > 0) {
-      return enrichMissingCovers(olCandidates);
+    const early = await openLibraryEarly;
+    if ('err' in early) throw early.err;
+    const olCandidates: MetadataCandidate[] = early.candidates;
+    const found = [...keyed, ...olCandidates];
+    // Something came back, but is any of it what was typed? (A typo makes the catalogue answer with look-alikes.)
+    if (found.length > 0 && tidyResults(trimmed, rankByTitleMatch(trimmed, found, 'English')).length > 0) {
+      return enrichMissingCovers(found);
     }
   } catch (err) {
     logger.warn({ err }, 'Open Library search failed; falling back to Wikipedia');
+    if (keyed.length > 0) return enrichMissingCovers(keyed);
   }
 
   if (lean) return [];
@@ -1556,6 +1570,18 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 
 const SEARCH_DEADLINE_MS = 12_000;
 
+/**
+ * A search for a person ("ursula le guin") should list her books, not the biographies and studies that carry her
+ * name in their titles: when several results are by someone whose name holds every typed word, those come first,
+ * in the catalogue's own order (its most-held books lead).
+ */
+export function authorsOwnBooksFirst<T extends { title: string; authors: string[] }>(query: string, ranked: T[]): T[] {
+  const byThem = (c: T) => c.authors.some((a) => titleKey(a).split(' ').length >= 2 && queryCoverage(query, '', [a]) >= 1);
+  const theirs = ranked.filter(byThem);
+  if (theirs.length < 3) return ranked;
+  return [...theirs, ...ranked.filter((c) => !byThem(c))];
+}
+
 async function searchBookMetadataUncached(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
 
   let searchTerms = [trimmed];
@@ -1586,7 +1612,7 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
     if (allCandidates.length >= 5) break;
   }
 
-  const ranked = tidyResults(trimmed, rankByTitleMatch(trimmed, allCandidates, preferred));
+  const ranked = tidyResults(trimmed, authorsOwnBooksFirst(trimmed, rankByTitleMatch(trimmed, allCandidates, preferred)));
   if (ranked.length > 0 || trimmed.split(/\s+/).length < 3) return ranked;
 
   // Nothing close: probably a typo the catalogues' own matching can't forgive ("left hand of darknes"). One more
@@ -1622,22 +1648,27 @@ export function queryCoverage(query: string, title: string, authors: string[]): 
   const typed = titleKey(query).split(' ').filter((w) => w.length >= 3 && !['the', 'and', 'for'].includes(w));
   if (typed.length === 0) return 1;
   const have = titleKey(`${title} ${authors.join(' ')}`).split(' ');
-  const near = (a: string, b: string) => a === b || (a.length >= 4 && b.length >= 4 && Math.max(a.length, b.length) >= 5 && levenshtein(a, b) <= 1);
+  // One slip is forgiven in a word of five letters or more; in a four-letter word only two swapped letters are ("wnid").
+  const sameLetters = (a: string, b: string) => [...a].sort().join('') === [...b].sort().join('');
+  const near = (a: string, b: string) =>
+    a === b || (a.length >= 4 && b.length >= 4 && levenshtein(a, b) <= 1 && (Math.max(a.length, b.length) >= 5 || sameLetters(a, b)));
   return typed.filter((w) => have.some((h) => near(w, h))).length / typed.length;
 }
 
+/** Edit distance where two neighbouring letters swapped ("wnid" for "wind") count as one slip. */
 function levenshtein(a: string, b: string): number {
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  const rows: number[][] = [];
+  for (let i = 0; i <= a.length; i++) {
+    rows.push(Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  }
   for (let i = 1; i <= a.length; i++) {
-    let prev = row[0]!;
-    row[0] = i;
     for (let j = 1; j <= b.length; j++) {
-      const tmp = row[j]!;
-      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = tmp;
+      let value = Math.min(rows[i - 1]![j]! + 1, rows[i]![j - 1]! + 1, rows[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) value = Math.min(value, rows[i - 2]![j - 2]! + 1);
+      rows[i]![j] = value;
     }
   }
-  return row[b.length]!;
+  return rows[a.length]![b.length]!;
 }
 
 /** The title without a trailing ". Author" / " by Author" some catalogues append, in a comparable form. */
@@ -1658,7 +1689,9 @@ const surname = (author: string | undefined) => titleKey(author ?? '').split(' '
  * people, since a graphic-novel adaptation lists its adapters beside the author).
  */
 export function tidyResults<T extends MetadataCandidate>(query: string, ranked: T[]): T[] {
-  const asked = ranked.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
+  // "Unknown" as an author is a catalogue's way of saying nobody is named.
+  const named = ranked.map((c) => ({ ...c, authors: c.authors.filter((a) => !/^unknown(?: author)?$/i.test(a.trim())) }));
+  const asked = named.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
   // A long title that holds another result's whole title and is by someone else is writing about that book
   // ("Blood, Genes and Gender in Octavia Butler's Kindred and Dawn"), not another edition of it.
   const wordsOf = (t: string) => titleKey(t).split(' ').filter(Boolean);
