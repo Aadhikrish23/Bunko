@@ -19,10 +19,16 @@ const STATUS_SORT_RANK: Record<ReadingStatus, number> = {
   DID_NOT_FINISH: 3,
 };
 
+// "Ursula K. Le Guin" files under L, "Ludwig van Beethoven" under V: a particle before the last
+// word belongs to the surname (R13-08).
+const SURNAME_PARTICLES = new Set(['le', 'la', 'de', 'del', 'della', 'di', 'da', 'du', 'van', 'von', 'der', 'den', 'al', 'el', 'bin', 'ibn']);
+
 function surnameKey(author: string | undefined): string {
   const name = (author ?? '').trim();
-  const last = name.split(/\s+/).pop() ?? '';
-  return `${last} ${name}`;
+  const words = name.split(/\s+/);
+  let start = Math.max(0, words.length - 1);
+  while (start > 1 && SURNAME_PARTICLES.has(words[start - 1]!.toLowerCase())) start -= 1;
+  return `${words.slice(start).join(' ')} ${name}`;
 }
 
 export function sortWorksForOption(works: Work[], option: SortOption): Work[] {

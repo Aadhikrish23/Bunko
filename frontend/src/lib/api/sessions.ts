@@ -14,9 +14,15 @@ export function useOpenSession(copyId: string | undefined) {
 }
 
 export function useStartSession() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { copyId: string; startPosition?: string | null }) =>
       api.post<ReadingSession>('/reading-sessions', input),
+    // Starting to read moves a Want-to-Read book to Reading on the server; the book page's
+    // status select must follow (R13-05).
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['works'] });
+    },
   });
 }
 
@@ -79,6 +85,7 @@ export function useEndSession() {
       queryClient.invalidateQueries({ queryKey: ['journal'] });
       queryClient.invalidateQueries({ queryKey: ['statistics'] });
       queryClient.invalidateQueries({ queryKey: ['open-session'] });
+      queryClient.invalidateQueries({ queryKey: ['works'] });
     },
   });
 }

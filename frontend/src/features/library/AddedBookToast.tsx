@@ -32,8 +32,10 @@ export function AddedBookToast({
       role="status"
       className="fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-paper-300 bg-paper-50 px-4 py-2.5 text-sm shadow-lg sm:bottom-6"
     >
-      <p className="line-clamp-3 min-w-0 flex-1 break-words text-paper-800">
-        <span className="font-medium">{title}</span> added.
+      {/* Only the title is clamped, so "added." is always visible however long the title is (R13-03) */}
+      <p className="min-w-0 flex-1 break-words text-paper-800">
+        <span className="line-clamp-2 font-medium">{title}</span>
+        <span>added.</span>
       </p>
       <div className="flex shrink-0 items-center gap-1">
         <Button size="sm" variant="ghost" onClick={onAddCopy}>

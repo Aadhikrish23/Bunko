@@ -43,6 +43,15 @@ test.describe('sortWorksForOption', () => {
     expect(sortWorksForOption(works, 'author').map((w) => w.id)).toEqual(['clarke', 'miller', 'bunko']);
   });
 
+  test('a particle before the last word stays with the surname (R13-08)', () => {
+    const works = [
+      mockWork({ id: 'herbert', authors: ['Frank Herbert'] }),
+      mockWork({ id: 'leguin', authors: ['Ursula K. Le Guin'] }),
+      mockWork({ id: 'kafka', authors: ['Franz Kafka'] }),
+    ];
+    expect(sortWorksForOption(works, 'author').map((w) => w.id)).toEqual(['herbert', 'kafka', 'leguin']);
+  });
+
   test('addedAt sorts newest first', () => {
     const works = [
       mockWork({ id: 'old', addedAt: '2025-01-01T00:00:00.000Z' }),

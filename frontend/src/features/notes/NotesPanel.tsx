@@ -106,7 +106,7 @@ export function NotesPanel({ workId }: { workId: string }) {
                 </div>
               ) : (
                 <p
-                  className="cursor-text text-sm text-paper-800"
+                  className="cursor-text whitespace-pre-wrap break-words text-sm text-paper-800"
                   onClick={() => {
                     setEditingId(note.id);
                     setEditBody(note.body);

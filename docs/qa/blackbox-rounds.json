@@ -2881,6 +2881,272 @@
           "status": "Not fixed (external data)"
         }
       ]
+    },
+    {
+      "round": 13,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001, live NVIDIA provider. Fresh account; \"fresh eyes\" exploration (Statistics, Settings, book page, bad input everywhere) plus re-checks of the round-12 fixes.",
+      "scores": {
+        "library_adding_finding_books": {
+          "score": 8,
+          "reason": "Typo-tolerant search, clear empty states, good mixed pick; custom books cannot be edited afterwards."
+        },
+        "shelves_organizing": {
+          "score": 8,
+          "reason": "Spines view, working filters, duplicate error under the field, explanatory delete dialogs; sort nits."
+        },
+        "tracking_journal_statistics": {
+          "score": 8,
+          "reason": "Every number matched through cancel, end, edit and delete; stale status on the book page and a dead \"+2 more\" -- fixed."
+        },
+        "reading_experience": {
+          "score": 7,
+          "reason": "Lovely reader and place always kept; the cold first open of Original file was slow with a 0% bar -- feedback and progress fixed."
+        },
+        "assistant_chat": {
+          "score": 8,
+          "reason": "All casual phrasings worked and matched Shelves/Journal; undo worked; DNF reason dropped."
+        },
+        "notes_highlights_reviews": {
+          "score": 8,
+          "reason": "Highlight with note kept note and colour; long-note overflow fixed."
+        },
+        "look_and_feel": {
+          "score": 9,
+          "reason": "Wooden bookcase, spines, serif type, warm paper tones; dark theme keeps bright bars."
+        },
+        "speed_reliability": {
+          "score": 7,
+          "reason": "Quick pages, AI replies in 10-20 s; generic validation message and stale status fixed."
+        },
+        "overall": {
+          "score": 8,
+          "reason": "Would keep a library here; remaining problems are small."
+        }
+      },
+      "verifications": {
+        "R12-07_reader_round_trip": "PASS (two-page layout and place kept, 3 trips desktop, phone, close/reopen never 0%)",
+        "R12-06_highlight_note_colour": "PASS",
+        "R12-01_new_shelf_error_in_view": "PASS",
+        "R12-03_bookcase_mixed_pick": "PASS",
+        "R12-08_position_reset": "Not reproduced (position never dropped to 0% in any trial)",
+        "R12-02_toast": "PARTIAL -> fixed (R13-03)",
+        "R12-04_sort": "PARTIAL -> fixed (R13-08)"
+      },
+      "praise": [
+        "Delete and cancel dialogs explain themselves in plain words (shelf delete: the books stay; session cancel: notes stay; journal delete names book, minutes and date).",
+        "Bookcase \"Search book\" mixed picks: ticks survive typing a new query, the button counts them, a status line says what is being added, and all three books landed on the shelf.",
+        "The assistant was accurate and honest: it moved a shelved book and said so, remembered nothing it hadn't done, and \"undo that\" restored the shelf and removed the new one.",
+        "The reader keeps the place everywhere; the highlight with a note shows in Highlights and in the Journal under the session.",
+        "Statistics stayed consistent through cancel, end, edit and delete of sessions."
+      ],
+      "issues": [
+        {
+          "id": "R13-01",
+          "area": "reading_experience",
+          "severity": "major",
+          "title": "First open of \"Original file\" blank and stuck at 0%",
+          "steps": "Reader at ~41% > Original file (desktop and phone menu).",
+          "expected": "Opens at the same place, or shows loading.",
+          "actual": "Two empty pages for 20+ s on the first entry; fine on the second attempt or after a reload.",
+          "root_cause": "Not reproduced as a blank page: in the developer's repeat runs on a fresh account the first open showed the \"Opening the original file...\" overlay and loaded in about 6 s. The slow cold load (file fetch plus layout) is real; the tester's screenshots were noted to lag behind the page.",
+          "fix": "The overlay now says \"Still opening - a large file can take a moment...\" after 8 s so a slow load never looks stuck. Load time itself unchanged.",
+          "files": [
+            "frontend/src/features/reader/EpubReader.tsx"
+          ],
+          "status": "Partly fixed (feedback); cold-load time unchanged"
+        },
+        {
+          "id": "R13-02",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "Progress bar in Original file view always says 0%",
+          "steps": "Open Original file, page forward.",
+          "expected": "Progress follows.",
+          "actual": "\"Reading progress 0%\" throughout.",
+          "root_cause": "ReaderPage only turned numeric positions into a percentage; EPUB positions are CFIs.",
+          "fix": "EpubReader now reports percent from the section index plus the page within it; ReaderPage shows it. Verified live (80% near the end).",
+          "files": [
+            "frontend/src/features/reader/EpubReader.tsx",
+            "frontend/src/features/reader/ReaderPage.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R13-03",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "\"Added\" toast for a long title hides the word \"added\"",
+          "steps": "Add a book with a very long title manually.",
+          "expected": "\"... added.\" visible.",
+          "actual": "Three clamped lines of title; \"added.\" clipped.",
+          "root_cause": "R12-02 clamped the whole sentence.",
+          "fix": "Only the title is clamped (two lines); \"added.\" is its own line.",
+          "files": [
+            "frontend/src/features/library/AddedBookToast.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R13-04",
+          "area": "library_adding_finding_books",
+          "severity": "minor",
+          "title": "No way to edit a custom book's details or remove an edition",
+          "steps": "Open a custom book page.",
+          "expected": "Fix a typo in title/author; remove a wrong edition.",
+          "actual": "Title and author are static; editions cannot be changed or removed.",
+          "root_cause": "There is no edit endpoint for work/edition fields; adding one is new product surface.",
+          "fix": "Not changed; logged as a backlog ticket candidate (needs SRS/API change, not a bug fix).",
+          "files": [],
+          "status": "Not fixed (backlog, needs SRS change)"
+        },
+        {
+          "id": "R13-05",
+          "area": "tracking_journal_statistics",
+          "severity": "minor",
+          "title": "Book status on the page stays stale after a session",
+          "steps": "Want to Read book > add copy > start session > end it.",
+          "expected": "Status select shows Reading.",
+          "actual": "Still \"Want to Read\" until reload.",
+          "root_cause": "Starting/ending a session never invalidated the cached work.",
+          "fix": "useStartSession and useEndSession now invalidate the works queries.",
+          "files": [
+            "frontend/src/lib/api/sessions.ts"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R13-06",
+          "area": "speed_reliability",
+          "severity": "minor",
+          "title": "Generic \"Request failed validation\" on Settings name and New Shelf",
+          "steps": "Clear the Settings name and save; a 253-character name.",
+          "expected": "Names the field and limit.",
+          "actual": "\"Request failed validation\".",
+          "root_cause": "errorMessage returned the envelope message and ignored the per-field details the server sends.",
+          "fix": "A pure validationMessage helper turns details into \"Display name can't be empty.\" / \"Name must be 80 characters or fewer.\"; errorMessage uses it. Unit tests added.",
+          "files": [
+            "frontend/src/lib/validation-message.ts",
+            "frontend/src/lib/validation-message.spec.ts",
+            "frontend/src/lib/error-message.ts"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R13-07",
+          "area": "shelves_organizing",
+          "severity": "polish",
+          "title": "Stale duplicate-name error stays after emptying the field",
+          "steps": "New Shelf > SCI-FI > Enter > clear field.",
+          "expected": "Message goes away.",
+          "actual": "Message stayed.",
+          "root_cause": "The error was held by the parent regardless of the field.",
+          "fix": "NewShelfRow shows the error only while the field still holds the name that was refused.",
+          "files": [
+            "frontend/src/features/shelves/NewShelfRow.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R13-08",
+          "area": "shelves_organizing",
+          "severity": "polish",
+          "title": "Author sort files \"Le Guin\" under G; sort not kept",
+          "steps": "Arrange by Author.",
+          "expected": "Surname with particle; choice remembered.",
+          "actual": "Le Guin sorted as \"Guin\"; choice reset after leaving.",
+          "root_cause": "Surname = last word only; the choice is an apply-once action, not stored.",
+          "fix": "Particles (le, la, de, van, von, ...) stay with the surname; unit test added. Remembering the choice not changed (it is an action, and the resulting order is already saved per shelf).",
+          "files": [
+            "frontend/src/features/shelves/shelf-sort.ts",
+            "frontend/src/features/shelves/shelf-sort.spec.ts"
+          ],
+          "status": "Fixed (particles); persistence left as is"
+        },
+        {
+          "id": "R13-09",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"dnf ..., couldnt get into it\" drops the reason; summary embellishes",
+          "steps": "\"dnf klara and the sun, couldnt get into it\"; Summarize my thoughts on a book with review \"loved it\".",
+          "expected": "Reason kept or offered; summary faithful.",
+          "actual": "Only \"already marked DNF\"; the summary said more than \"loved it\".",
+          "root_cause": "The deterministic status path has no note for a trailing reason on DNF; summary wording is model-side and labelled AI-generated.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (backlog / model-side)"
+        },
+        {
+          "id": "R13-10",
+          "area": "notes_highlights_reviews",
+          "severity": "polish",
+          "title": "Long unbroken note overflows its card; line breaks collapse",
+          "steps": "Add a note with a 200-character run and a newline.",
+          "expected": "Wraps; newline kept.",
+          "actual": "Ran to the page edge; newline became a space.",
+          "root_cause": "The note paragraph had neither break-words nor pre-wrap.",
+          "fix": "Added whitespace-pre-wrap and break-words.",
+          "files": [
+            "frontend/src/features/notes/NotesPanel.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R13-11",
+          "area": "look_and_feel",
+          "severity": "polish",
+          "title": "Dark reader theme keeps a bright toolbar and progress bar",
+          "steps": "Appearance > Dark.",
+          "expected": "Chrome follows the theme.",
+          "actual": "Cream bars around a near-black page.",
+          "root_cause": "The reader chrome is not themed by the page theme.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R13-12",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "\"+2 more\" under Authors is dead text",
+          "steps": "Statistics > Authors.",
+          "expected": "Opens the rest.",
+          "actual": "Plain text.",
+          "root_cause": "BreakdownList rendered the overflow count as a paragraph.",
+          "fix": "It is now a \"+N more\" / \"Show fewer\" toggle.",
+          "files": [
+            "frontend/src/features/statistics/BreakdownList.tsx"
+          ],
+          "status": "Fixed"
+        },
+        {
+          "id": "R13-13",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Chapters menu on desktop reflows the book",
+          "steps": "Open Chapters.",
+          "expected": "Stable.",
+          "actual": "Page count changes while open.",
+          "root_cause": "Inherent to paginated reflow (same as R11-08).",
+          "fix": "Not changed.",
+          "files": [],
+          "status": "Not fixed (inherent)"
+        },
+        {
+          "id": "R13-14",
+          "area": "reading_experience",
+          "severity": "polish",
+          "title": "Phone toolbar in Original layout is cramped",
+          "steps": "Phone width > Original layout.",
+          "expected": "Fits.",
+          "actual": "\"Back to reading view\" wraps to three lines; last icon clipped.",
+          "root_cause": "Long label in a narrow toolbar.",
+          "fix": "Not changed this round.",
+          "files": [],
+          "status": "Not fixed (backlog)"
+        }
+      ]
     }
   ]
 }

@@ -19,12 +19,17 @@ export function NewShelfRow({
   error?: string | null;
 }) {
   const [name, setName] = useState('');
+  const [submittedName, setSubmittedName] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
+    setSubmittedName(name.trim());
     onCreate(name.trim());
   }
+
+  // The refusal is about the name that was submitted; once it's edited the message is stale (R13-07).
+  const visibleError = error && name.trim() === submittedName ? error : null;
 
   return (
     <div className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card">
@@ -39,13 +44,13 @@ export function NewShelfRow({
             onChange={(e) => setName(e.target.value)}
             placeholder="Name this shelf…"
             aria-label="New shelf name"
-            aria-invalid={error ? true : undefined}
+            aria-invalid={visibleError ? true : undefined}
             disabled={isCreating}
             className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-paper-50 placeholder:text-wood-200/80 placeholder:not-italic"
           />
-          {error && (
+          {visibleError && (
             <p role="alert" className="text-xs font-medium text-ember-400">
-              {error}
+              {visibleError}
             </p>
           )}
         </div>

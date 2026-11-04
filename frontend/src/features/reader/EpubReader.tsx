@@ -42,6 +42,8 @@ interface EpubReaderProps {
   onTextSelected?: (selection: { text: string; x: number; y: number; position: string }) => void;
   onFlipStart?: (direction: 'next' | 'prev') => void;
   onCoverChange?: (isCover: boolean) => void;
+  /** Percent (0–100) through the book, from the section and the page within it. */
+  onProgressChange?: (percent: number) => void;
 }
 
 // In-memory ArrayBuffer cache to eliminate repeated network fetches and make rendering instant
@@ -70,6 +72,7 @@ export function EpubReader({
   onTextSelected,
   onFlipStart,
   onCoverChange,
+  onProgressChange,
 }: EpubReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bookRef = useRef<EpubAny>(null);
@@ -78,6 +81,8 @@ export function EpubReader({
   onPositionChangeRef.current = onPositionChange;
   const onCoverChangeRef = useRef(onCoverChange);
   onCoverChangeRef.current = onCoverChange;
+  const onProgressChangeRef = useRef(onProgressChange);
+  onProgressChangeRef.current = onProgressChange;
 
   const [isLoading, setIsLoading] = useState(true);
   const [isCover, setIsCover] = useState(() => {
@@ -85,6 +90,18 @@ export function EpubReader({
     return startPosition === '0' || startPosition === '1';
   });
   const [error, setError] = useState<string | null>(null);
+
+  // A large source file can take a while to lay out; say so rather than leave the reader
+  // wondering whether it's stuck (R13-01).
+  const [slowLoad, setSlowLoad] = useState(false);
+  useEffect(() => {
+    if (!isLoading) {
+      setSlowLoad(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowLoad(true), 8000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   const effectiveFontScale = settings?.fontScale ?? fontScale;
 
@@ -258,6 +275,17 @@ export function EpubReader({
           const pos = cfi || spineItem?.idref || href;
           if (pos) {
             onPositionChangeRef.current(pos);
+          }
+
+          // How far through the book: whole sections before this one, plus how far into this one
+          // (R13-02 — the bar sat at 0% because only numeric positions were turned into a percentage).
+          const spineAny: EpubAny = book.spine;
+          const sectionCount: number = spineAny?.length ?? spineAny?.items?.length ?? 0;
+          const sectionIndex: number | undefined = location?.start?.index;
+          if (sectionCount > 0 && typeof sectionIndex === 'number') {
+            const displayed = location?.start?.displayed;
+            const within = displayed?.total > 0 ? (displayed.page - 1) / displayed.total : 0;
+            onProgressChangeRef.current?.(Math.min(100, Math.max(0, ((sectionIndex + within) / sectionCount) * 100)));
           }
 
           // Dynamic cover detection
@@ -616,7 +644,9 @@ export function EpubReader({
       {isLoading && !error && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-paper-50/80">
           <Spinner />
-          <p className="text-sm text-paper-600">Opening the original file…</p>
+          <p className="text-sm text-paper-600">
+            {slowLoad ? 'Still opening — a large file can take a moment…' : 'Opening the original file…'}
+          </p>
         </div>
       )}
       {error && (

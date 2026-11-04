@@ -597,6 +597,7 @@ export function ReaderPage() {
               onTextSelected={(sel) => setActiveSelection(sel)}
               onFlipStart={handleFlipStart}
               onCoverChange={setIsCover}
+              onProgressChange={setCurrentProgressPercent}
             />
           </BookFlipWrapper>
         ) : (

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import type { BreakdownEntry } from '../../lib/api/types';
 
@@ -16,8 +17,10 @@ interface BreakdownListProps {
 // Values sit at the bar tip in a text token.
 export function BreakdownList({ title, entries, formatLabel, noneRecorded }: BreakdownListProps) {
   const nothingKnown = entries.length > 0 && entries.every((entry) => entry.label === null);
-  const shown = entries.slice(0, MAX_ROWS);
-  const hidden = entries.length - shown.length;
+  // "+N more" opens the rest of the list rather than being a dead label (R13-12).
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? entries : entries.slice(0, MAX_ROWS);
+  const hidden = entries.length - Math.min(entries.length, MAX_ROWS);
   const max = shown[0]?.count ?? 0;
 
   return (
@@ -53,7 +56,15 @@ export function BreakdownList({ title, entries, formatLabel, noneRecorded }: Bre
           })}
         </ul>
       )}
-      {hidden > 0 && <p className="text-xs text-paper-600">+{hidden} more</p>}
+      {hidden > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="focus-visible:focus-ring self-start rounded text-xs font-medium text-moss-700 underline underline-offset-2"
+        >
+          {expanded ? 'Show fewer' : `+${hidden} more`}
+        </button>
+      )}
     </Card>
   );
 }
