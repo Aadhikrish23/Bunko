@@ -200,7 +200,7 @@ export function BookSpine({
               onRemove(workId);
             }}
             aria-label={`Remove ${title} from this shelf`}
-            className="focus-visible:focus-ring absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-paper-900 text-paper-50 shadow-card group-hover:flex group-focus-within:flex max-md:flex z-10"
+            className="focus-visible:focus-ring absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-paper-900 text-paper-50 shadow-card group-hover:flex group-focus-within:flex z-10"
           >
             <X className="h-3 w-3" />
           </button>
@@ -344,7 +344,7 @@ export function BookSpine({
             onRemove(workId);
           }}
           aria-label={`Remove ${title} from this shelf`}
-          className="focus-visible:focus-ring absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-paper-900 text-paper-50 shadow-card group-hover:flex group-focus-within:flex max-md:flex z-10"
+          className="focus-visible:focus-ring absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-paper-900 text-paper-50 shadow-card group-hover:flex group-focus-within:flex z-10"
         >
           <X className="h-3 w-3" />
         </button>
