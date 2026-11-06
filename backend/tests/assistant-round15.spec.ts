@@ -262,3 +262,32 @@ test.describe('round 23: commands joined by commas, one rating with its favourit
     expect(intents?.[0]?.parameters.map((p) => p.value)).toEqual([2, true]);
   });
 });
+
+import { scopeOfBooks, UNDO_SCOPED } from '../src/modules/assistant/domains/books/pipeline/undo';
+
+test.describe('round 25: undo scoped to one book', () => {
+  const snap = {
+    at: Date.now(),
+    libraryIds: [],
+    shelfIds: [],
+    books: [
+      { workId: 'c', title: 'Circe' },
+      { workId: 'l', title: 'The Left Hand of Darkness' },
+      { workId: 'k', title: 'Klara and the Sun' },
+    ],
+  } as never;
+
+  test('the phrasings are recognised as undo', () => {
+    for (const m of ['oops undo just the left hand one, it should stay on sci-fi', 'undo only the circe part', 'undo that but keep klara on it', 'undo the last thing for the left hand of darkness']) {
+      expect(UNDO_SCOPED.test(m) || UNDO_ASK.test(m)).toBe(true);
+    }
+  });
+
+  test('which book is meant', () => {
+    expect([...(scopeOfBooks('oops undo just the left hand one, it should stay on sci-fi', snap).onlyIds ?? [])]).toEqual(['l']);
+    expect([...(scopeOfBooks('undo only the circe part', snap).onlyIds ?? [])]).toEqual(['c']);
+    expect([...scopeOfBooks('undo that but keep klara on it', snap).keepIds]).toEqual(['k']);
+    expect([...(scopeOfBooks('undo the last thing for the left hand of darkness, i changed my mind', snap).onlyIds ?? [])]).toEqual(['l']);
+    expect(scopeOfBooks('undo that', snap).onlyIds).toBeNull();
+  });
+});

@@ -43,7 +43,7 @@ export function ContinueReadingButton({
     // cover art instead of a blank page for an EPUB's image-only cover
     // spine item — chapter-text extraction strips all images, so that
     // unit's text always comes out empty.
-    navigate(`/read-chapters/${edition.id}`, { state: { journeyId, coverImageUrl } });
+    navigate(`/read-chapters/${edition.id}`, { state: { journeyId, coverImageUrl, startOver: finished } });
   }
 
   async function handleClick() {

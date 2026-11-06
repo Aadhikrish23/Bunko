@@ -168,7 +168,7 @@ export function FlowReaderPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const routerState = location.state as
-    | { journeyId?: string | null; coverImageUrl?: string | null; annotationId?: string | null }
+    | { journeyId?: string | null; coverImageUrl?: string | null; annotationId?: string | null; startOver?: boolean }
     | null;
   const journeyId = routerState?.journeyId ?? null;
   const coverImageUrl = routerState?.coverImageUrl ?? null;
@@ -646,7 +646,8 @@ export function FlowReaderPage() {
     if (fromHighlight) {
       jumpToAnnotation(fromHighlight.position, fromHighlight.id);
     } else {
-      const target = saved ?? manifest.data?.startPosition ?? null;
+      // "Read again" on a finished book opens at the beginning.
+      const target = routerState?.startOver ? null : (saved ?? manifest.data?.startPosition ?? null);
       if (target) jumpToStructuralId(target, saved ? savedOffset : 0);
     }
     setPositionResolved(true);

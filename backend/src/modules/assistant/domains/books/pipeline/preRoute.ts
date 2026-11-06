@@ -23,7 +23,7 @@ import {
   splitCommandAndQuestion,
   tasteSummary,
 } from '../conversation/bookTalk';
-import { undoFacets, undoLastChange, UNDO_ASK } from './undo';
+import { undoFacets, undoLastChange, UNDO_ASK, UNDO_SCOPED } from './undo';
 import { MOOD_STOPWORDS } from '../actions/readTools';
 
 /**
@@ -69,7 +69,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   const plan = (intents: AIIntent[]): PreRouteOutcome => ({ kind: 'plan', plan: { id: requestId, requestId, intents } });
 
   // "undo" / "undo that": put back what the last message changed.
-  if (UNDO_ASK.test(message)) return reply(await undoLastChange(userId, undoFacets(message)));
+  if (UNDO_ASK.test(message) || UNDO_SCOPED.test(message)) return reply(await undoLastChange(userId, undoFacets(message), message));
 
   // A "yes" with nothing waiting for one (the question expired, or the server restarted).
   if (isConfirmReply(message)) {

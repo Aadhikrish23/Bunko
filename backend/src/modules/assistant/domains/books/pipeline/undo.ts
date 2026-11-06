@@ -7,12 +7,15 @@ import { deleteNote } from '../../../../notes/notes.service';
 import { assignWorkToShelf, deleteShelf, removeWorkFromShelf } from '../../../../shelves/shelves.service';
 import { BookIntent } from '../intent/BookIntent';
 import { STATUS_LABEL, type ReadingStatus } from '../data/status';
-import { listJoin, rankByTitle } from '../text/match';
+import { listJoin, mainTitle, norm, rankByTitle, titleScore } from '../text/match';
 
 // "undo" (T-104): what the last message's plan was about to change is snapshotted before it
 // runs; "undo" puts every one of those books back exactly as it was -- status, rating and
 // review, notes, shelves -- removes books that plan added, and deletes shelves it created
 // (if still empty). One level: the last change only, for half an hour.
+
+/** "undo just the left hand one, it should stay", "undo only the circe part", "undo that but keep klara on it": undo with a scope. */
+export const UNDO_SCOPED = /^\s*(?:(?:actually|ok(?:ay)?|oh|oops|wait|no|hmm+|hm+|sorry|um|ugh)[,!.\s]+)*(?:please\s+)?(?:can you\s+)?(?:undo|revert)\s+(?:just|only|the last thing for|the last bit for|that\s+but\s+keep|that,?\s+but\s+keep)\b/i;
 
 export const UNDO_ASK =
   /^\s*(?:(?:actually|ok(?:ay)?|oh|oops|wait|no|hmm+|hm+|sorry|um|ugh)[,!.\s]+)*(?:please\s+)?(?:can you\s+)?(?:undo|revert|take (?:that|it) back|put it back|never ?mind,? undo)(?:\s+(?:that|it|this|all of that|all that|everything|(?:the |that )?last (?:one|change|thing|bit|part)))?(?:\s+please)?(?:[.!,;-]+\s*(?!(?:add|put|rate|mark|set|remove|delete|note|make|start|finish|move|create|log|review|summari[sz]e|undo)\b)\S[^]*)?[.!]*\s*$/i;
@@ -111,7 +114,28 @@ export function undoFacets(message: string): Set<UndoFacet> | null {
   return null;
 }
 
-export async function undoLastChange(userId: string, only?: Set<UndoFacet> | null): Promise<string> {
+/** Titles in the message ("undo only the circe part", "keep klara on it") against the books the last change touched. */
+export function scopeOfBooks(message: string, snap: Snapshot): { onlyIds: Set<string> | null; keepIds: Set<string> } {
+  const text = message.toLowerCase();
+  const keepIds = new Set<string>();
+  const onlyIds = new Set<string>();
+  const only = /\b(?:undo|revert)\s+(?:just|only|the last (?:thing|bit|change|part) (?:for|on|with))\s+(.+?)(?:\s+(?:part|one|move|bit))?\s*(?:[,.;]|$)/.exec(text)?.[1] ?? '';
+  const keep = /\b(?:keep|but keep|leave)\s+(.+?)(?:\s+(?:on it|there|where it is|as it is|alone))?\s*(?:[,.;]|$)/.exec(text)?.[1] ?? '';
+  const stay = /\b(?:(.+?)\s+(?:can|should|must)\s+stay)/.exec(text)?.[1] ?? '';
+  const match = (fragment: string, title: string) => {
+    const frag = norm(fragment).replace(/^(the|my)\s+/, '');
+    const t = norm(mainTitle(title)).replace(/^(the|a|an)\s+/, '');
+    return frag.length >= 3 && (t.includes(frag) || frag.includes(t) || titleScore(frag, title) >= 70);
+  };
+  for (const b of snap.books) {
+    if (only && match(only, b.title)) onlyIds.add(b.workId);
+    if (keep && match(keep, b.title)) keepIds.add(b.workId);
+    if (stay && match(stay, b.title)) keepIds.add(b.workId);
+  }
+  return { onlyIds: onlyIds.size > 0 ? onlyIds : null, keepIds };
+}
+
+export async function undoLastChange(userId: string, only?: Set<UndoFacet> | null, message = ''): Promise<string> {
   const wants = (facet: UndoFacet) => !only || only.has(facet);
   const snap = last.get(userId);
   last.delete(userId);
@@ -119,8 +143,12 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
     return "There's nothing for me to undo. I can undo the last change I made, for half an hour after it.";
   }
   const done: string[] = [];
+  const scope = message ? scopeOfBooks(message, snap) : { onlyIds: null, keepIds: new Set<string>() };
+  // A book-by-book scope leaves the library and shelf list alone, like a facet scope does.
+  const scoped = Boolean(only) || scope.onlyIds !== null || scope.keepIds.size > 0;
 
   for (const before of snap.books) {
+    if (scope.keepIds.has(before.workId) || (scope.onlyIds && !scope.onlyIds.has(before.workId))) continue;
     const now = await bookState(userId, before.workId);
     if (!now) {
       // Removed by that change: back into the library, as it was.
@@ -159,13 +187,13 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
 
   // Books that change added: out again.
   const libraryNow = await prisma.userWork.findMany({ where: { userId }, include: { work: { select: { title: true } } } });
-  for (const uw of only ? [] : libraryNow.filter((uw) => !snap.libraryIds.includes(uw.workId))) {
+  for (const uw of scoped ? [] : libraryNow.filter((uw) => !snap.libraryIds.includes(uw.workId))) {
     await deleteWork(userId, uw.workId);
     done.push(`took ${uw.work.title} back out of your library`);
   }
   // Shelves it created, if still empty.
   const shelvesNow = await prisma.shelf.findMany({ where: { userId }, include: { works: { select: { shelfId: true } } } });
-  for (const shelf of only ? [] : shelvesNow.filter((s) => !snap.shelfIds.includes(s.id) && s.works.length === 0)) {
+  for (const shelf of scoped ? [] : shelvesNow.filter((s) => !snap.shelfIds.includes(s.id) && s.works.length === 0)) {
     await deleteShelf(userId, shelf.id);
     done.push(`deleted the "${shelf.name}" shelf`);
   }

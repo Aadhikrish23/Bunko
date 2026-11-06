@@ -4747,6 +4747,105 @@
           "status": "Not a bug"
         }
       ]
+    },
+    {
+      "round": 25,
+      "date": "2026-11-06",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 7
+        },
+        "library_adding_finding_books": {
+          "score": 6
+        },
+        "book_page_and_details": {
+          "score": 7
+        },
+        "reading_experience": {
+          "score": 8
+        },
+        "tracking_journal_statistics": {
+          "score": 7
+        },
+        "shelves_organizing": {
+          "score": 7
+        },
+        "notes_highlights_reviews": {
+          "score": 8
+        },
+        "assistant_chat": {
+          "score": 6
+        },
+        "look_and_feel": {
+          "score": 8
+        },
+        "speed_reliability": {
+          "score": 6
+        },
+        "overall": {
+          "score": 7
+        }
+      },
+      "issues": [
+        {
+          "id": "R25-01",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Partial undo by book not understood",
+          "fix": "\"undo just the left hand one\", \"undo only the circe part\", \"undo that but keep klara on it\", \"undo the last thing for X\" undo only the named book (or all but the kept one).",
+          "status": "Fixed"
+        },
+        {
+          "id": "R25-02",
+          "area": "library_adding_finding_books",
+          "severity": "major",
+          "title": "Catalogue search slow and weak on misspellings",
+          "fix": "Measured 3-6 s; typo handling improved in earlier rounds.",
+          "status": "Not reproduced"
+        },
+        {
+          "id": "R25-03",
+          "area": "reading_experience",
+          "severity": "minor",
+          "title": "\"Read again\" opens at the last page",
+          "fix": "It opens at the beginning.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R25-04",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "No series info / thin genres",
+          "fix": "Depends on Wikidata and catalogue data.",
+          "status": "Not fixed (data)"
+        },
+        {
+          "id": "R25-05",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "Silent about a book leaving its old shelf when a new shelf is made",
+          "fix": "The reply says which shelf it came off.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R25-06",
+          "area": "look_and_feel",
+          "severity": "polish",
+          "title": "Generated cover differs between add dialog and shelf",
+          "fix": "A catalogue result has no book id yet.",
+          "status": "Not fixed (by nature)"
+        },
+        {
+          "id": "R25-08",
+          "area": "tracking_journal_statistics",
+          "severity": "polish",
+          "title": "Paper session end field is free text",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        }
+      ]
     }
   ]
 }

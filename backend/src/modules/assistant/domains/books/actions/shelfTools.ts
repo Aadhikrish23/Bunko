@@ -84,7 +84,7 @@ export class AddToShelfTool extends BaseTool<ShelfMove, { title: string; workId:
     return this.success(
       data,
       created
-        ? `I've created the shelf "${shelf.name}" and put ${own.work.title} on it.`
+        ? `I've created the shelf "${shelf.name}" and put ${own.work.title} on it${movedFrom ? ` (it came off your "${movedFrom}" shelf)` : ''}.`
         : movedFrom
           ? `${own.work.title} was on your "${movedFrom}" shelf — I've moved it to "${shelf.name}".`
           : `I've put ${own.work.title} on your "${shelf.name}" shelf.`,
