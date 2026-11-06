@@ -28,6 +28,7 @@ export interface RelatedBook {
   description: string | null;
   externalSource: string;
   externalId: string | null;
+  firstPublishYear?: number | null;
 }
 
 export interface RelatedDiscoveryResult {
@@ -1160,7 +1161,7 @@ SELECT DISTINCT ?item ?itemLabel ?seriesLabel ?universeLabel ?olId ?image ?pubDa
 
     let discoveredSeriesName: string | null = targetSeriesName;
     // What the siblings say their series is: better than the book's own label, which is only a fallback.
-    let seriesFromData: string | null = null;
+    const seriesVotes = new Map<string, number>();
     const books: RelatedBook[] = [];
     const seen = new Set<string>();
     const lowerCurrentTitle = title.toLowerCase().trim();
@@ -1178,7 +1179,8 @@ SELECT DISTINCT ?item ?itemLabel ?seriesLabel ?universeLabel ?olId ?image ?pubDa
       if (!discoveredSeriesName) {
         discoveredSeriesName = b.seriesLabel?.value || b.universeLabel?.value || null;
       }
-      seriesFromData ??= b.seriesLabel?.value || b.universeLabel?.value || null;
+      const label = b.seriesLabel?.value || b.universeLabel?.value;
+      if (label) seriesVotes.set(label, (seriesVotes.get(label) ?? 0) + 1);
 
       if (seen.has(bookTitle.toLowerCase())) continue;
       seen.add(bookTitle.toLowerCase());
@@ -1198,19 +1200,35 @@ SELECT DISTINCT ?item ?itemLabel ?seriesLabel ?universeLabel ?olId ?image ?pubDa
         description: desc || null,
         externalSource: 'inventaire',
         externalId,
+        firstPublishYear: b.pubDate?.value ? parseInt(b.pubDate.value.slice(0, 4), 10) || null : null,
       });
     }
+    // Reading order: oldest first, those with no date after.
+    books.sort((x, y) => (x.firstPublishYear ?? 9999) - (y.firstPublishYear ?? 9999));
 
     if (!discoveredSeriesName && books.length === 0) return null;
 
     return {
-      seriesName: seriesFromData || discoveredSeriesName || title,
+      seriesName: pickSeriesName(seriesVotes, title) || discoveredSeriesName || title,
       books,
     };
   } catch (err) {
     logger.warn({ err }, 'Failed to discover related books via SPARQL');
     return null;
   }
+}
+
+/**
+ * The series the siblings agree on. Of the labels they carry, one that shares a word with the book's own title
+ * ("Harry Potter" for "Harry Potter and the Philosopher's Stone") is the series; otherwise the most common one.
+ * One stray sibling from a spin-off ("Fantastic Beasts") does not name the series.
+ */
+export function pickSeriesName(votes: Map<string, number>, title: string): string | null {
+  if (votes.size === 0) return null;
+  const words = new Set(titleKey(title).split(' ').filter((w) => w.length >= 4));
+  const entries = [...votes.entries()].sort((a, b) => b[1] - a[1]);
+  const sharing = entries.find(([label]) => titleKey(label).split(' ').some((w) => words.has(w)));
+  return (sharing ?? entries[0])![0];
 }
 
 async function searchWikidataBooks(query: string): Promise<MetadataCandidate[]> {

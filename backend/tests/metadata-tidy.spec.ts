@@ -117,3 +117,13 @@ test.describe('round 22: synopsis and subjects fit for an English listing', () =
     expect(cleanSubjects(['Fiction', 'Ficción', 'Ciencia-ficción', 'Anarquismo', 'Magic', 'Magic in fiction', 'Fantasy'])).toEqual(['Fiction', 'Magic', 'Fantasy']);
   });
 });
+
+test.describe('round 23: the series the siblings agree on', () => {
+  test('a label that shares a word with the title beats a stray spin-off', async () => {
+    const { pickSeriesName } = await import('../src/modules/metadata/metadata.service');
+    const votes = new Map([['Fantastic Beasts', 3], ['Harry Potter', 2]]);
+    expect(pickSeriesName(votes, "Harry Potter and the Philosopher's Stone")).toBe('Harry Potter');
+    expect(pickSeriesName(new Map([['The Stormlight Archive', 4], ['Cosmere', 1]]), 'The Way of Kings')).toBe('The Stormlight Archive');
+    expect(pickSeriesName(new Map(), 'Dune')).toBeNull();
+  });
+});

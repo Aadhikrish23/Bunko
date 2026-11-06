@@ -260,7 +260,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
 /** "add dune and mark it reading" -> clauses; undefined when splitting would be a guess. */
 export function splitClauses(message: string): string[] {
   return message
-    .split(/\s*(?:;|\.\s+|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:can you |could you |would you |please )?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
+    .split(/\s*(?:;|\.\s+|,\s+(?=(?:can you |could you |please )?(?:move|put|shelve|file|mark|rate|add|remove|delete|favou?rite)\b)|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:can you |could you |would you |please )?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
     .map((c) =>
       c
         .trim()
@@ -323,6 +323,17 @@ export function parseCommands(message: string, ownedTitles: string[] = [], shelf
     out.push(...parsed);
     const created = parsed.find((i) => i.type === BookIntent.CreateShelf);
     if (created) lastCreatedShelf = created.targets.find((t) => t.type === IntentTargetType.Collection)?.name;
+  }
+  // "rate dune 2 stars, favourite it": one rating of the book, with the favourite on it.
+  for (let a = 0; a < out.length; a++) {
+    for (let b = out.length - 1; b > a; b--) {
+      const x = out[a]!;
+      const y = out[b]!;
+      if (x.type === BookIntent.RateBook && y.type === BookIntent.RateBook && x.targets[0]?.name.toLowerCase() === y.targets[0]?.name.toLowerCase()) {
+        x.parameters.push(...y.parameters.filter((p) => !x.parameters.some((q) => q.type === p.type)));
+        out.splice(b, 1);
+      }
+    }
   }
   for (const i of out) {
     i.targets = i.targets.map((t) => ({ ...t, name: restore(t.name) }));

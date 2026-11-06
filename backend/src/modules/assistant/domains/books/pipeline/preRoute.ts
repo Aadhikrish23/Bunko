@@ -102,7 +102,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   }
 
   // Two questions in one message ("is it a trilogy? and who wrote piranesi"): each is answered, one after the other.
-  const QUESTION_WORD = '(?:who|what|when|where|why|how|which|is|are|was|does|did|do|can)\\b';
+  const QUESTION_WORD = "(?:who|what|when|where|why|how|which|is|are|was|does|did|do|can|whats|what's|whos|who's|hows|wheres)\\b";
   const twoQuestions =
     new RegExp(`^(.{6,}?\\?)\\s*(?:(?:and|also)\\s+)*(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim()) ??
     new RegExp(`^(${QUESTION_WORD}[^?]{3,}?)\\s*[,;]?\\s+(?:(?:and|also)\\s+)+(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim());
@@ -112,6 +112,8 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     if (first.kind === 'reply' && second.kind === 'reply') {
       return reply(`${first.response.message}\n\n${second.response.message}`);
     }
+    // The first is answered from the library; the second needs the model or a plan: that outcome carries the first answer in front.
+    if (first.kind === 'reply' && second.kind === 'plan') return { ...second, notice: `${first.response.message}\n\n${second.notice ?? ''}` };
   }
 
   // "remove the Winter tbr shelf": a shelf, not a book. Deleting one is done from the Shelves page.

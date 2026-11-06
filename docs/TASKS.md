@@ -1354,8 +1354,14 @@ Depends on: T-130
 - [x] Assistant: compound "finished X, move Y to a shelf, mark Z dnf" (polite lead-ins, "move" as a clause start), favourite inside a rating clause, removal with a trailing reason, "and also" between questions, delete-shelf requests answered, a mood nothing on the list matches is answered by the model alone, undo of only the named part
 - [x] Book page: only an English-reading, synopsis-length description is kept (Open Library's work description is fetched when no other catalogue has one), other-language genres dropped, "More in <series>" leaves out the book itself, a cover that fails to load shows the stand-in
 
-### T-132 — Black-box round 23
+### T-132 — Black-box round 23 fixes (scores 7/5/5/–/8/8/8/5/8/6, overall 6)
 Depends on: T-131
+
+- [x] Assistant: partial undo wired in, commands joined by commas, one rating with its favourite, "whats"/"who's" question pairs, a warning before removing a book with an uploaded file
+- [x] Book page: the series the siblings agree on, in publication order; bookseller bullet banners trimmed
+
+### T-133 — Black-box round 24
+Depends on: T-132
 
 - [ ] Run the next round; every module must score at least 8
 

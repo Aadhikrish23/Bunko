@@ -4516,6 +4516,122 @@
           "status": "Not fixed (backlog)"
         }
       ]
+    },
+    {
+      "round": 23,
+      "date": "2026-11-06",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 7
+        },
+        "library_adding_finding_books": {
+          "score": 5
+        },
+        "book_page_and_details": {
+          "score": 5
+        },
+        "reading_experience": {
+          "score": null,
+          "reason": "Not tested: the tester removed the only EPUB"
+        },
+        "tracking_journal_statistics": {
+          "score": 8
+        },
+        "shelves_organizing": {
+          "score": 8
+        },
+        "notes_highlights_reviews": {
+          "score": 8
+        },
+        "assistant_chat": {
+          "score": 5
+        },
+        "look_and_feel": {
+          "score": 8
+        },
+        "speed_reliability": {
+          "score": 6
+        },
+        "overall": {
+          "score": 6
+        }
+      },
+      "issues": [
+        {
+          "id": "R23-01",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Compound message with commas drops the shelf move",
+          "fix": "A comma before a command (move, put, mark, rate, add, remove, favourite) starts a new clause.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R23-02",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Partial undo ignored",
+          "fix": "The partial-undo parsing had never been connected to the assistant; it is now.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R23-03",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Rating, favourite and shelf in one message split into separate ratings",
+          "fix": "One rating with the favourite on it.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R23-04",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Second question ignored; recommendation garbled",
+          "fix": "\"whats\", \"who's\" and similar count as question words; a library answer followed by a model answer are both shown.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R23-05",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Removed book with an uploaded EPUB could not be added back",
+          "fix": "The confirmation now says the uploaded file goes with the book and suggests \"did not finish\" instead.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R23-06",
+          "area": "book_page_and_details",
+          "severity": "major",
+          "title": "Wrong series; marketing-blurb synopsis",
+          "fix": "The series is the one the sibling books agree on and that shares a word with the title; bookseller bullet banners are trimmed.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R23-07",
+          "area": "book_page_and_details",
+          "severity": "minor",
+          "title": "Series list unordered",
+          "fix": "Siblings are listed in publication order.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R23-08",
+          "area": "library_adding_finding_books",
+          "severity": "major",
+          "title": "Catalogue search 10-25 s",
+          "fix": "Not reproduced server-side (2.5-4.5 s); load on the test machine.",
+          "status": "Not reproduced"
+        },
+        {
+          "id": "R23-10",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "Undo with a correction ignores it",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        }
+      ]
     }
   ]
 }

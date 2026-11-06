@@ -132,7 +132,8 @@ async function getSeriesSiblings(seriesId: string, currentWorkId: string, userId
   const siblings = await prisma.work.findMany({
     where: { seriesId, id: { not: currentWorkId } },
     select: { id: true, title: true, coverImageUrl: true },
-    orderBy: { title: 'asc' },
+    // Reading order: by first publication, books with no year after, then by title.
+    orderBy: [{ firstPublishYear: { sort: 'asc', nulls: 'last' } }, { title: 'asc' }],
   });
   if (siblings.length === 0) return [];
 
@@ -207,6 +208,7 @@ async function syncRelatedSeriesWorks(
             coverImageUrl: sibling.coverImageUrl,
             externalSource: sibling.externalSource,
             externalId: sibling.externalId,
+            firstPublishYear: sibling.firstPublishYear ?? null,
           },
         });
 

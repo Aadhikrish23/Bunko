@@ -246,3 +246,19 @@ test.describe('round 22: compound requests, favourites in a rating clause, parti
     expect(undoFacets('undo that')).toBeNull();
   });
 });
+
+test.describe('round 23: commands joined by commas, one rating with its favourite', () => {
+  const titles = ['The Name of the Wind', 'Piranesi', 'Dune'];
+  const run = (m: string) => parseCommands(normalizeSlang(m), titles, ['Comfort Reads']);
+
+  test('"finished X, move Y to <shelf> and mark Z dnf" does all three', () => {
+    const intents = run('finsihed the lantern keeper, move name of the wind to comfort reads and mark piranesi dnf');
+    expect(intents?.map((i) => i.type)).toEqual(['SetStatus', 'OrganizeShelf', 'SetStatus']);
+  });
+
+  test('"rate X 2 stars, favourite it, and put it on <shelf>" is one rating with the favourite', () => {
+    const intents = run('rate dune 2 stars, favourite it, and put it on comfort reads');
+    expect(intents?.map((i) => i.type)).toEqual(['RateBook', 'OrganizeShelf']);
+    expect(intents?.[0]?.parameters.map((p) => p.value)).toEqual([2, true]);
+  });
+});
