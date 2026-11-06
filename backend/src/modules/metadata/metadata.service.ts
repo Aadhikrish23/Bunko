@@ -1704,6 +1704,13 @@ function editionKey(c: { title: string; authors: string[] }): string {
     const a = titleKey(author);
     if (a && title.endsWith(` ${a}`)) title = title.slice(0, -a.length - 1).trim();
   }
+  // Edition labels are not part of which book it is ("Annotated", "Illustrated", "Lettered Edition"), nor is "and" vs "&".
+  title = title
+    .replace(/ by [a-z ]+$/, '')
+    .replace(/\b(?:annotated|illustrated|lettered|deluxe|collector s|collectors|abridged|unabridged|large print|reprint|revised|anniversary|b w|bw)(?: edition| ed)?\b/g, ' ')
+    .replace(/\band\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return title;
 }
 
@@ -1716,7 +1723,15 @@ const surname = (author: string | undefined) => titleKey(author ?? '').split(' '
  */
 export function tidyResults<T extends MetadataCandidate>(query: string, ranked: T[]): T[] {
   // "Unknown" as an author is a catalogue's way of saying nobody is named.
-  const named = ranked.map((c) => ({ ...c, authors: c.authors.filter((a) => !/^unknown(?: author)?$/i.test(a.trim())) }));
+  // ("Jane Jane" is a catalogue's botched credit, the same as none.)
+  const named = ranked.map((c) => ({
+    ...c,
+    authors: c.authors.filter((a) => {
+      if (/^unknown(?: author)?$/i.test(a.trim())) return false;
+      const parts = titleKey(a).split(' ').filter(Boolean);
+      return !(parts.length > 1 && new Set(parts).size === 1);
+    }),
+  }));
   const asked = named.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
   // A long title that holds another result's whole title and is by someone else is writing about that book
   // ("Blood, Genes and Gender in Octavia Butler's Kindred and Dawn"), not another edition of it.

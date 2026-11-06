@@ -228,7 +228,7 @@ export function BookDetailPage() {
                 )}
                 {edition.format !== 'PHYSICAL' && edition.copyId && (
                   <div className="flex flex-wrap items-center gap-3">
-                    <ContinueReadingButton journeyId={data.journeyId} edition={edition} coverImageUrl={data.coverImageUrl} />
+                    <ContinueReadingButton journeyId={data.journeyId} edition={edition} coverImageUrl={data.coverImageUrl} finished={data.status === 'FINISHED'} />
                     <OfflineDownloadButton editionId={edition.id} title={data.title} />
                   </div>
                 )}

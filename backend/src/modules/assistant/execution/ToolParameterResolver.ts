@@ -36,6 +36,10 @@ export class ToolParameterResolver {
             if (pType === "text") {
               key = textParamKeyFor(step.toolName);
             }
+            // A yes/no parameter becomes the tool's own boolean parameter when it declares one.
+            if (pType === "boolean") {
+              key = capability.parameters.find((c) => c.type === "boolean")?.name ?? key;
+            }
             parameters[key] = p.value;
           }
         }

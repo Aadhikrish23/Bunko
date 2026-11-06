@@ -14,10 +14,13 @@ export function ContinueReadingButton({
   journeyId,
   edition,
   coverImageUrl,
+  finished = false,
 }: {
   journeyId: string | null;
   edition: EditionSummary;
   coverImageUrl?: string | null;
+  /** A finished book is offered again, not "continued". */
+  finished?: boolean;
 }) {
   const navigate = useNavigate();
   const resolvePosition = useResolvePosition();
@@ -75,7 +78,7 @@ export function ContinueReadingButton({
   return (
     <>
       <Button onClick={handleClick} isLoading={resolvePosition.isPending}>
-        <BookOpenText className="h-4 w-4" /> {journeyId ? 'Continue reading' : 'Start reading'}
+        <BookOpenText className="h-4 w-4" /> {finished ? 'Read again' : journeyId ? 'Continue reading' : 'Start reading'}
       </Button>
       {pendingConfirmation && (
         <ContinuityPrompt

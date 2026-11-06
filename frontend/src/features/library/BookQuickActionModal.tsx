@@ -123,7 +123,7 @@ export function BookQuickActionModal({ workId, onClose }: BookQuickActionModalPr
 
               <div className="mt-1 flex flex-col gap-2">
                 {digitalEdition && (
-                  <ContinueReadingButton journeyId={work.journeyId} edition={digitalEdition} coverImageUrl={work.coverImageUrl} />
+                  <ContinueReadingButton journeyId={work.journeyId} edition={digitalEdition} coverImageUrl={work.coverImageUrl} finished={work.status === 'FINISHED'} />
                 )}
                 {physicalEdition && (
                   <Button variant={digitalEdition ? 'secondary' : 'primary'} onClick={() => handleStartSession()} isLoading={startSession.isPending}>

@@ -100,6 +100,10 @@ export function TextSelectionToolbar({ selectedText, x, y, bottom, onSaveHighlig
     <div
       ref={ref}
       data-selection-toolbar
+      // Pressing a button here must not clear the text selection it acts on (that closed the popup before the click landed).
+      onMouseDown={(e) => {
+        if (!(e.target instanceof HTMLElement && e.target.closest('input, textarea, select'))) e.preventDefault();
+      }}
       style={{ left, top: place.top, width }}
       className="fixed z-50 flex flex-col rounded-xl border border-paper-300 bg-paper-50 p-2 shadow-2xl"
     >

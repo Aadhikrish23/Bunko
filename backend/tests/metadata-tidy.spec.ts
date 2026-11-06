@@ -127,3 +127,16 @@ test.describe('round 23: the series the siblings agree on', () => {
     expect(pickSeriesName(new Map(), 'Dune')).toBeNull();
   });
 });
+
+test.describe('round 24: edition labels do not make another book', () => {
+  test('"Annotated", "Illustrated", "Pride & Prejudice" and a botched "Jane Jane" credit are one book', () => {
+    const results = tidyResults('pride and prejudice', [
+      c({ title: 'Pride and Prejudice', authors: ['Jane Austen'] }),
+      c({ title: 'Pride and Prejudice Annotated', authors: ['Jane Austen'] }),
+      c({ title: 'Pride and Prejudice Illustrated', authors: ['Jane Austen'] }),
+      c({ title: 'Pride & Prejudice', authors: ['Jane Austen'] }),
+      c({ title: 'PRIDE and PREJUDICE by Jane Austen', authors: ['Jane Jane'] }),
+    ]);
+    expect(results).toHaveLength(1);
+  });
+});
