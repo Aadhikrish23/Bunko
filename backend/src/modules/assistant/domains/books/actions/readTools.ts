@@ -111,7 +111,7 @@ function rankToRead(books: BookRecord[], hint: string): Pick[] {
     .sort((a, b) => b.score - a.score);
 }
 
-export const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones']);
+export const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones', 'mood', 'feel', 'feeling', 'kind', 'sort', 'which']);
 
 export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: string[] }> {
   readonly category = 'recommendation';

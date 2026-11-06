@@ -7,7 +7,7 @@ import { AppError } from '../../lib/app-error';
 import { logger } from '../../lib/logger';
 import { PUBLIC_PREFIX } from '../images/images.service';
 import { generateSpineArt } from '../images/spine-art-client';
-import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata } from '../metadata/metadata.service';
+import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata, usableSynopsis } from '../metadata/metadata.service';
 import { assignWorkToShelf } from '../shelves/shelves.service';
 import type { CreateWorkInput, ListWorksQuery, UpdateWorkInput } from './library.schema';
 
@@ -333,7 +333,12 @@ function fillDetailsInBackground(workId: string, title: string, authors: string[
       return undefined;
     };
     // Each fact only where still missing, so a reader's own entry (or an earlier fill) is never overwritten.
-    const description = same.find((c) => c.externalSource !== 'open-library' && c.description && c.description.trim().length >= 40)?.description?.trim();
+    // From another catalogue's blurb, or else Open Library's own description of the work (its search only gives a first sentence).
+    let description = same.map((c) => (c.externalSource === 'open-library' ? null : usableSynopsis(c.description))).find(Boolean) ?? undefined;
+    if (!description) {
+      const ol = same.find((c) => c.externalSource === 'open-library' && c.externalId);
+      if (ol) description = usableSynopsis(await fetchWorkDescription('open-library', ol.externalId)) ?? undefined;
+    }
     // "First published" is the earliest year any entry gives (the others are reprints), and Open Library's page
     // count is a median over editions, so it comes before one edition's own.
     const years = same.map((c) => c.firstPublishYear).filter((y): y is number => typeof y === 'number' && y > 0);
@@ -472,11 +477,12 @@ export async function createWork(
     // Best-effort synopsis — if already provided by search candidate (e.g. Google Books,
     // Inventaire, or first sentence), use it directly. Otherwise, attempt a single fetch
     // from the external source once per add.
-    const description =
-      input.description ??
-      (input.externalSource && input.externalId
-        ? await fetchWorkDescription(input.externalSource, input.externalId)
-        : null);
+    // A catalogue's own text is kept only when it reads as a synopsis in the reader's language (not a first
+    // sentence, not another language's blurb); one the reader typed for a book of their own is kept as it is.
+    const description = !input.externalSource
+      ? (input.description ?? null)
+      : (usableSynopsis(input.description, input.language) ??
+        (input.externalId ? usableSynopsis(await fetchWorkDescription(input.externalSource, input.externalId), input.language) : null));
 
     const coverImageUrl = input.coverImageUrl ?? null;
     const spineImageUrl = input.spineImageUrl ?? null;

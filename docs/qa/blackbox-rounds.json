@@ -4369,6 +4369,153 @@
           "status": "Not fixed (backlog)"
         }
       ]
+    },
+    {
+      "round": 22,
+      "date": "2026-11-04",
+      "tester": "Meera, book-lover persona (code-blind agent; browser only)",
+      "environment": "Local: frontend :5174, API :3100, ai-service :8001. Fresh seeded account.",
+      "scores": {
+        "first_impression_onboarding": {
+          "score": 8
+        },
+        "library_adding_finding_books": {
+          "score": 6
+        },
+        "book_page_and_details": {
+          "score": 6
+        },
+        "reading_experience": {
+          "score": 9
+        },
+        "tracking_journal_statistics": {
+          "score": 8
+        },
+        "shelves_organizing": {
+          "score": 7
+        },
+        "notes_highlights_reviews": {
+          "score": 8
+        },
+        "assistant_chat": {
+          "score": 5
+        },
+        "look_and_feel": {
+          "score": 9
+        },
+        "speed_reliability": {
+          "score": 6
+        },
+        "overall": {
+          "score": 7
+        }
+      },
+      "issues": [
+        {
+          "id": "R22-01",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Compound \"finished X, move Y to shelf, mark Z dnf\" mis-applied",
+          "fix": "A polite lead-in and \"move\" are clause starters; \"mark X as dnf\" is understood.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-03",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "\"favourite it\" dropped or saved as a review",
+          "fix": "It rides on the rating clause.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-04",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "Undo ignored which part was wanted",
+          "fix": "\"I only wanted the shelf part\" / \"undo just the rating\" undo only the named parts.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-05",
+          "area": "assistant_chat",
+          "severity": "major",
+          "title": "\"get rid of X, i bounced off it\" not matched",
+          "fix": "A trailing reason is dropped.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-06",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "\"and also\" between two questions",
+          "fix": "Both are answered.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-07",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "Delete-shelf request not recognised",
+          "fix": "It gets the \"use the bin icon\" reply.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-09",
+          "area": "assistant_chat",
+          "severity": "minor",
+          "title": "Mood recommendation padded with the want-to-read list",
+          "fix": "When nothing listed matches the mood, the model answers alone.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-10",
+          "area": "library_adding_finding_books",
+          "severity": "major",
+          "title": "Catalogue search slow / unforgiving",
+          "fix": "Not reproduced: the same searches took 2.5-4.5 s server-side with typos found; slowness was machine load.",
+          "status": "Not reproduced"
+        },
+        {
+          "id": "R22-11",
+          "area": "book_page_and_details",
+          "severity": "major",
+          "title": "German one-line synopsis, mixed-language genres",
+          "fix": "Only a long, English-reading description is kept; other-language subject headings are dropped.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-12",
+          "area": "book_page_and_details",
+          "severity": "major",
+          "title": "Seeded books have no synopsis",
+          "fix": "The background fill now also asks Open Library for its description of the work.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-13",
+          "area": "book_page_and_details",
+          "severity": "major",
+          "title": "\"More in <series>\" lists the book itself with a broken cover",
+          "fix": "The book itself and the series entry are left out; a cover that fails to load shows the stand-in.",
+          "status": "Fixed"
+        },
+        {
+          "id": "R22-15",
+          "area": "shelves_organizing",
+          "severity": "minor",
+          "title": "Sort label stale after a manual move",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        },
+        {
+          "id": "R22-16",
+          "area": "tracking_journal_statistics",
+          "severity": "minor",
+          "title": "Session left open after leaving the reader",
+          "fix": "Not changed.",
+          "status": "Not fixed (backlog)"
+        }
+      ]
     }
   ]
 }

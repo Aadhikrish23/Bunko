@@ -104,8 +104,8 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // Two questions in one message ("is it a trilogy? and who wrote piranesi"): each is answered, one after the other.
   const QUESTION_WORD = '(?:who|what|when|where|why|how|which|is|are|was|does|did|do|can)\\b';
   const twoQuestions =
-    new RegExp(`^(.{6,}?\\?)\\s*(?:and\\s+|also\\s+)?(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim()) ??
-    new RegExp(`^(${QUESTION_WORD}[^?]{3,}?)\\s*[,;]?\\s+(?:and|also)\\s+(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim());
+    new RegExp(`^(.{6,}?\\?)\\s*(?:(?:and|also)\\s+)*(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim()) ??
+    new RegExp(`^(${QUESTION_WORD}[^?]{3,}?)\\s*[,;]?\\s+(?:(?:and|also)\\s+)+(${QUESTION_WORD}[^?]{4,}\\??)$`, 'i').exec(message.trim());
   if (twoQuestions && !EXPLICIT_ACTION.test(message)) {
     const first = await preRoute({ userId, requestId, message: twoQuestions[1]!, client, session, requestContext: { ...requestContext, rawMessage: twoQuestions[1]! }, model });
     const second = await preRoute({ userId, requestId, message: twoQuestions[2]!, client, session, requestContext: { ...requestContext, rawMessage: twoQuestions[2]! }, model });
@@ -115,7 +115,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   }
 
   // "remove the Winter tbr shelf": a shelf, not a book. Deleting one is done from the Shelves page.
-  if (/\b(?:delete|remove|get rid of|trash|scrap)\b[^.?!]*\bshel(?:f|ves)\b/i.test(message) && namedTitles(message, titles).length === 0) {
+  if (/\b(?:delete|remove|get rid of|trash|scrap)\b[^.?!]*\bshel(?:f|ves)\b/i.test(message) && (namedTitles(message, titles).length === 0 || /^(?:please\s+)?(?:delete|remove|get rid of)\s+(?:the\s+|my\s+)?shel(?:f|ves)\b/i.test(message))) {
     const named = shelves.find((s) => norm(message).includes(norm(s.name))) ?? matchShelf(message.replace(/^.*?\b(?:the|my)\s+/i, ''), shelves);
     return reply(
       named
@@ -214,6 +214,10 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     // "something like Piranesi": their own list first, then the model for books beyond it.
     // Beyond their own list: books like one they named, a mood or topic they gave, or no waiting list to pick from at all.
     const hasMood = norm(message).split(' ').some((w) => w.length >= 4 && !MOOD_STOPWORDS.has(w));
+    // A mood nothing on the waiting list is described as: the list would only be padding, so the model answers alone.
+    const moodWords = norm(message).split(' ').filter((w) => w.length >= 4 && !MOOD_STOPWORDS.has(w));
+    const listMatchesMood = books.some((b) => b.status === 'WANT_TO_READ' && moodWords.some((w) => norm([b.title, ...b.authors, ...b.genres, b.seriesName ?? ''].join(' ')).includes(w)));
+    if (hasMood && !DISCOVERY_ASK.test(message) && !listMatchesMood) intents.splice(0, 1);
     if (DISCOVERY_ASK.test(message) || hasMood || !books.some((b) => b.status === 'WANT_TO_READ')) {
       intents.push({ type: BookIntent.AskQuestion, confidence: 1, targets: [], parameters: [] });
     }

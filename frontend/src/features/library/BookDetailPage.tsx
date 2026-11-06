@@ -278,7 +278,7 @@ export function BookDetailPage() {
         <BookSoundtrackPanel workId={data.id} />
       </Card>
 
-      {data.seriesName && <SeriesPanel seriesName={data.seriesName} siblings={data.seriesWorks} />}
+      {data.seriesName && <SeriesPanel seriesName={data.seriesName} currentTitle={data.title} siblings={data.seriesWorks} />}
 
       {logging && <LogSessionDialog workId={data.id} onSaved={setSavedNote} onClose={() => setLogging(false)} />}
       {savedNote && <Toast message={savedNote} onDismiss={() => setSavedNote(null)} />}

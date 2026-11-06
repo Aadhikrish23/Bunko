@@ -216,3 +216,33 @@ test.describe('round 21: favourite with the rating, "mark it dnf", "its a dnf", 
     expect(UNDO_ASK.test('undo')).toBe(true);
   });
 });
+
+import { undoFacets } from '../src/modules/assistant/domains/books/pipeline/undo';
+
+test.describe('round 22: compound requests, favourites in a rating clause, partial undo', () => {
+  const titles = ['Circe', 'Klara and the Sun', 'The Lantern Keeper of Aldmere', 'The Dispossessed'];
+  const run = (m: string) => parseCommands(normalizeSlang(m), titles, ['To Savour']);
+
+  test('finished + move to a shelf + mark dnf, with or without a polite lead-in', () => {
+    const a = run('ok so i finished circe, and can you move klara to the To Savour shelf, and mark lantern keeper as dnf');
+    expect(a?.map((i) => i.type)).toEqual(['SetStatus', 'OrganizeShelf', 'SetStatus']);
+    expect(a?.[2]?.targets[0]?.name).toBe('lantern keeper');
+    const b = run('finished circe and move klara to to savour and mark lantern keeper dnf');
+    expect(b?.map((i) => i.type)).toEqual(['SetStatus', 'OrganizeShelf', 'SetStatus']);
+  });
+
+  test('"rate X 2 stars, favourite it" is a favourite, not a review', () => {
+    const intents = run('rate circe 2 stars, favourite it, and put it on the To Savour shelf');
+    expect(intents?.[0]?.parameters.map((p) => p.value)).toEqual([2, true]);
+  });
+
+  test('removal ignores a trailing reason', () => {
+    expect(run('get rid of the dispossessed, i bounced off it')?.[0]?.targets[0]?.name).toBe('the dispossessed');
+  });
+
+  test('undo can keep or target one part of the change', () => {
+    expect([...(undoFacets('undo that, i only wanted the shelf part, the rating was a mistake') ?? [])].sort()).toEqual(['note', 'rating', 'status']);
+    expect([...(undoFacets('undo just the rating') ?? [])]).toEqual(['rating']);
+    expect(undoFacets('undo that')).toBeNull();
+  });
+});

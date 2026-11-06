@@ -1348,8 +1348,14 @@ Depends on: T-129
 - [x] Assistant: undo with any reason, a favourite rides on the rating, "mark it dnf" / "its a dnf" / "no, i meant ...", "im on page 50" answered honestly, two questions joined by a comma, mood recommendations also answered from the reader's taste (adult readers), the assistant knows it can favourite
 - [x] Book page: a book without a cover shows the same stand-in everywhere as on its shelf; series named from sibling books; author records dropped from search; four-letter typo forgiven in the shelf filter
 
-### T-131 — Black-box round 22
+### T-131 — Black-box round 22 fixes (scores 8/6/6/9/8/7/8/5/9/6, overall 7)
 Depends on: T-130
+
+- [x] Assistant: compound "finished X, move Y to a shelf, mark Z dnf" (polite lead-ins, "move" as a clause start), favourite inside a rating clause, removal with a trailing reason, "and also" between questions, delete-shelf requests answered, a mood nothing on the list matches is answered by the model alone, undo of only the named part
+- [x] Book page: only an English-reading, synopsis-length description is kept (Open Library's work description is fetched when no other catalogue has one), other-language genres dropped, "More in <series>" leaves out the book itself, a cover that fails to load shows the stand-in
+
+### T-132 — Black-box round 23
+Depends on: T-131
 
 - [ ] Run the next round; every module must score at least 8
 

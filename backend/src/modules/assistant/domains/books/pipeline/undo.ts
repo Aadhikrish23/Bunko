@@ -91,7 +91,28 @@ export function hasUntrackedChanges(): boolean {
   return false;
 }
 
-export async function undoLastChange(userId: string): Promise<string> {
+export type UndoFacet = 'status' | 'rating' | 'shelf' | 'note';
+
+const FACET_WORDS: Record<string, UndoFacet> = { rating: 'rating', review: 'rating', stars: 'rating', star: 'rating', shelf: 'shelf', shelves: 'shelf', status: 'status', note: 'note', notes: 'note' };
+
+/**
+ * Which parts of the last change the reader wants undone, when they say: "i only wanted the shelf part, the
+ * rating was a mistake" keeps the shelf and undoes the rest; "undo just the rating" undoes only that. Null is all of it.
+ */
+export function undoFacets(message: string): Set<UndoFacet> | null {
+  const text = message.toLowerCase();
+  const keep = /\bonly (?:wanted|meant|needed|want|need)\s+(?:the\s+)?(shelf|shelves|rating|review|stars?|status|notes?)\b/.exec(text);
+  if (keep) {
+    const kept = FACET_WORDS[keep[1]!];
+    return new Set((['status', 'rating', 'shelf', 'note'] as UndoFacet[]).filter((f) => f !== kept));
+  }
+  const only = /\b(?:undo|revert|take back|remove)\s+(?:just|only)\s+(?:the\s+)?(shelf|shelves|rating|review|stars?|status|notes?)\b/.exec(text) ?? /\bthe\s+(rating|review|shelf|status|note)\s+(?:was|is)\s+(?:a\s+)?(?:mistake|wrong)\b/.exec(text);
+  if (only) return new Set([FACET_WORDS[only[1]!]!]);
+  return null;
+}
+
+export async function undoLastChange(userId: string, only?: Set<UndoFacet> | null): Promise<string> {
+  const wants = (facet: UndoFacet) => !only || only.has(facet);
   const snap = last.get(userId);
   last.delete(userId);
   if (!snap || Date.now() - snap.at > TTL_MS) {
@@ -110,7 +131,7 @@ export async function undoLastChange(userId: string): Promise<string> {
       done.push(`put ${before.title} back in your library`);
       continue;
     }
-    if (now.status !== before.status) {
+    if (wants('status') && now.status !== before.status) {
       await updateWork(userId, before.workId, { status: before.status });
       // The original finish date, not "now".
       await prisma.userWork.update({
@@ -121,16 +142,16 @@ export async function undoLastChange(userId: string): Promise<string> {
     }
     const r1 = JSON.stringify(before.review);
     const r2 = JSON.stringify(now.review);
-    if (r1 !== r2) {
+    if (wants('rating') && r1 !== r2) {
       if (before.review) await upsertReview(userId, before.workId, before.review);
       else await deleteReview(userId, before.workId);
       done.push(before.review ? `restored your earlier rating and review of ${before.title}` : `removed the rating and review from ${before.title}`);
     }
-    const newNotes = now.noteIds.filter((id) => !before.noteIds.includes(id));
+    const newNotes = wants('note') ? now.noteIds.filter((id) => !before.noteIds.includes(id)) : [];
     for (const id of newNotes) await deleteNote(userId, id);
     if (newNotes.length) done.push(`deleted the note${newNotes.length > 1 ? 's' : ''} I added to ${before.title}`);
-    const added = now.shelfIds.filter((id) => !before.shelfIds.includes(id));
-    const removed = before.shelfIds.filter((id) => !now.shelfIds.includes(id));
+    const added = wants('shelf') ? now.shelfIds.filter((id) => !before.shelfIds.includes(id)) : [];
+    const removed = wants('shelf') ? before.shelfIds.filter((id) => !now.shelfIds.includes(id)) : [];
     for (const id of added) await removeWorkFromShelf(userId, id, before.workId).catch(() => undefined);
     for (const id of removed) await assignWorkToShelf(userId, id, { workId: before.workId }).catch(() => undefined);
     if (added.length || removed.length) done.push(`put ${before.title}'s shelves back as they were`);
@@ -138,13 +159,13 @@ export async function undoLastChange(userId: string): Promise<string> {
 
   // Books that change added: out again.
   const libraryNow = await prisma.userWork.findMany({ where: { userId }, include: { work: { select: { title: true } } } });
-  for (const uw of libraryNow.filter((uw) => !snap.libraryIds.includes(uw.workId))) {
+  for (const uw of only ? [] : libraryNow.filter((uw) => !snap.libraryIds.includes(uw.workId))) {
     await deleteWork(userId, uw.workId);
     done.push(`took ${uw.work.title} back out of your library`);
   }
   // Shelves it created, if still empty.
   const shelvesNow = await prisma.shelf.findMany({ where: { userId }, include: { works: { select: { shelfId: true } } } });
-  for (const shelf of shelvesNow.filter((s) => !snap.shelfIds.includes(s.id) && s.works.length === 0)) {
+  for (const shelf of only ? [] : shelvesNow.filter((s) => !snap.shelfIds.includes(s.id) && s.works.length === 0)) {
     await deleteShelf(userId, shelf.id);
     done.push(`deleted the "${shelf.name}" shelf`);
   }

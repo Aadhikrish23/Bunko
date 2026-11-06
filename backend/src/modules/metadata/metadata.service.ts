@@ -101,8 +101,11 @@ export function cleanSubjects(raw: string[] | undefined): string[] {
   const out: string[] = [];
   for (const item of raw ?? []) {
     // "Fiction / Fantasy / Epic" is a path: its last step is the genre.
-    const subject = (item.split(/\s*(?:\/|--)\s*/).pop() ?? item).trim();
+    // ("Magic in fiction" is "Magic".)
+    const subject = (item.split(/\s*(?:\/|--)\s*/).pop() ?? item).trim().replace(/\s+in fiction$/i, '');
     if (!subject || subject.length > 28 || NOISY_SUBJECT.test(subject)) continue;
+    // Another language's heading ("Ficción", "Ciencia-ficción", "Anarquismo") is not a genre of an English listing.
+    if (/[^\x00-\x7F]/.test(subject) || /^(?:anarquismo|ciencia|ficci|literatura|roman|belletristik)/i.test(subject)) continue;
     const display = subject.charAt(0).toUpperCase() + subject.slice(1);
     if (seen.has(display.toLowerCase())) continue;
     seen.add(display.toLowerCase());
@@ -1802,6 +1805,24 @@ export function rankByTitleMatch<T extends { title: string; language?: string | 
 
 // Fetches book synopsis / description once per add, supporting Google Books,
 // Hardcover, Inventaire, Wikipedia, and Open Library.
+const ENGLISH_WORDS = new Set(['the', 'and', 'of', 'to', 'a', 'in', 'is', 'was', 'he', 'she', 'it', 'his', 'her', 'that', 'with', 'for', 'as', 'on', 'at', 'by', 'an', 'be', 'but', 'from', 'their', 'they', 'who', 'when', 'what', 'which', 'one', 'has', 'had', 'are', 'not', 'this', 'new', 'into']);
+
+/**
+ * A catalogue description fit to show as a book's synopsis: long enough to be one (a first sentence or a
+ * two-word blurb is not), and, for a book the reader has in English, written in English ("Da war eine Mauer.").
+ */
+export function usableSynopsis(text: string | null | undefined, language?: string | null): string | null {
+  const trimmed = (text ?? '').trim();
+  if (trimmed.length < 60) return null;
+  if (language && !/^en/i.test(language)) return trimmed;
+  const words = trimmed.toLowerCase().match(/\p{L}+/gu) ?? [];
+  if (words.length === 0) return null;
+  // Not Latin script at all (or mostly accented words): not English.
+  if (words.filter((w) => /^[a-z]+$/.test(w)).length / words.length < 0.8) return null;
+  const hits = words.filter((w) => ENGLISH_WORDS.has(w)).length;
+  return hits / words.length >= 0.1 ? trimmed : null;
+}
+
 export async function fetchWorkDescription(
   sourceOrExternalId: string,
   maybeExternalId?: string,

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { getSpineStyle } from '../shelves/spine-style';
 
 interface BookCoverProps {
@@ -18,13 +19,17 @@ function paletteIndex(title: string): number {
 }
 
 export function BookCover({ title, coverImageUrl, className = '', workId, authors }: BookCoverProps) {
-  if (coverImageUrl) {
+  // An image that will not load shows the stand-in instead of a broken-picture icon.
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [coverImageUrl]);
+  if (coverImageUrl && !failed) {
     return (
       <img
         src={coverImageUrl}
         alt={`Cover of ${title}`}
         loading="lazy"
         decoding="async"
+        onError={() => setFailed(true)}
         // A warm paper tint while the image arrives, rather than a blank grey tile.
         className={`aspect-[2/3] w-full rounded-md bg-paper-200 object-cover shadow-card ${className}`}
       />

@@ -15,10 +15,13 @@ import { BookCover } from './BookCover';
 const MAX_SIBLINGS = 8;
 
 // The catalogue lists one book under several entries; show each title once (the copy already held wins), a few at a time.
-function distinctSiblings(siblings: SeriesSibling[]): SeriesSibling[] {
+function distinctSiblings(siblings: SeriesSibling[], currentTitle: string, seriesName: string): SeriesSibling[] {
+  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/ series$/, '').trim();
   const byTitle = new Map<string, SeriesSibling>();
   for (const sibling of siblings) {
-    const key = sibling.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const key = plain(sibling.title);
+    // The book being looked at, and the series' own entry ("Dune series"), are not "more in the series".
+    if (key === plain(currentTitle) || key === plain(seriesName)) continue;
     const kept = byTitle.get(key);
     if (!kept || (!kept.inLibrary && sibling.inLibrary)) byTitle.set(key, sibling);
   }
@@ -27,10 +30,10 @@ function distinctSiblings(siblings: SeriesSibling[]): SeriesSibling[] {
     .slice(0, MAX_SIBLINGS);
 }
 
-export function SeriesPanel({ seriesName, siblings: allSiblings }: { seriesName: string; siblings: SeriesSibling[] }) {
+export function SeriesPanel({ seriesName, currentTitle, siblings: allSiblings }: { seriesName: string; currentTitle: string; siblings: SeriesSibling[] }) {
   const navigate = useNavigate();
   const createWork = useCreateWork();
-  const siblings = distinctSiblings(allSiblings);
+  const siblings = distinctSiblings(allSiblings, currentTitle, seriesName);
 
   if (siblings.length === 0) return null;
 

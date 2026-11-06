@@ -106,3 +106,14 @@ test.describe('round 20', () => {
     expect(authorsOwnBooksFirst('dune', list)).toEqual(list);
   });
 });
+
+test.describe('round 22: synopsis and subjects fit for an English listing', () => {
+  test('a short or foreign description is not a synopsis; a real English blurb is', async () => {
+    const { usableSynopsis, cleanSubjects } = await import('../src/modules/metadata/metadata.service');
+    expect(usableSynopsis('Da war eine Mauer.', 'English')).toBeNull();
+    expect(usableSynopsis('Es war einmal ein Mann, der in einer kleinen Stadt am Rande der Wüste lebte und nichts von der Welt wusste.', 'English')).toBeNull();
+    expect(usableSynopsis('A young wizard is sent to a school on a distant island, where he learns the names of things and the cost of using them.', 'English')).not.toBeNull();
+    expect(usableSynopsis('Es war einmal ein Mann, der in einer kleinen Stadt am Rande der Wüste lebte und nichts von der Welt wusste.', 'German')).not.toBeNull();
+    expect(cleanSubjects(['Fiction', 'Ficción', 'Ciencia-ficción', 'Anarquismo', 'Magic', 'Magic in fiction', 'Fantasy'])).toEqual(['Fiction', 'Magic', 'Fantasy']);
+  });
+});

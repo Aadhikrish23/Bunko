@@ -168,19 +168,22 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:i\s+)?(?:rate|rated|give|gave)\s+(.+?)\s+(?:a\s+)?(\d+(?:\.\d+)?)(?:\s*(?:\/\s*(?:5|10)|out of (?:5|10)|stars?))?(?:\s*[,.:;-]+\s*(.+))?$/i))) {
     const score = statedScore(text);
     const value = score ? (score.scale === 10 ? score.value / 2 : score.value) : Number(m[2]);
-    const comment = m[3]?.trim();
+    let comment = m[3]?.trim();
+    const favourite = Boolean(comment && FAVOURITE_IT.test(comment));
+    if (comment && favourite) comment = comment.replace(FAVOURITE_IT, '').trim() || undefined;
     return [
       intent(BookIntent.RateBook, [bookT(clean(m[1]!))], [
         { type: IntentParameterType.Rating, value },
         ...(comment ? [{ type: IntentParameterType.Text, value: comment }] : []),
+        ...(favourite ? [{ type: IntentParameterType.Boolean, value: true }] : []),
       ]),
     ];
   }
   if ((m = text.match(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:remove|delete|get rid of)\s+(.+?)(?:\s+from\s+(?:my\s+)?library)?$/i)) && !/\b(review|rating|note|shelf)\b/i.test(text)) {
-    return [intent(BookIntent.RemoveBook, [bookT(clean(m[1]!.replace(/,\s*(?:i\s+)?(?:don'?t|do not|no longer)\b.*$/i, '')))])];
+    return [intent(BookIntent.RemoveBook, [bookT(clean(m[1]!.replace(/,\s*(?:i|it|because|cos|since|too|not|never|didn'?t|don'?t|do not|no longer)\b.*$/i, '')))])];
   }
   // "mark it dnf" (no "as"), and "it's a dnf" about the book the clause before named.
-  if ((m = text.match(/^(?:please\s+)?mark\s+(.+?)\s+(dnf|did not finish|finished|done|read|reading|abandoned|dropped)$/i)) && toStatus(m[2]!)) {
+  if ((m = text.match(/^(?:please\s+)?mark\s+(.+?)\s+(?:as\s+)?(dnf|did not finish|finished|done|read|reading|abandoned|dropped)$/i)) && toStatus(m[2]!)) {
     return [intent(BookIntent.SetStatus, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Status, value: toStatus(m[2]!)! }])];
   }
   if ((m = text.match(/^(?:it'?s|its|it is)\s+(?:a\s+|now\s+)?(dnf|did not finish|finished|done)$/i)) && toStatus(m[1]!)) {
@@ -257,11 +260,12 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
 /** "add dune and mark it reading" -> clauses; undefined when splitting would be a guess. */
 export function splitClauses(message: string): string[] {
   return message
-    .split(/\s*(?:;|\.\s+|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up)\b))\s*/i)
+    .split(/\s*(?:;|\.\s+|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:can you |could you |would you |please )?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
     .map((c) =>
       c
         .trim()
         .replace(/^(?:(?:no|nope)[\s,]+)?(?:i meant|i mean)\b[\s,]*/i, '')
+        .replace(/^(?:(?:can|could|would|will) you\s+)?(?:please\s+)?(?=(?:move|put|add|mark|rate|shelve|file|remove|delete|favou?rite|start|finish)\b)/i, '')
         .replace(/^(?:(?:and|also|then|ok|okay|so|oh|well|btw|plus|but|alright|right)\b[\s,]*)+/i, '')
         .trim(),
     )
