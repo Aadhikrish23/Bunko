@@ -60,3 +60,10 @@ test.describe('cleanSynopsis, round 19', () => {
     expect(cleanSynopsis(raw)).toBe(dune);
   });
 });
+
+test.describe('cleanSynopsis, round 23', () => {
+  test('bookseller bullet points and a trailing edition note are dropped', () => {
+    const blurb = "Harry Potter has never even heard of Hogwarts when the letters start dropping on the doormat at number four, Privet Drive, each one addressed in green ink.";
+    expect(cleanSynopsis(`* Cult children's classic - 156,000 copies sold * Film deal soon to be signed * ${blurb} Reprint.`)).toBe(blurb);
+  });
+});

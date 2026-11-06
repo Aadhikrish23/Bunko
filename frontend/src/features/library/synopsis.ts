@@ -81,8 +81,18 @@ function stripMarkdown(text: string): string {
     .replace(/(^|[\s(“"])_(?!\s)(.+?)(?<!\s)_(?=[\s.,;:!?)”"]|$)/gm, '$1$2');
 }
 
+/** Bookseller bullet points ("* Cult classic - 156,000 copies sold * Film deal soon * The story..."): the blurb is the longest piece. */
+function stripBulletBanner(text: string): string {
+  if (!text.startsWith('*')) return text;
+  const pieces = text.split(/\s*\*\s+/).map((p) => p.trim()).filter(Boolean);
+  if (pieces.length < 2) return text;
+  const longest = pieces.reduce((a, b) => (b.length > a.length ? b : a));
+  return longest.length >= 80 ? longest : text;
+}
+
 export function cleanSynopsis(text: string): string {
-  const original = stripMarkdown(text.trim());
+  // ("Reprint." is a catalogue edition note stuck on the end.)
+  const original = stripBulletBanner(stripMarkdown(text.trim())).replace(/\s*\bReprint\.?$/i, '');
   let current = original;
   for (let i = 0; i < 4; i++) {
     const next = stripCapsRun(stripAccolade(stripReviewQuotes(stripPressQuote(current)))).replace(/^[_\-–—•·.…\s]+/, '').trim();

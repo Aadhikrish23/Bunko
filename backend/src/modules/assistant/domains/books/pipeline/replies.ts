@@ -5,6 +5,7 @@ import { confirmationResponse, type RuntimeResponse } from '../../../pipeline/Re
 import type { FollowUpOffer } from '../../../domain/DomainPack';
 import { updateWork } from '../../../../library/library.service';
 import { BookIntent } from '../intent/BookIntent';
+import { prisma } from '../../../../../config/prisma';
 import { loadLibrary } from '../data/library';
 import { listJoin } from '../text/match';
 import { STATUS_LABEL } from '../data/status';
@@ -45,7 +46,14 @@ export async function askBeforeRemoving(
   const books = await loadLibrary(userId);
   const onShelves = books.filter((b) => titles.includes(b.title) && b.shelves.length > 0).length > 0;
   const question = `Remove ${label} from your library?${onShelves ? ` ${titles.length === 1 ? 'It comes' : 'They come'} off your shelves too.` : ''}`;
-  const reason = 'Your reading history, notes and review stay, and you can add it back any time.';
+  // An uploaded EPUB or PDF goes with the book, and cannot be searched for again: say so before it is gone.
+  const ids = books.filter((b) => titles.includes(b.title)).map((b) => b._id);
+  const digital = ids.length
+    ? await prisma.copy.count({ where: { userId, edition: { workId: { in: ids }, format: { in: ['EPUB', 'PDF'] } } } })
+    : 0;
+  const reason = digital > 0
+    ? `Your reading history, notes and review stay, but the uploaded book file goes with it and would need uploading again. If you only gave up on ${titles.length === 1 ? 'it' : 'them'}, say "mark ${titles.length === 1 ? 'it' : 'them'} as did not finish" instead.`
+    : 'Your reading history, notes and review stay, and you can add it back any time.';
   return confirmationResponse(requestId, message, question, titles.length === 1 ? 'Yes, remove it' : 'Yes, remove them', reason);
 }
 
