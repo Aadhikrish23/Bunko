@@ -1425,3 +1425,12 @@ Owner feedback on T-136, 2026-12-22.
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module
 inside `backend/`.
+
+### T-138 — One library bookcase
+Owner feedback on T-137 with two reference photos, 2026-12-22.
+
+- [x] One piece of furniture: thin boards, bays side by side, a name label on each board's edge
+- [x] A shelf with more books than a board holds carries on to the board below; no scrolling
+- [x] Honey-wood finish; unused boards stay standing, some with an ornament
+- [x] Spines view is the default (a saved choice still wins)
+

@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
 import { groupWorksForShelf } from './group-works';
@@ -8,6 +8,9 @@ import { getShelfOrder, saveShelfOrder, sortWorksByOrder } from './shelf-order';
 import type { SortOption } from './shelf-sort';
 import { sortWorksForOption } from './shelf-sort';
 import { ShelfRow } from './ShelfRow';
+import { splitIntoLevels } from './bookcase-layout';
+import { shelfBook } from './rack-layout';
+import { slotWidth } from './book-geometry';
 
 export interface SortSignal {
   option: SortOption;
@@ -31,8 +34,13 @@ interface ShelfSectionProps {
   statusFilter: ReadingStatus | 'all';
   query: string;
   viewMode: 'cover' | 'spine';
-  /** On another page of the bookcase. */
-  hidden?: boolean;
+  /** The width books have on one board. */
+  levelWidth: number;
+  /** Which of this shelf's boards are on the page being shown: from, and up to but not including. */
+  from: number;
+  to: number;
+  /** How many boards this shelf fills, so the page can count its pages. */
+  onLevels: (shelfKey: string, count: number) => void;
   sortSignal: SortSignal | null;
   /** The arrangement the page says is active: a shelf with no order of its own yet starts in it. */
   initialSort?: { option: SortOption; descending: boolean } | null;
@@ -58,7 +66,10 @@ export function ShelfSection({
   statusFilter,
   query,
   viewMode,
-  hidden,
+  levelWidth,
+  from,
+  to,
+  onLevels,
   sortSignal,
   initialSort,
   drag,
@@ -137,6 +148,26 @@ export function ShelfSection({
     };
   }, [visibleWorks, initialSort]);
 
+  // Books that do not fit one board carry on to the next. A spine photo can make a book as thick
+  // as they come, so those are given the most room.
+  const levels = useMemo(
+    () =>
+      splitIntoLevels(
+        rack,
+        (work) => {
+          const book = shelfBook(work, viewMode);
+          const room = work.spineImageUrl ? slotWidth(book.width, 64, book.angle) : book.slot;
+          return room + (groupStarts[work.id] ? 20 : 0);
+        },
+        levelWidth,
+        viewMode === 'cover' ? 8 : 2,
+      ),
+    [rack, groupStarts, viewMode, levelWidth],
+  );
+  const shown = visibleWorks.length > 0 || (statusFilter === 'all' && lowerQuery === '');
+  const levelCount = shown ? levels.length : 0;
+  useLayoutEffect(() => onLevels(tabKey, levelCount), [onLevels, tabKey, levelCount]);
+
   const draggedWorkId = drag?.workId ?? null;
   // A book picked up from a different row: dropping it here moves it onto this shelf.
   const isForeignDrag = drag !== null && !works.some((w) => w.id === drag.workId);
@@ -202,20 +233,22 @@ export function ShelfSection({
     setDragOverTarget(null);
   }
 
-  function handleDropEndZone() {
+  function handleDropEndZone(level = levels.length - 1) {
     if (!drag) return;
     if (isForeignDrag) {
       const foreign = drag;
       setIsDropTarget(false);
       onDragEndWork();
-      void moveIn(foreign, orderedWorks.length);
+      const last = levels[level]?.[levels[level]!.length - 1];
+      void moveIn(foreign, last ? orderedWorks.findIndex((w) => w.id === last.id) + 1 : orderedWorks.length);
       return;
     }
     const currentOrder = orderedWorks.map((w) => w.id);
     const fromIndex = currentOrder.indexOf(drag.workId);
     if (fromIndex === -1) return;
 
-    const lastInRack = rack[rack.length - 1];
+    const onBoard = levels[level] ?? [];
+    const lastInRack = onBoard[onBoard.length - 1];
 
     const newOrder = [...currentOrder];
     newOrder.splice(fromIndex, 1);
@@ -242,78 +275,83 @@ export function ShelfSection({
   }
 
   // Hidden only when the status filter or search narrows it to nothing (not when it's simply an
-  // empty shelf under "All books" — that still shows, with ShelfRow's own empty-shelf message,
-  // so a freshly created shelf doesn't vanish the moment it's made).
-  const isFiltered = statusFilter !== 'all' || lowerQuery !== '';
-  if (visibleWorks.length === 0 && isFiltered) return null;
+  // empty shelf under "All books" — that still shows, with its own empty-shelf message, so a
+  // freshly created shelf doesn't vanish the moment it's made).
+  if (!shown) return null;
 
+  const count = `${visibleWorks.length} ${visibleWorks.length === 1 ? 'book' : 'books'}`;
   return (
-    <section
-      id={shelfId ? `shelf-${shelfId}` : 'shelf-unshelved'}
-      aria-label={name}
-      onDragOver={(e) => {
-        if (!isForeignDrag) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-        setIsDropTarget(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDropTarget(false);
-      }}
-      onDrop={(e) => {
-        // Dropped on the plaque or between racks, not on a book or a rack: still lands on this shelf.
-        if (!drag || !isForeignDrag) return;
-        e.preventDefault();
-        handleDropEndZone();
-      }}
-      className={`shelf-settle min-w-0 flex-col transition-shadow ${hidden ? 'hidden' : 'flex'} ${
-        isForeignDrag && dragActive ? 'ring-1 ring-wood-400/40' : ''
-      } ${isDropTarget ? 'ring-2 ring-wood-200/80 bg-white/5' : ''}`}
-    >
-      <div className="bg-wood-rail flex items-center justify-between gap-2 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="bg-brass truncate rounded-[3px] px-3 py-0.5 font-display text-sm font-semibold text-[#3b2417]">{name}</h2>
-          {onDeleteShelf && (
-            <button
-              type="button"
-              onClick={onDeleteShelf}
-              title="Delete shelf"
-              aria-label={`Delete ${name} shelf`}
-              className="focus-visible:focus-ring rounded p-1 text-wood-400 hover:bg-black/30 hover:text-wood-200 transition-colors"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
-          <span className="shrink-0 text-xs text-wood-200/85">
-            {visibleWorks.length} {visibleWorks.length === 1 ? 'book' : 'books'}
-          </span>
-        </div>
-        {isForeignDrag && dragActive && (
-          <span className="shrink-0 text-xs italic text-wood-200/85">Drop to move here</span>
-        )}
-      </div>
-
-      <ShelfRow
-          groupStarts={groupStarts}
-          works={rack}
-          viewMode={viewMode}
-          draggedWorkId={draggedWorkId}
-          dragOverTarget={dragOverTarget}
-          onDragStartBook={(workId) => onDragStartWork({ workId, fromShelfId: shelfId })}
-          onDragOverBook={handleDragOverBook}
-          onDragLeaveBook={handleDragLeaveBook}
-          onDropBook={handleDropBook}
-          onDropEndZone={handleDropEndZone}
-          onDragEndBook={() => {
-            onDragEndWork();
-            setDragOverTarget(null);
+    <>
+      {levels.map((level, index) => (
+        <section
+          key={index}
+          id={index ? undefined : shelfId ? `shelf-${shelfId}` : 'shelf-unshelved'}
+          aria-label={index ? `${name}, continued` : name}
+          onDragOver={(e) => {
+            if (!isForeignDrag) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setIsDropTarget(true);
           }}
-          onMoveBook={handleMoveBook}
-          orderedWorkIds={orderedWorks.map((w) => w.id)}
-          onOpen={onOpen}
-          onRemove={onRemove}
-          emptyMessage={emptyMessage}
-        />
-    </section>
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDropTarget(false);
+          }}
+          onDrop={(e) => {
+            // Dropped on the label, not on a book or a board: still lands on this shelf.
+            if (!drag || !isForeignDrag) return;
+            e.preventDefault();
+            handleDropEndZone(index);
+          }}
+          className={`bay shelf-settle min-w-0 flex-col ${index >= from && index < to ? 'flex' : 'hidden'} ${
+            isDropTarget ? 'ring-2 ring-inset ring-wood-200/80' : ''
+          }`}
+        >
+          <ShelfRow
+            plank={
+              <div className="flex min-w-0 items-center gap-1.5">
+                {index === 0 ? (
+                  <h2 className="bg-brass truncate rounded-[2px] px-2 font-display text-xs font-semibold leading-[18px] text-[#3b2417]">{name}</h2>
+                ) : (
+                  <span aria-hidden="true" className="truncate font-display text-[11px] italic text-cream/80">
+                    {name}, continued
+                  </span>
+                )}
+                {index === 0 && <span className="shrink-0 text-[11px] text-cream/85">{count}</span>}
+                {index === 0 && onDeleteShelf && (
+                  <button
+                    type="button"
+                    onClick={onDeleteShelf}
+                    title="Delete shelf"
+                    aria-label={`Delete ${name} shelf`}
+                    className="focus-visible:focus-ring rounded p-0.5 text-cream/60 hover:bg-black/30 hover:text-cream"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            }
+            groupStarts={groupStarts}
+            works={level}
+            viewMode={viewMode}
+            draggedWorkId={draggedWorkId}
+            dragOverTarget={dragOverTarget}
+            onDragStartBook={(workId) => onDragStartWork({ workId, fromShelfId: shelfId })}
+            onDragOverBook={handleDragOverBook}
+            onDragLeaveBook={handleDragLeaveBook}
+            onDropBook={handleDropBook}
+            onDropEndZone={() => handleDropEndZone(index)}
+            onDragEndBook={() => {
+              onDragEndWork();
+              setDragOverTarget(null);
+            }}
+            onMoveBook={handleMoveBook}
+            orderedWorkIds={orderedWorks.map((w) => w.id)}
+            onOpen={onOpen}
+            onRemove={onRemove}
+            emptyMessage={emptyMessage}
+          />
+        </section>
+      ))}
+    </>
   );
 }

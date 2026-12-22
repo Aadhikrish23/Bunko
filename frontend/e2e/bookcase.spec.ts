@@ -11,7 +11,7 @@ async function addBook(page: Page, title: string) {
 }
 
 test('many shelves stand side by side and turn in pages, without a long scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 720 });
   await registerAndLogIn(page);
   await addBook(page, 'Tidewater');
   for (let n = 1; n <= 8; n += 1) {
@@ -22,10 +22,12 @@ test('many shelves stand side by side and turn in pages, without a long scroll',
     await expect(page.getByRole('region', { name: `Shelf ${n}`, exact: true })).toBeVisible();
   }
   await page.reload();
-  const first = (await page.getByRole('region', { name: 'Shelf 1', exact: true }).boundingBox())!;
-  const second = (await page.getByRole('region', { name: 'Shelf 2', exact: true }).boundingBox())!;
-  expect(Math.abs(second.y - first.y)).toBeLessThan(4); // same row, give or take the settle animation
-  expect(second.x).toBeGreaterThan(first.x);
+  // Down a bay, then across to the next: two boards fit this height.
+  const box = async (name: string) => (await page.getByRole('region', { name, exact: true }).boundingBox())!;
+  const [first, second, third] = [await box('Shelf 1'), await box('Shelf 2'), await box('Shelf 3')];
+  expect(second.y).toBeGreaterThan(first.y);
+  expect(Math.abs(second.x - first.x)).toBeLessThan(4);
+  expect(third.x).toBeGreaterThan(first.x + first.width - 4);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
 
   await expect(page.getByRole('region', { name: 'Unshelved' })).toBeHidden();
@@ -58,4 +60,16 @@ test('a book is moved by dragging, and its buttons wait for the keyboard', async
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(shelf.getByRole('button', { name: 'Remove Harbour Lights from this shelf' })).toBeVisible();
+});
+
+test('a shelf with more books than a board holds carries on below, with nothing to scroll', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerAndLogIn(page);
+  for (let n = 1; n <= 11; n += 1) await addBook(page, `Volume ${n}`);
+  await expect(page.getByRole('region', { name: 'Unshelved, continued' }).first()).toBeAttached();
+  const scrolls = await page.evaluate(() =>
+    [...document.querySelectorAll('.bookcase *')].filter((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX)).length,
+  );
+  expect(scrolls).toBe(0);
 });

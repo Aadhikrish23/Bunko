@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { Work } from '../../lib/api/types';
 import { BookSpine } from './BookSpine';
 import { leanFor, partFor } from './lean';
@@ -22,6 +22,8 @@ interface ShelfRowProps {
   orderedWorkIds: string[];
   onOpen: (workId: string) => void;
   onRemove?: (workId: string) => void;
+  /** The label on the board's edge. */
+  plank?: ReactNode;
   /** Shown on an empty rack; defaults to the plain shelf wording. */
   emptyMessage?: string;
 }
@@ -46,7 +48,8 @@ export function ShelfRow({
   orderedWorkIds,
   onOpen,
   onRemove,
-  emptyMessage = 'No books on this shelf yet. Drag books here.',
+  plank,
+  emptyMessage = 'No books yet. Drag some here.',
 }: ShelfRowProps) {
   // Which book is pulled out, so that the others can lean aside for it.
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -58,10 +61,6 @@ export function ShelfRow({
     <div className="flex flex-col">
       <div
         ref={rack}
-        // A wheel scrolls a crowded shelf sideways.
-        onWheel={(e) => {
-          if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth) e.currentTarget.scrollLeft += e.deltaY;
-        }}
         onDragOver={(e) => {
           if (onDropEndZone) {
             e.preventDefault();
@@ -76,9 +75,7 @@ export function ShelfRow({
             onDropEndZone();
           }
         }}
-        className={`bg-shelf-back relative flex items-end pb-2 overflow-x-auto overflow-y-hidden [scrollbar-color:theme(colors.wood.700)_transparent] [scrollbar-width:thin] ${
-          viewMode === 'cover' ? 'h-[168px]' : 'h-[256px]'
-        } ${viewMode === 'cover' ? 'gap-2 px-3' : 'gap-2 px-10'} pt-3 }`}
+        className={`bg-shelf-back relative flex h-[164px] items-end px-3 pb-1.5 ${viewMode === 'cover' ? 'gap-2' : 'gap-0.5'}`}
       >
         {works.length === 0 ? (
           <div className="flex h-full w-full items-center justify-center text-center">
@@ -167,7 +164,7 @@ export function ShelfRow({
           </div>
         )}
       </div>
-      <div className="bg-wood-plank relative h-5 w-full shadow-plank" />
+      <div className="bg-wood-plank relative z-[1] flex h-[26px] w-full items-center px-2 shadow-plank">{plank}</div>
     </div>
   );
 }
