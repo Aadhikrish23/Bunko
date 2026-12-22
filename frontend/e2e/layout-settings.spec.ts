@@ -62,6 +62,8 @@ test('with one book pulled out, the next one is still a straight move away', asy
   await page.getByRole('button', { name: 'Spines' }).click();
   const books = page.getByRole('button', { name: /^(First|Second) Tide/ });
   await expect(books).toHaveCount(2);
+  // Let the newly added book finish dropping into place before measuring.
+  await page.waitForTimeout(500);
   const [left, right] = [(await books.nth(0).boundingBox())!, (await books.nth(1).boundingBox())!];
   const y = left.y + left.height / 2;
   // Whichever side the pulled-out book swings to, the neighbour there must still answer.

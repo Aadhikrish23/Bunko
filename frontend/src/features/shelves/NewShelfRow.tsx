@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { ShelfRow } from './ShelfRow';
 
 // A new, mostly-empty rack at the bottom of the one bookcase (T-117) — "New Shelf" appends one of
 // these rather than opening a form at the top of the page. The name goes directly into an edit
@@ -32,12 +31,12 @@ export function NewShelfRow({
   const visibleError = error && name.trim() === submittedName ? error : null;
 
   return (
-    <section aria-label="New shelf" className="flex flex-col gap-3">
+    <section aria-label="New shelf" className="flex min-w-0 flex-col">
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-3 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        className="bg-shelf-back flex flex-1 flex-col justify-center gap-3 px-4"
       >
-        <div className="flex w-full flex-col gap-1.5 sm:max-w-xs">
+        <div className="flex w-full flex-col gap-1.5">
           <input
             autoFocus
             value={name}
@@ -73,7 +72,7 @@ export function NewShelfRow({
         </div>
       </form>
 
-      <ShelfRow works={[]} onMoveBook={() => undefined} orderedWorkIds={[]} onOpen={() => undefined} />
+      <div className="bg-wood-plank h-5 w-full shadow-plank" />
     </section>
   );
 }

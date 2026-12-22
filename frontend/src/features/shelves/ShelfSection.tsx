@@ -4,7 +4,6 @@ import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
 import { groupWorksForShelf } from './group-works';
 import { filterShelfWorks } from './shelf-filter';
-import { rackWorks as toRacks } from './rack-layout';
 import { getShelfOrder, saveShelfOrder, sortWorksByOrder } from './shelf-order';
 import type { SortOption } from './shelf-sort';
 import { sortWorksForOption } from './shelf-sort';
@@ -32,7 +31,8 @@ interface ShelfSectionProps {
   statusFilter: ReadingStatus | 'all';
   query: string;
   viewMode: 'cover' | 'spine';
-  cabinetWidth: number;
+  /** On another page of the bookcase. */
+  hidden?: boolean;
   sortSignal: SortSignal | null;
   /** The arrangement the page says is active: a shelf with no order of its own yet starts in it. */
   initialSort?: { option: SortOption; descending: boolean } | null;
@@ -58,7 +58,7 @@ export function ShelfSection({
   statusFilter,
   query,
   viewMode,
-  cabinetWidth,
+  hidden,
   sortSignal,
   initialSort,
   drag,
@@ -126,20 +126,16 @@ export function ShelfSection({
     [orderedWorks, name, statusFilter, query],
   );
 
-  const racks = useMemo(() => {
-    // With an arrangement picked (Title, Date added...) the books stand in that order on every rack; with none, they
-    // are grouped by series and genre the way a physical bookcase would be.
+  // One rack per shelf. With an arrangement picked the books stand in that order; with none they are
+  // grouped by series and genre, each run named beside its first book.
+  const { rack, groupStarts } = useMemo(() => {
     const groups = initialSort ? [] : groupWorksForShelf(visibleWorks);
-    if (groups.length <= 1) {
-      return toRacks(visibleWorks, viewMode, cabinetWidth).map((rackWorks) => ({ label: null as string | null, works: rackWorks }));
-    }
-    return groups.flatMap((group) =>
-      toRacks(group.works, viewMode, cabinetWidth).map((rackWorks, i) => ({
-        label: i === 0 ? group.label : null,
-        works: rackWorks,
-      })),
-    );
-  }, [visibleWorks, viewMode, cabinetWidth, initialSort]);
+    if (groups.length <= 1) return { rack: visibleWorks, groupStarts: {} as Record<string, string> };
+    return {
+      rack: groups.flatMap((group) => group.works),
+      groupStarts: Object.fromEntries(groups.map((group) => [group.works[0]!.id, group.label])),
+    };
+  }, [visibleWorks, initialSort]);
 
   const draggedWorkId = drag?.workId ?? null;
   // A book picked up from a different row: dropping it here moves it onto this shelf.
@@ -206,7 +202,7 @@ export function ShelfSection({
     setDragOverTarget(null);
   }
 
-  function handleDropEndZone(rackIndex: number) {
+  function handleDropEndZone() {
     if (!drag) return;
     if (isForeignDrag) {
       const foreign = drag;
@@ -219,8 +215,7 @@ export function ShelfSection({
     const fromIndex = currentOrder.indexOf(drag.workId);
     if (fromIndex === -1) return;
 
-    const rackWorks = racks[rackIndex]?.works ?? [];
-    const lastInRack = rackWorks[rackWorks.length - 1];
+    const lastInRack = rack[rack.length - 1];
 
     const newOrder = [...currentOrder];
     newOrder.splice(fromIndex, 1);
@@ -269,9 +264,9 @@ export function ShelfSection({
         // Dropped on the plaque or between racks, not on a book or a rack: still lands on this shelf.
         if (!drag || !isForeignDrag) return;
         e.preventDefault();
-        handleDropEndZone(Math.max(0, racks.length - 1));
+        handleDropEndZone();
       }}
-      className={`shelf-settle flex flex-col transition-shadow ${
+      className={`shelf-settle min-w-0 flex-col transition-shadow ${hidden ? 'hidden' : 'flex'} ${
         isForeignDrag && dragActive ? 'ring-1 ring-wood-400/40' : ''
       } ${isDropTarget ? 'ring-2 ring-wood-200/80 bg-white/5' : ''}`}
     >
@@ -294,15 +289,13 @@ export function ShelfSection({
           </span>
         </div>
         {isForeignDrag && dragActive && (
-          <span className="shrink-0 text-xs italic text-wood-200/85">Drop here to move it to {name}</span>
+          <span className="shrink-0 text-xs italic text-wood-200/85">Drop to move here</span>
         )}
       </div>
 
-      {racks.map((rack, rackIdx) => (
-        <ShelfRow
-          key={`rack-${rackIdx}`}
-          label={rack.label ?? undefined}
-          works={rack.works}
+      <ShelfRow
+          groupStarts={groupStarts}
+          works={rack}
           viewMode={viewMode}
           draggedWorkId={draggedWorkId}
           dragOverTarget={dragOverTarget}
@@ -310,7 +303,7 @@ export function ShelfSection({
           onDragOverBook={handleDragOverBook}
           onDragLeaveBook={handleDragLeaveBook}
           onDropBook={handleDropBook}
-          onDropEndZone={() => handleDropEndZone(rackIdx)}
+          onDropEndZone={handleDropEndZone}
           onDragEndBook={() => {
             onDragEndWork();
             setDragOverTarget(null);
@@ -321,7 +314,6 @@ export function ShelfSection({
           onRemove={onRemove}
           emptyMessage={emptyMessage}
         />
-      ))}
     </section>
   );
 }

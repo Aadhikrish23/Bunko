@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Book3D } from './Book3D';
 import { shelfBook } from './rack-layout';
+import { showDragGhost } from './drag-ghost';
 import { getSpineStyle } from './spine-style';
 import { languageCode } from '../../lib/language-code';
 
@@ -22,9 +23,10 @@ interface BookSpineProps {
   viewMode?: 'cover' | 'spine';
   /** How far to lean aside for the book picked out beside this one (-1 to 1). */
   lean?: number;
+  /** Leaning to make room for a dragged book, which takes more than a glance aside. */
+  parting?: boolean;
   onActiveChange?: (active: boolean) => void;
   isDragging?: boolean;
-  dragOverPosition?: 'before' | 'after' | null;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -53,7 +55,7 @@ function MoveButtons({
 }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 -top-9 z-10 hidden items-center justify-center gap-0.5 group-hover:flex group-focus-within:flex"
+      className="pointer-events-none absolute inset-x-0 top-1 z-10 hidden items-center justify-center gap-0.5 group-has-[:focus-visible]:flex"
     >
       <button
         type="button"
@@ -106,9 +108,9 @@ export function BookSpine({
   chaptersCount,
   viewMode = 'cover',
   lean = 0,
+  parting = false,
   onActiveChange,
   isDragging,
-  dragOverPosition,
   onDragStart,
   onDragOver,
   onDragLeave,
@@ -150,16 +152,15 @@ export function BookSpine({
     }, OPEN_MS);
   }
 
-  const marker = (side: 'left' | 'right') => (
-    <div className={`pointer-events-none absolute ${side === 'left' ? '-left-2' : '-right-2'} bottom-0 top-0 z-30 flex items-center justify-center`}>
-      <div className="h-full w-1 animate-pulse rounded-full bg-wood-200 shadow-[0_0_8px_rgba(201,168,119,0.95)]" />
-    </div>
-  );
-
   return (
     <div
+      data-book={workId}
       draggable={Boolean(onDragStart)}
-      onDragStart={onDragStart}
+      onDragStart={(e) => {
+        onDragStart?.(e);
+        showDragGhost(e, { title, image: (viewMode === 'cover' ? coverImageUrl : spineImageUrl) ?? coverImageUrl ?? null, color: style.color });
+        activate(false);
+      }}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
@@ -170,9 +171,8 @@ export function BookSpine({
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && activate(false)}
       className={`group relative flex-shrink-0 cursor-grab select-none self-end active:cursor-grabbing ${
         active || opening ? 'z-20' : ''
-      } ${isDragging ? 'scale-95 opacity-30' : ''}`}
+      } ${isDragging ? 'opacity-25 grayscale' : ''}`}
     >
-      {dragOverPosition === 'before' && marker('left')}
 
       <button
         type="button"
@@ -188,7 +188,7 @@ export function BookSpine({
             must never cover the next one. */}
         <span
           className="pointer-events-none absolute top-0 block origin-bottom motion-safe:transition-transform motion-safe:duration-300"
-          style={{ left: (book.slot - book.width) / 2, transform: lean ? `translateX(${lean * 14}px) rotate(${lean * 5}deg)` : lift }}
+          style={{ left: (book.slot - book.width) / 2, transform: lean ? `translateX(${lean * (parting ? 26 : 14)}px) rotate(${lean * (parting ? 3 : 5)}deg)` : lift }}
         >
           <Book3D
             width={book.width}
@@ -231,8 +231,6 @@ export function BookSpine({
           skip past them. CSS places them, not DOM order. */}
       <MoveButtons onMoveLeft={onMoveLeft} onMoveRight={onMoveRight} title={title} />
 
-      {dragOverPosition === 'after' && marker('right')}
-
       {onRemove && (
         <button
           type="button"
@@ -241,7 +239,7 @@ export function BookSpine({
             onRemove(workId);
           }}
           aria-label={`Remove ${title} from this shelf`}
-          className="focus-visible:focus-ring absolute -right-1.5 -top-1.5 z-10 hidden h-5 w-5 items-center justify-center rounded-full bg-paper-900 text-paper-50 shadow-card group-focus-within:flex group-hover:flex"
+          className="focus-visible:focus-ring absolute -right-1.5 -top-1.5 z-10 hidden h-5 w-5 items-center justify-center rounded-full bg-paper-900 text-paper-50 shadow-card group-has-[:focus-visible]:flex"
         >
           <X className="h-3 w-3" />
         </button>

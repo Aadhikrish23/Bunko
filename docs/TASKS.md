@@ -1388,6 +1388,16 @@ Owner feedback on T-134/T-135, 2026-12-22.
 - [x] A pulled-out book never covers its neighbours, which lean aside
 - [x] New Shelf as an empty shelf in the case
 - [x] Journal grouped by day, then book; sessions are not merged (SRS §12.11); quotes and notes given room
+
+### T-137 — Shelves side by side on one page, and a better drag
+Owner feedback on T-136, 2026-12-22.
+
+- [x] Two or three shelves stand side by side; the bookcase turns in pages instead of scrolling down
+- [x] One rack per shelf; a crowded one scrolls sideways
+- [x] Move and remove buttons appear for keyboard use only
+- [x] Dragging shows a held book, neighbours part to make room, books slide into place
+- [x] The move notice floats, so it does not push the bookcase down
+
 ---
 
 ## Ticket Count Summary
