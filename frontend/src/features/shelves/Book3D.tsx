@@ -105,7 +105,7 @@ export function Book3D({
               onLoad={(e) => onSpineRatio?.(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
               alt={`Spine of ${title}`}
               loading="lazy"
-              className={PHOTO}
+              className="h-full w-full object-fill"
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-between py-[5%]">
