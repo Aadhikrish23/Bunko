@@ -6,7 +6,7 @@ export type ViewMode = 'cover' | 'spine';
 
 export const RACK_GAP: Record<ViewMode, number> = { cover: 14, spine: 8 };
 // Padding the measured width of the whole bookcase hasn't accounted for: the section's and the row's own.
-const RACK_PADDING: Record<ViewMode, number> = { cover: 64, spine: 112 };
+const RACK_PADDING: Record<ViewMode, number> = { cover: 80, spine: 128 };
 const UNMEASURED_COUNT: Record<ViewMode, number> = { cover: 7, spine: 14 };
 
 /** How a book stands on the shelf: covers are turned enough to show the spine, spines face out. */

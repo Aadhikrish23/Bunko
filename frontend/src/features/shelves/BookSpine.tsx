@@ -20,6 +20,9 @@ interface BookSpineProps {
   partsCount?: number | null;
   chaptersCount?: number | null;
   viewMode?: 'cover' | 'spine';
+  /** How far to lean aside for the book picked out beside this one (-1 to 1). */
+  lean?: number;
+  onActiveChange?: (active: boolean) => void;
   isDragging?: boolean;
   dragOverPosition?: 'before' | 'after' | null;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -43,18 +46,14 @@ function MoveButtons({
   onMoveLeft,
   onMoveRight,
   title,
-  vertical,
 }: {
   onMoveLeft?: () => void;
   onMoveRight?: () => void;
   title: string;
-  vertical?: boolean;
 }) {
   return (
     <div
-      className={`pointer-events-none absolute z-10 hidden items-center gap-0.5 group-hover:flex group-focus-within:flex ${
-        vertical ? 'inset-x-0 top-1 justify-center' : 'inset-x-0 -top-9 justify-center'
-      }`}
+      className="pointer-events-none absolute inset-x-0 -top-9 z-10 hidden items-center justify-center gap-0.5 group-hover:flex group-focus-within:flex"
     >
       <button
         type="button"
@@ -64,7 +63,7 @@ function MoveButtons({
         }}
         disabled={!onMoveLeft}
         aria-label={`Move "${title}" earlier on the shelf`}
-        className="focus-visible:focus-ring pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
+        className="focus-visible:focus-ring pointer-events-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -76,7 +75,7 @@ function MoveButtons({
         }}
         disabled={!onMoveRight}
         aria-label={`Move "${title}" later on the shelf`}
-        className="focus-visible:focus-ring pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
+        className="focus-visible:focus-ring pointer-events-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper-900/90 text-paper-50 shadow-card hover:bg-paper-900 disabled:pointer-events-none disabled:opacity-0"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -106,6 +105,8 @@ export function BookSpine({
   partsCount,
   chaptersCount,
   viewMode = 'cover',
+  lean = 0,
+  onActiveChange,
   isDragging,
   dragOverPosition,
   onDragStart,
@@ -134,6 +135,11 @@ export function BookSpine({
       ? `${title}${authors?.length ? ` by ${authors.join(', ')}` : ''}${originalLanguage ? ` (Original: ${originalLanguage})` : ''}`
       : `${title}${displayAuthor ? ` by ${displayAuthor}` : ''}${originalLanguage ? ` · Orig: ${originalLanguage}` : ''}`;
 
+  function activate(on: boolean) {
+    setActive(on);
+    onActiveChange?.(on);
+  }
+
   function open() {
     if (reducedMotion()) return onOpen(workId);
     if (opening) return;
@@ -158,10 +164,10 @@ export function BookSpine({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
-      onPointerEnter={() => setActive(true)}
-      onPointerLeave={() => setActive(false)}
-      onFocus={() => setActive(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setActive(false)}
+      onPointerEnter={() => activate(true)}
+      onPointerLeave={() => activate(false)}
+      onFocus={() => activate(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && activate(false)}
       className={`group relative flex-shrink-0 cursor-grab select-none self-end active:cursor-grabbing ${
         active || opening ? 'z-20' : ''
       } ${isDragging ? 'scale-95 opacity-30' : ''}`}
@@ -177,10 +183,12 @@ export function BookSpine({
         style={{ width: book.slot, height: book.height }}
       >
         {/* Contact shadow on the plank. */}
-        <span className="absolute -bottom-1 left-0 right-0 h-2 rounded-[50%] bg-black/45 blur-[3px]" />
+        <span className="pointer-events-none absolute -bottom-1 left-0 right-0 h-2 rounded-[50%] bg-black/45 blur-[3px]" />
+        {/* Only the button's own slot takes the pointer. The book turning and leaning inside it
+            must never cover the next one. */}
         <span
-          className="absolute top-0 block motion-safe:transition-transform motion-safe:duration-300"
-          style={{ left: (book.slot - book.width) / 2, transform: lift }}
+          className="pointer-events-none absolute top-0 block origin-bottom motion-safe:transition-transform motion-safe:duration-300"
+          style={{ left: (book.slot - book.width) / 2, transform: lean ? `translateX(${lean * 14}px) rotate(${lean * 5}deg)` : lift }}
         >
           <Book3D
             width={book.width}
@@ -221,7 +229,7 @@ export function BookSpine({
       {/* Move/Remove come AFTER the open button in DOM order so forward Tab reaches "open" first:
           they're display:none until :focus-within, so placed before it a keyboard reader would
           skip past them. CSS places them, not DOM order. */}
-      <MoveButtons onMoveLeft={onMoveLeft} onMoveRight={onMoveRight} title={title} vertical={viewMode === 'spine'} />
+      <MoveButtons onMoveLeft={onMoveLeft} onMoveRight={onMoveRight} title={title} />
 
       {dragOverPosition === 'after' && marker('right')}
 

@@ -90,35 +90,83 @@
   .bg-wood-frame {
     background-color: #6b4726;
     background-image:
-      repeating-linear-gradient(
-        100deg,
-        rgba(255, 255, 255, 0.05) 0px,
-        rgba(255, 255, 255, 0.05) 2px,
-        transparent 2px,
-        transparent 7px
-      ),
+      repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 7px),
       linear-gradient(180deg, #7a5330 0%, #5e3d20 100%);
   }
 
+  /* The bookcase itself: two uprights, a moulded top that overhangs them and a plinth on feet. */
+  .bookcase {
+    position: relative;
+    margin: 18px 6px 16px;
+    padding: 6px 18px 14px;
+    border-inline: 2px solid #3b2417;
+    box-shadow:
+      inset 6px 0 8px -4px rgba(255, 221, 170, 0.25),
+      inset -6px 0 8px -4px rgba(0, 0, 0, 0.45),
+      0 24px 40px -18px rgba(0, 0, 0, 0.65);
+  }
+  .bookcase::before,
+  .bookcase::after {
+    content: '';
+    position: absolute;
+    inset-inline: -10px;
+    background: linear-gradient(180deg, #b98a57 0 3px, #8a5f36 4px, #5e3d20 70%, #3b2417 100%);
+    border-radius: 3px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  }
+  .bookcase::before {
+    top: -16px;
+    height: 20px;
+  }
+  .bookcase::after {
+    bottom: -14px;
+    height: 18px;
+  }
+
+  .bg-wood-rail {
+    background: linear-gradient(180deg, #5e3d20, #4a2f19);
+    box-shadow: inset 0 1px 0 rgba(255, 221, 170, 0.18);
+  }
+
+  .bg-brass {
+    background: linear-gradient(160deg, #ecd9a4, #bd9a56 55%, #d8bd7e);
+    box-shadow:
+      inset 0 0 0 1px rgba(59, 36, 23, 0.45),
+      0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+
+  /* A shelf's front: the top face catching the lamp, then the lip. */
   .bg-wood-plank {
     background-color: #8a5f36;
     background-image:
-      repeating-linear-gradient(
-        90deg,
-        rgba(255, 255, 255, 0.06) 0px,
-        rgba(255, 255, 255, 0.06) 1px,
-        transparent 1px,
-        transparent 5px
-      ),
-      linear-gradient(180deg, #a97645 0%, #7a5330 60%, #5e3d20 100%);
+      linear-gradient(180deg, #d2a46c 0 2px, #b4854f 3px 7px, #6f4a2a 8px, #8a5f36 10px, #5e3d20 100%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 5px);
   }
 
+  /* The alcove: boards at the back, a warm lamp above, shadow under the shelf overhead. */
   .bg-shelf-back {
-    background-color: #3f2a19;
-    /* The bottom band is the top of the plank the books stand on. */
+    background-color: #38240f;
     background-image:
-      linear-gradient(to top, #b98a57 0, #8a5f36 7px, rgba(0, 0, 0, 0.35) 12px, transparent 13px),
-      radial-gradient(ellipse at top, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 100%);
+      linear-gradient(to top, #c29664 0, #8a5f36 9px, rgba(0, 0, 0, 0.45) 14px, transparent 15px),
+      radial-gradient(ellipse 60% 90% at 50% -10%, rgba(255, 196, 120, 0.38), transparent 70%),
+      linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 28px),
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 2px, rgba(255, 221, 170, 0.04) 2px 3px, transparent 3px 58px);
+    box-shadow:
+      inset 14px 0 16px -12px rgba(0, 0, 0, 0.8),
+      inset -14px 0 16px -12px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Something on the shelf beside the books, only where there is room for it. */
+  .ornament-space {
+    container-type: inline-size;
+  }
+  .ornament {
+    display: none;
+  }
+  @container (min-width: 110px) {
+    .ornament {
+      display: block;
+    }
   }
 }
 

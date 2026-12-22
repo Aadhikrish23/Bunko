@@ -346,7 +346,7 @@ export function ShelvesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       {/* Page Title */}
       <div>
         <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
@@ -357,16 +357,6 @@ export function ShelvesPage() {
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="font-serif text-xs italic tracking-wider text-paper-600">Your shelves</span>
-          {!isCreating && (
-            <button
-              type="button"
-              onClick={() => setIsCreating(true)}
-              className="focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-xs text-paper-700 hover:bg-paper-200/60 hover:text-paper-900 transition-colors"
-            >
-              <Plus className="h-3.5 w-3.5 text-wood-600" />
-              <span>New Shelf</span>
-            </button>
-          )}
         </div>
 
         <div
@@ -492,7 +482,7 @@ export function ShelvesPage() {
 
       {/* Every shelf, always, stacked as rows of one single bookcase (T-116) */}
       <div ref={setCabinetEl}>
-      <div className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card">
+      <div className="bookcase bg-wood-frame flex flex-col gap-1">
         {!anyRowVisible && (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-8 text-center">
             <p className="font-display text-lg text-paper-900">No books match</p>
@@ -557,6 +547,16 @@ export function ShelvesPage() {
               setCreateError(null);
             }}
           />
+        )}
+        {!isCreating && (
+          <button
+            type="button"
+            onClick={() => setIsCreating(true)}
+            className="focus-visible:focus-ring bg-shelf-back group flex min-h-[84px] items-center justify-center gap-2 border-2 border-dashed border-wood-400/50 font-display text-sm italic text-wood-200 hover:border-wood-200 hover:text-cream"
+          >
+            <Plus aria-hidden="true" className="h-4 w-4 transition-transform motion-safe:group-hover:rotate-90" />
+            New Shelf
+          </button>
         )}
       </div>
       </div>

@@ -46,3 +46,32 @@ test('on a phone the main links sit along the bottom of the screen', async ({ pa
   await page.getByRole('button', { name: /^Account:/ }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
+
+test('with one book pulled out, the next one is still a straight move away', async ({ page }) => {
+  await registerAndLogIn(page);
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  const first = page.getByRole('dialog', { name: 'Add a book' });
+  await first.getByRole('button', { name: /add custom book/i }).click();
+  await first.getByLabel('Book Title').fill('First Tide');
+  await first.getByRole('button', { name: 'Add book' }).click();
+  await expect(page.getByRole('button', { name: /^First Tide/ })).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Search your books' }).fill('Second Tide');
+  await page.getByRole('button', { name: /add a custom book/i }).click();
+  await page.getByRole('dialog', { name: 'Add a book' }).getByRole('button', { name: 'Add book' }).click();
+  await page.getByRole('button', { name: 'Spines' }).click();
+  const books = page.getByRole('button', { name: /^(First|Second) Tide/ });
+  await expect(books).toHaveCount(2);
+  const [left, right] = [(await books.nth(0).boundingBox())!, (await books.nth(1).boundingBox())!];
+  const y = left.y + left.height / 2;
+  // Whichever side the pulled-out book swings to, the neighbour there must still answer.
+  for (const [from, to, edge] of [
+    [left, 1, right.x + 3],
+    [right, 0, left.x + left.width - 3],
+  ] as const) {
+    await page.mouse.move(from.x + from.width / 2, y);
+    await page.waitForTimeout(400);
+    const hit = await page.evaluate(([x, at]) => document.elementFromPoint(x!, at!)?.closest('button')?.getAttribute('aria-label'), [edge, y]);
+    expect(hit).toBe(await books.nth(to).getAttribute('aria-label'));
+  }
+});

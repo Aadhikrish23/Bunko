@@ -1380,6 +1380,14 @@ The layout Akiba and RoninArc use, in place of the sidebar (owner request, 2026-
 - [x] Top bar with book search on every page; bottom tabs on a phone; account menu
 - [x] Settings: reader card beside You / Reading / Devices / AI / Your data
 - [x] Dark by default, with light and follow-the-device
+
+### T-136 — A real bookcase, roomier shelf hover, journal by day
+Owner feedback on T-134/T-135, 2026-12-22.
+
+- [x] Narrower, centred bookcase with uprights, top, plinth, lamp-lit alcoves and ornaments in spare room
+- [x] A pulled-out book never covers its neighbours, which lean aside
+- [x] New Shelf as an empty shelf in the case
+- [x] Journal grouped by day, then book; sessions are not merged (SRS §12.11); quotes and notes given room
 ---
 
 ## Ticket Count Summary

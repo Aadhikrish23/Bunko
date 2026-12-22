@@ -271,13 +271,13 @@ export function ShelfSection({
         e.preventDefault();
         handleDropEndZone(Math.max(0, racks.length - 1));
       }}
-      className={`shelf-settle flex flex-col gap-3 rounded-lg transition-shadow ${
+      className={`shelf-settle flex flex-col transition-shadow ${
         isForeignDrag && dragActive ? 'ring-1 ring-wood-400/40' : ''
       } ${isDropTarget ? 'ring-2 ring-wood-200/80 bg-white/5' : ''}`}
     >
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3">
+      <div className="bg-wood-rail flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate pr-1.5 font-display text-lg font-medium italic text-wood-200">{name}</h2>
+          <h2 className="bg-brass truncate rounded-[3px] px-3 py-0.5 font-display text-sm font-semibold text-[#3b2417]">{name}</h2>
           {onDeleteShelf && (
             <button
               type="button"
