@@ -508,6 +508,37 @@ paths:
               schema: { $ref: "#/components/schemas/UploadedImageResponse" }
         "422": { description: Image failed content/type validation }
 
+  /images/{imageId}/process:
+    post:
+      summary: Crop and resize a confirmed photo for one side of a book
+      parameters:
+        - in: path
+          name: imageId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind: { type: string, enum: [cover, spine, back], default: cover, description: "A spine keeps its shape (900 high, 40 to 300 wide); cover and back are 600x900" }
+                crop:
+                  type: object
+                  description: "Fractions of the source image; the whole image when omitted"
+                  properties:
+                    x: { type: number }
+                    y: { type: number }
+                    width: { type: number }
+                    height: { type: number }
+      responses:
+        "200":
+          description: The processed image
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadedImageResponse" }
+        "404": { description: Image not found }
+
   /editions/{editionId}/reader-manifest:
     get:
       summary: Get everything the client Reader needs to open a digital edition

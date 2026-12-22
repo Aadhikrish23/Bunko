@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures/auth.fixture';
 
 test.describe('POST /images/upload-url (T-108)', () => {
@@ -57,4 +59,42 @@ test.describe('POST /images/:imageId/confirm (T-108)', () => {
   // The full happy-path (real MinIO upload -> confirm -> mime sniff ->
   // UploadedImage row -> public URL) needs a reachable S3-compatible
   // endpoint, same constraint noted in files.spec.ts.
+});
+
+// T-134: each side of a book keeps its own shape.
+test.describe('POST /images/:imageId/process by kind', () => {
+  async function upload(api: APIRequestContext, width: number, height: number) {
+    // A random shade, so each image is new to the per-user checksum dedup.
+    const background = { r: Math.floor(Math.random() * 255), g: 90, b: 40 };
+    const bytes = await sharp({ create: { width, height, channels: 3, background } }).png().toBuffer();
+    const signed = (await (await api.post('/api/v1/images/upload-url', { data: { fileName: 'p.png', mimeType: 'image/png', sizeBytes: bytes.length } })).json()).data;
+    await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: new Uint8Array(bytes) });
+    const confirmed = await api.post(`/api/v1/images/${signed.imageId}/confirm`);
+    expect(confirmed.status(), await confirmed.text()).toBe(200);
+    signed.imageId = (await confirmed.json()).data.id;
+    return signed.imageId as string;
+  }
+
+  async function processed(api: APIRequestContext, imageId: string, data: object) {
+    const response = await api.post(`/api/v1/images/${imageId}/process`, { data });
+    expect(response.status()).toBe(200);
+    const file = await fetch((await response.json()).data.url);
+    const { width, height } = await sharp(Buffer.from(await file.arrayBuffer())).metadata();
+    return { width, height };
+  }
+
+  test('a spine keeps its shape', async ({ authedRequest }) => {
+    expect(await processed(authedRequest, await upload(authedRequest, 100, 900), { kind: 'spine' })).toEqual({ width: 100, height: 900 });
+  });
+
+  test('a very wide or very thin spine is clamped', async ({ authedRequest }) => {
+    expect(await processed(authedRequest, await upload(authedRequest, 500, 900), { kind: 'spine' })).toEqual({ width: 300, height: 900 });
+    expect(await processed(authedRequest, await upload(authedRequest, 10, 900), { kind: 'spine' })).toEqual({ width: 40, height: 900 });
+  });
+
+  test('front and back are cover shaped', async ({ authedRequest }) => {
+    const imageId = await upload(authedRequest, 300, 400);
+    expect(await processed(authedRequest, imageId, { kind: 'back' })).toEqual({ width: 600, height: 900 });
+    expect(await processed(authedRequest, imageId, {})).toEqual({ width: 600, height: 900 });
+  });
 });

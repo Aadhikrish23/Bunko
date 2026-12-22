@@ -141,6 +141,9 @@ export async function confirmImageUpload(userId: string, imageId: string): Promi
 // handles both directions the same way.
 const COVER_WIDTH = 600;
 const COVER_HEIGHT = 900;
+// A spine is as tall as a cover and as wide as the book is thick.
+const SPINE_MIN_WIDTH = 40;
+const SPINE_MAX_WIDTH = 300;
 
 /**
  * Crops an already-uploaded photo to the rectangle the reader chose (a crop
@@ -166,16 +169,19 @@ export async function processImage(userId: string, imageId: string, input: Proce
     throw new AppError('UNSUPPORTED_FILE', "Couldn't read the image's dimensions");
   }
 
-  const { crop } = input;
+  const { crop, kind } = input;
   const left = Math.round(crop.x * metadata.width);
   const top = Math.round(crop.y * metadata.height);
   // Clamp so rounding never pushes the extract box past the source edges.
   const width = Math.max(1, Math.min(Math.round(crop.width * metadata.width), metadata.width - left));
   const height = Math.max(1, Math.min(Math.round(crop.height * metadata.height), metadata.height - top));
 
+  const targetWidth =
+    kind === 'spine' ? Math.min(SPINE_MAX_WIDTH, Math.max(SPINE_MIN_WIDTH, Math.round((width * COVER_HEIGHT) / height))) : COVER_WIDTH;
+
   const processedBuffer = await sharp(sourceBuffer)
     .extract({ left, top, width, height })
-    .resize(COVER_WIDTH, COVER_HEIGHT, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+    .resize(targetWidth, COVER_HEIGHT, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
     .jpeg({ quality: 90 })
     .toBuffer();
 
