@@ -47,10 +47,10 @@ test.describe('book photos belong to the reader who added them', () => {
   test('an uploaded cover and spine sent when adding a book are private', async ({ authedRequest, request }) => {
     const book = { ...catalogueBook(), coverImageUrl: undefined };
     const added = await authedRequest.post('/api/v1/works', {
-      data: { ...book, coverImageUrl: MINE.cover, coverImageSource: 'upload', spineImageUrl: MINE.spine },
+      data: { ...book, coverImageUrl: MINE.cover, coverImageSource: 'upload', spineImageUrl: MINE.spine, backImageUrl: MINE.back },
     });
     const mine = (await added.json()).data;
-    expect(mine).toMatchObject({ coverImageUrl: MINE.cover, spineImageUrl: MINE.spine });
+    expect(mine).toMatchObject({ coverImageUrl: MINE.cover, spineImageUrl: MINE.spine, backImageUrl: MINE.back });
 
     const other = await secondReader(request);
     const theirs = (await (await request.post('/api/v1/works', { data: book, ...other })).json()).data;

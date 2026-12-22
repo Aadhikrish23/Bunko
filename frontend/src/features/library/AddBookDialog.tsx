@@ -13,7 +13,7 @@ import { errorMessage } from '../../lib/error-message';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BookCover } from './BookCover';
 import { CandidateRow } from './CandidateRow';
-import { CoverPhotoUpload } from './CoverPhotoUpload';
+import { BookPhotos } from './photos/BookPhotos';
 import { ShelfPicker } from './ShelfPicker';
 
 const LANGUAGES = [
@@ -60,6 +60,7 @@ export function AddBookDialog({
   const [manualDescription, setManualDescription] = useState('');
   const [manualCoverUrl, setManualCoverUrl] = useState<string | null>(null);
   const [manualSpineUrl, setManualSpineUrl] = useState<string | null>(null);
+  const [manualBackUrl, setManualBackUrl] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(startManual);
   const [error, setError] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 350);
@@ -120,6 +121,7 @@ export function AddBookDialog({
         coverImageUrl: manualCoverUrl,
         coverImageSource: manualCoverUrl ? 'upload' : undefined,
         spineImageUrl: manualSpineUrl,
+        backImageUrl: manualBackUrl,
         ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
         ...(shelfId ? { shelfId } : {}),
       });
@@ -249,10 +251,12 @@ export function AddBookDialog({
               onChange={(e) => setManualAuthor(e.target.value)}
               placeholder="e.g. Satoshi Yagisawa"
             />
-            <div className="flex gap-4">
-              <CoverPhotoUpload label="Cover photo (optional)" url={manualCoverUrl} onChange={setManualCoverUrl} />
-              <CoverPhotoUpload label="Spine photo (optional)" url={manualSpineUrl} onChange={setManualSpineUrl} />
-            </div>
+            <BookPhotos
+              title={manualTitle.trim() || 'Your book'}
+              author={manualAuthor.trim() || undefined}
+              urls={{ cover: manualCoverUrl, spine: manualSpineUrl, back: manualBackUrl }}
+              onChange={(slot, url) => ({ cover: setManualCoverUrl, spine: setManualSpineUrl, back: setManualBackUrl })[slot](url)}
+            />
             <p className="-mt-2 text-xs text-paper-600">
               No photos? Bunko generates a spine for your shelf once the book is added.
             </p>

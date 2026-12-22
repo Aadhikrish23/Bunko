@@ -52,6 +52,8 @@ export interface Work {
   coverImageUrl: string | null;
   /** Uploaded or NVIDIA-generated spine art; null falls back to the shelf's placeholder spine. */
   spineImageUrl: string | null;
+  /** The reader's own back cover photo; null draws one. */
+  backImageUrl?: string | null;
   description: string | null;
   originalLanguage?: string | null;
   language?: string | null;

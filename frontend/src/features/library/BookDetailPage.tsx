@@ -21,7 +21,7 @@ import { LogSessionDialog } from '../journal/LogSessionDialog';
 import { AddEditionDialog } from './AddEditionDialog';
 import { BookCover } from './BookCover';
 import { ContinueReadingButton } from './ContinueReadingButton';
-import { CoverPhotoUpload } from './CoverPhotoUpload';
+import { BookPhotos } from './photos/BookPhotos';
 import { PhysicalSessionPanel } from './PhysicalSessionPanel';
 import { SeriesPanel } from './SeriesPanel';
 import { ShelfAssignmentPanel } from './ShelfAssignmentPanel';
@@ -126,22 +126,8 @@ export function BookDetailPage() {
             className="focus-visible:focus-ring mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-paper-300 py-1.5 text-xs font-medium text-paper-700 hover:bg-paper-100"
           >
             <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-            {isEditingCover ? 'Done' : 'Change cover'}
+            {isEditingCover ? 'Done' : 'Book photos'}
           </button>
-          {isEditingCover && (
-            <div className="mt-3 flex flex-col gap-4 rounded-md border border-paper-200 bg-paper-50 p-3">
-              <CoverPhotoUpload
-                label="Cover photo"
-                url={data.coverImageUrl}
-                onChange={(url) => updateCover.mutate({ workId: data.id, coverImageUrl: url })}
-              />
-              <CoverPhotoUpload
-                label="Spine photo"
-                url={data.spineImageUrl}
-                onChange={(url) => updateCover.mutate({ workId: data.id, spineImageUrl: url })}
-              />
-            </div>
-          )}
         </div>
         <div className="flex flex-1 flex-col gap-3 w-full">
           <div>
@@ -198,6 +184,18 @@ export function BookDetailPage() {
           </button>
         </div>
       </div>
+
+      {isEditingCover && (
+        <BookPhotos
+          title={data.title}
+          author={data.authors[0]}
+          pageCount={data.pageCount}
+          description={data.description}
+          workId={data.id}
+          urls={{ cover: data.coverImageUrl, spine: data.spineImageUrl, back: data.backImageUrl ?? null }}
+          onChange={(slot, url) => updateCover.mutate({ workId: data.id, [`${slot}ImageUrl`]: url })}
+        />
+      )}
 
       <Card className="p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

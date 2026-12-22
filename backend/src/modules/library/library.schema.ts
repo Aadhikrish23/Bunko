@@ -34,6 +34,8 @@ const newWorkSchema = z
     // The reader's own spine photo (T-109); omit to let generation fill it
     // in later. Never sourced from metadata (no provider supplies one).
     spineImageUrl: z.string().url().nullable().optional(),
+    // The reader's own back cover (T-134).
+    backImageUrl: z.string().url().nullable().optional(),
     externalSource: z.string().min(1).nullable().optional(),
     externalId: z.string().min(1).nullable().optional(),
     description: z.string().nullable().optional(),

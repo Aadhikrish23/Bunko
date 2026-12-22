@@ -38,6 +38,7 @@ export type CreateWorkInput =
       coverImageSource?: 'metadata' | 'upload';
       /** The reader's own spine photo (T-109); omit to let generation fill it in later. */
       spineImageUrl?: string | null;
+      backImageUrl?: string | null;
       externalSource?: string | null;
       externalId?: string | null;
       description?: string | null;
@@ -107,11 +108,8 @@ export function useUpdateWorkStatus() {
 export function useUpdateWorkCover() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ workId, coverImageUrl, spineImageUrl }: { workId: string; coverImageUrl?: string | null; spineImageUrl?: string | null }) =>
-      api.patch<Work>(`/works/${workId}`, {
-        ...(coverImageUrl !== undefined ? { coverImageUrl } : {}),
-        ...(spineImageUrl !== undefined ? { spineImageUrl } : {}),
-      }),
+    mutationFn: ({ workId, ...photos }: { workId: string; coverImageUrl?: string | null; spineImageUrl?: string | null; backImageUrl?: string | null }) =>
+      api.patch<Work>(`/works/${workId}`, photos),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['works'] });
       queryClient.invalidateQueries({ queryKey: ['works', variables.workId] });

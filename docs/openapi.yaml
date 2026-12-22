@@ -2281,6 +2281,7 @@ components:
             coverImageUrl: { type: string, nullable: true }
             coverImageSource: { type: string, enum: [metadata, upload], description: "Defaults to metadata; pass upload when coverImageUrl is the reader's own upload (T-109), so background metadata lookup never overwrites it" }
             spineImageUrl: { type: string, nullable: true, description: "The reader's own spine photo (T-109); omit to let generation fill it in later" }
+            backImageUrl: { type: string, nullable: true, description: "The reader's own back cover photo (T-134)" }
             externalSource:
               type: string
               nullable: true

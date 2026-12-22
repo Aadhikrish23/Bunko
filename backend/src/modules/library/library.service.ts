@@ -427,6 +427,7 @@ export async function createWork(
   const ownPhotos = {
     ...(ownCover ? { coverImageUrl: ownCover } : {}),
     ...(input.spineImageUrl ? { spineImageUrl: input.spineImageUrl } : {}),
+    ...(input.backImageUrl ? { backImageUrl: input.backImageUrl } : {}),
   };
   const sharedCover = ownCover ? null : (input.coverImageUrl ?? null);
 
