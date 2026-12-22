@@ -1497,3 +1497,7 @@ Owner feedback, 2026-12-22 (tried the installed web app on a phone).
 - [x] Book photos: "Take photo" (rear camera) and "Choose file" for front, spine and back
 - [x] "Change cover" on the book page opens the photo choices in a dialog
 - [ ] Camera check on a real phone
+
+- [x] **T-147** Reader's own book details and volumes (API). `PATCH /works/{id}` takes `details` (title, authors, description,
+  pageCount, publisher, firstPublishYear, seriesName, seriesPosition, volumeSet; null restores the original), stored on the
+  reader's `UserWork`. `POST /works` takes `seriesPosition` and `volumeSet`.

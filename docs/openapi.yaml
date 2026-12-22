@@ -233,6 +233,21 @@ paths:
                   type: string
                   nullable: true
                   description: "The reader's own back cover photo (T-134), private to them."
+                details:
+                  type: object
+                  description: "The reader's own corrections and volume numbering (T-147), never shared. Null on a field restores the original."
+                  properties:
+                    title: { type: string, nullable: true }
+                    authors: { type: array, items: { type: string }, nullable: true }
+                    description: { type: string, nullable: true }
+                    pageCount: { type: integer, nullable: true }
+                    publisher: { type: string, nullable: true }
+                    firstPublishYear: { type: integer, nullable: true }
+                    seriesName: { type: string, nullable: true }
+            seriesPosition: { type: integer, description: "Volume or book number (T-147)" }
+            volumeSet: { type: boolean, description: "seriesName is one work printed in volumes (T-147)" }
+                    seriesPosition: { type: integer, nullable: true }
+                    volumeSet: { type: boolean, nullable: true }
       responses:
         "200": { description: Updated }
         "400": { description: "A future date, or a date on a book that isn't finished" }

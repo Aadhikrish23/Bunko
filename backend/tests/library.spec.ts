@@ -166,6 +166,42 @@ test.describe('search and filter (T-017)', () => {
   });
 });
 
+test.describe('a reader’s own details and volumes (T-147)', () => {
+  test('corrections stay on the reader’s copy, and null goes back to the original', async ({ authedRequest }) => {
+    const title = `Original ${randomUUID()}`;
+    const created = await (await authedRequest.post('/api/v1/works', { data: { title, authors: ['Kalki'] } })).json();
+    const id = created.data.id as string;
+
+    const corrected = await (
+      await authedRequest.patch(`/api/v1/works/${id}`, {
+        data: { details: { title: 'Sivagamiyin Sabatham', authors: ['Kalki Krishnamurthy'], pageCount: 900, description: 'A vow.' } },
+      })
+    ).json();
+    expect(corrected.data).toMatchObject({ title: 'Sivagamiyin Sabatham', authors: ['Kalki Krishnamurthy'], pageCount: 900, description: 'A vow.' });
+
+    const found = await (await authedRequest.get('/api/v1/works?q=sivagamiyin')).json();
+    expect(found.data.map((w: { id: string }) => w.id)).toContain(id);
+
+    const reset = await (await authedRequest.patch(`/api/v1/works/${id}`, { data: { details: { title: null } } })).json();
+    expect(reset.data).toMatchObject({ title, pageCount: 900 });
+    expect((await authedRequest.patch(`/api/v1/works/${id}`, { data: { details: { title: '  ' } } })).status()).toBe(400);
+  });
+
+  test('volumes are separate books grouped as one numbered set', async ({ authedRequest }) => {
+    const set = `Velpari ${randomUUID()}`;
+    const ids: string[] = [];
+    for (const n of [1, 2]) {
+      const res = await authedRequest.post('/api/v1/works', {
+        data: { title: `${set}, Volume ${n}`, seriesName: set, seriesPosition: n, volumeSet: true },
+      });
+      const body = await res.json();
+      expect(body.data).toMatchObject({ seriesName: set, seriesPosition: n, volumeSet: true });
+      ids.push(body.data.id);
+    }
+    expect(new Set(ids).size).toBe(2);
+  });
+});
+
 test.describe('shelves (T-016)', () => {
   test('renames a shelf, refusing a name another shelf has', async ({ authedRequest }) => {
     const create = async (name: string) =>

@@ -1,3 +1,4 @@
+import { shownTitle } from '../library/book-details';
 import { prisma } from '../../config/prisma';
 import { toAnnotationDto, type AnnotationDto } from '../annotations/annotations.service';
 import { toNoteDto, type NoteDto } from '../notes/notes.service';
@@ -71,7 +72,7 @@ export async function listJournal(
         copy: {
           select: {
             edition: {
-              select: { id: true, format: true, workId: true, work: { select: { title: true, coverImageUrl: true } } },
+              select: { id: true, format: true, workId: true, work: { select: { title: true, coverImageUrl: true, users: { where: { userId }, select: { details: true } } } } },
             },
           },
         },
@@ -107,7 +108,7 @@ export async function listJournal(
     ...toSessionDto(row),
     book: {
       workId: row.copy.edition.workId,
-      title: row.copy.edition.work.title,
+      title: shownTitle(row.copy.edition.work.title, row.copy.edition.work.users[0]?.details),
       coverImageUrl: ownCovers.get(row.copy.edition.workId) ?? row.copy.edition.work.coverImageUrl,
       format,
     },

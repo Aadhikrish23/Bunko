@@ -1,3 +1,4 @@
+import { detailsOf, shownTitle } from '../../../../library/book-details';
 import { prisma } from '../../../../../config/prisma';
 import type { LibrarySnapshot } from '../../../context/LibrarySnapshot';
 import { STATUS_LABEL, type ReadingStatus } from './status';
@@ -43,8 +44,8 @@ export async function loadLibrary(userId: string): Promise<BookRecord[]> {
     const review = row.work.reviews[0];
     return {
       _id: row.workId,
-      title: row.work.title,
-      authors: row.work.authors.map((a) => a.author.name),
+      title: shownTitle(row.work.title, row.details),
+      authors: detailsOf(row.details).authors ?? row.work.authors.map((a) => a.author.name),
       status: row.status as ReadingStatus,
       shelves: row.shelves.map((s) => ({ id: s.shelf.id, name: s.shelf.name })),
       rating: review?.rating ?? null,

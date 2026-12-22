@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bookDetailsShape, detailsPatchSchema } from './book-details';
 
 const readingStatusEnum = z.enum(['WANT_TO_READ', 'READING', 'FINISHED', 'DID_NOT_FINISH']);
 
@@ -49,6 +50,9 @@ const newWorkSchema = z
     status: readingStatusEnum.optional(),
     finishedAt: z.coerce.date().nullable().optional(),
     shelfId: z.string().uuid().optional(),
+    // A volume of a work, or a numbered book of a series.
+    seriesPosition: bookDetailsShape.seriesPosition.optional(),
+    volumeSet: bookDetailsShape.volumeSet.optional(),
   })
   .strict();
 
@@ -65,6 +69,7 @@ export const updateWorkSchema = z
     coverImageUrl: z.string().url().nullable().optional(),
     spineImageUrl: z.string().url().nullable().optional(),
     backImageUrl: z.string().url().nullable().optional(),
+    details: detailsPatchSchema.optional(),
   })
   .strict();
 

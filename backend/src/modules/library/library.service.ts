@@ -9,6 +9,7 @@ import { PUBLIC_PREFIX } from '../images/images.service';
 import { generateSpineArt } from '../images/spine-art-client';
 import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata, usableSynopsis } from '../metadata/metadata.service';
 import { assignWorkToShelf } from '../shelves/shelves.service';
+import { detailsOf, patchDetails } from './book-details';
 import type { CreateWorkInput, ListWorksQuery, UpdateWorkInput } from './library.schema';
 
 export interface SeriesSiblingDto {
@@ -43,6 +44,8 @@ export interface WorkSummaryDto {
   // openapi.yaml — the shelf UI (T-016 frontend) groups books by these.
   genres: string[];
   seriesName: string | null;
+  seriesPosition: number | null;
+  volumeSet: boolean;
   shelfIds: string[];
   // Also already stored (set from the Open Library candidate at creation
   // time, ARCHITECTURE.md §11) but never returned — covers appeared only
@@ -95,10 +98,11 @@ function toWorkDto(
   seriesWorks: SeriesSiblingDto[] = [],
   rating: number | null = null,
 ): WorkSummaryDto {
+  const own = detailsOf(userWork.details);
   return {
     id: userWork.work.id,
-    title: userWork.work.title,
-    authors: userWork.work.authors.map((wa) => wa.author.name),
+    title: own.title ?? userWork.work.title,
+    authors: own.authors ?? userWork.work.authors.map((wa) => wa.author.name),
     status: userWork.status,
     finishedAt: userWork.finishedAt,
     editions: userWork.work.editions.map((edition) => ({
@@ -109,20 +113,22 @@ function toWorkDto(
     })),
     journeyId,
     genres: userWork.work.genres,
-    seriesName: userWork.work.series?.name ?? null,
+    seriesName: own.seriesName ?? userWork.work.series?.name ?? null,
+    seriesPosition: own.seriesPosition ?? null,
+    volumeSet: own.volumeSet ?? false,
     shelfIds: userWork.shelves.map((sw) => sw.shelf.id),
     coverImageUrl: userWork.coverImageUrl ?? userWork.work.coverImageUrl,
     spineImageUrl: userWork.spineImageUrl ?? userWork.work.spineImageUrl,
     backImageUrl: userWork.backImageUrl,
     ownPhotos: (['cover', 'spine', 'back'] as const).filter((slot) => userWork[`${slot}ImageUrl`]),
-    description: userWork.work.description,
+    description: own.description ?? userWork.work.description,
     originalLanguage: userWork.work.originalLanguage,
     language: userWork.work.language,
     partsCount: userWork.work.partsCount,
     chaptersCount: userWork.work.chaptersCount,
-    firstPublishYear: userWork.work.firstPublishYear,
-    pageCount: userWork.work.pageCount,
-    publisher: userWork.work.publisher,
+    firstPublishYear: own.firstPublishYear ?? userWork.work.firstPublishYear,
+    pageCount: own.pageCount ?? userWork.work.pageCount,
+    publisher: own.publisher ?? userWork.work.publisher,
     seriesWorks,
     addedAt: userWork.addedAt,
     rating,
@@ -487,7 +493,8 @@ export async function createWork(
       });
     }
   } else {
-    const series = input.seriesName ? await findOrCreateSeries(input.seriesName) : null;
+    // A volume set is the reader's own grouping (on UserWork); only a catalogue series is shared.
+    const series = input.seriesName && !input.volumeSet ? await findOrCreateSeries(input.seriesName) : null;
     // Best-effort synopsis — if already provided by search candidate (e.g. Google Books,
     // Inventaire, or first sentence), use it directly. Otherwise, attempt a single fetch
     // from the external source once per add.
@@ -545,6 +552,11 @@ export async function createWork(
   } else if (Object.keys(ownPhotos).length > 0) {
     await prisma.userWork.update({ where: { userId_workId: { userId, workId: work.id } }, data: ownPhotos });
   }
+  const numbering = {
+    ...(input.seriesPosition ? { seriesPosition: input.seriesPosition } : {}),
+    ...(input.volumeSet ? { volumeSet: true, ...(input.seriesName ? { seriesName: input.seriesName } : {}) } : {}),
+  };
+  if (Object.keys(numbering).length > 0) await updateWork(userId, work.id, { details: numbering });
   await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
 
   return { dto: await getUserWorkOrThrow(userId, work.id), alreadyInLibrary: Boolean(existingMembership) };
@@ -566,10 +578,25 @@ async function applyStatusAndShelf(
   if (shelfId) await assignWorkToShelf(userId, shelfId, { workId });
 }
 
+/** Books whose title or series, as this reader wrote it, contains each word (Prisma can't search JSON ignoring case). */
+async function ownDetailMatches(userId: string, words: string[]): Promise<Map<string, string[]>> {
+  const matches = new Map<string, string[]>();
+  for (const word of words) {
+    const like = `%${word.replace(/[\\%_]/g, '\\$&')}%`;
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "UserWork" WHERE "userId" = ${userId}
+        AND (("details"->>'title') ILIKE ${like} OR ("details"->>'seriesName') ILIKE ${like})`;
+    matches.set(word, rows.map((row) => row.id));
+  }
+  return matches;
+}
+
 export async function listWorks(
   userId: string,
   query: ListWorksQuery,
 ): Promise<{ items: WorkSummaryDto[]; total: number }> {
+  const words = query.q ? query.q.trim().split(/\s+/).slice(0, 8) : [];
+  const ownWordMatches = await ownDetailMatches(userId, words);
   const where: Prisma.UserWorkWhereInput = {
     userId,
     ...(query.status ? { status: query.status } : {}),
@@ -577,18 +604,14 @@ export async function listWorks(
     // Every word must appear in the title or an author ("ishiguro klara") (R4-09).
     ...(query.q
       ? {
-          work: {
-            AND: query.q
-              .trim()
-              .split(/\s+/)
-              .slice(0, 8)
-              .map((word) => ({
+          AND: words.map((word) => ({
                 OR: [
-                  { title: { contains: word, mode: 'insensitive' as const } },
-                  { authors: { some: { author: { name: { contains: word, mode: 'insensitive' as const } } } } },
+                  { work: { title: { contains: word, mode: 'insensitive' as const } } },
+                  { work: { authors: { some: { author: { name: { contains: word, mode: 'insensitive' as const } } } } } },
+                  // The reader's own spelling of the title or series.
+                  { id: { in: ownWordMatches.get(word) ?? [] } },
                 ],
               })),
-          },
         }
       : {}),
   };
@@ -659,6 +682,12 @@ export async function updateWork(userId: string, workId: string, input: UpdateWo
     await prisma.userWork.update({
       where: { userId_workId: { userId, workId } },
       data: { coverImageUrl, spineImageUrl, backImageUrl },
+    });
+  }
+  if (input.details) {
+    await prisma.userWork.update({
+      where: { userId_workId: { userId, workId } },
+      data: { details: patchDetails(existing.details, input.details) as Prisma.InputJsonObject },
     });
   }
   return getUserWorkOrThrow(userId, workId);

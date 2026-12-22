@@ -123,6 +123,8 @@ model UserWork {
   coverImageUrl String?
   spineImageUrl String?
   backImageUrl  String?
+  // This reader's corrections (title, authors, description, pages, publisher, year) and volume numbering (T-147).
+  details Json?
 
   shelves ShelfWork[]
 
