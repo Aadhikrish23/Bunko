@@ -8,6 +8,7 @@ import { scheduleAiIndex } from './ai-index';
 import type { ConsentInput } from './ai.schema';
 import { passageCacheKey } from './passage-cache';
 import { TRANSLATION_LANGUAGES, type TranslationLanguage } from './translation-languages';
+import { workspaceOf } from '../../platform/scope';
 
 // Bumped whenever docs/AI_DATA_POLICY.md (and the in-app disclosure)
 // changes materially; the stored version records what the user agreed to.
@@ -55,7 +56,7 @@ export async function availability(): Promise<AiStatus['available']> {
 }
 
 export async function getStatus(userId: string): Promise<AiStatus> {
-  const [available, consent] = await Promise.all([availability(), prisma.aiConsent.findUnique({ where: { userId } })]);
+  const [available, consent] = await Promise.all([availability(), prisma.aiConsent.findUnique({ where: { workspaceId_userId: { workspaceId: workspaceOf(userId), userId } } })]);
   return {
     available,
     consent: {
@@ -77,9 +78,9 @@ export async function getStatus(userId: string): Promise<AiStatus> {
 // translations the same way (§20.5); a job still running stops at its next
 // consent check.
 export async function setConsent(userId: string, input: ConsentInput): Promise<AiStatus> {
-  const before = await prisma.aiConsent.findUnique({ where: { userId } });
+  const before = await prisma.aiConsent.findUnique({ where: { workspaceId_userId: { workspaceId: workspaceOf(userId), userId } } });
   await prisma.aiConsent.upsert({
-    where: { userId },
+    where: { workspaceId_userId: { workspaceId: workspaceOf(userId), userId } },
     create: { userId, ...input, policyVersion: AI_POLICY_VERSION },
     update: { ...input, policyVersion: AI_POLICY_VERSION },
   });
@@ -102,7 +103,7 @@ const CONSENT_NAMES = {
 } as const;
 
 export async function requireConsent(userId: string, kind: keyof typeof CONSENT_NAMES): Promise<void> {
-  const consent = await prisma.aiConsent.findUnique({ where: { userId } });
+  const consent = await prisma.aiConsent.findUnique({ where: { workspaceId_userId: { workspaceId: workspaceOf(userId), userId } } });
   if (!consent?.[kind]) {
     throw new AppError('FORBIDDEN', `Turn on ${CONSENT_NAMES[kind]} in Settings first`);
   }
@@ -150,7 +151,7 @@ export function ask(userId: string, question: string) {
 }
 
 export async function summarizeWork(userId: string, workId: string) {
-  const membership = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } } });
+  const membership = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!membership) throw new AppError('NOT_FOUND', 'Work not found in your library');
   return generate(userId, '/internal/summary', { workId });
 }

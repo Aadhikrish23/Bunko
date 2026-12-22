@@ -1,13 +1,10 @@
 import { createHash, randomUUID } from 'crypto';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import sharp from 'sharp';
 import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
-import { publicUrlFor, s3Client, S3_BUCKET } from '../../config/s3';
 import { AppError } from '../../lib/app-error';
-import { redisConnection } from '../../lib/queue';
 import { sniffMimeType } from '../../lib/sniff-mime-type';
+import { platform } from '../../platform';
 import type { ProcessImageInput, RequestImageUploadUrlInput } from './images.schema';
 
 // Same signed-URL/pending-record TTL pairing as the files module (T-024) —
@@ -23,7 +20,7 @@ const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
 
 // Images (unlike DigitalFile) are served straight back to the browser, so
 // they live under one public-read prefix (shared with T-109's generated
-// spine art — see publicUrlFor's own comment in config/s3.ts).
+// spine art — see publicUrlFor's own comment in config/s3.ts (standalone)).
 export const PUBLIC_PREFIX = 'covers';
 
 interface PendingImageUpload {
@@ -59,14 +56,10 @@ export async function requestImageUploadUrl(userId: string, input: RequestImageU
   const imageId = randomUUID();
   const storageKey = `${PUBLIC_PREFIX}/${userId}/${imageId}.${EXTENSION_BY_MIME_TYPE[input.mimeType]}`;
 
-  const uploadUrl = await getSignedUrl(
-    s3Client,
-    new PutObjectCommand({ Bucket: S3_BUCKET, Key: storageKey, ContentType: input.mimeType }),
-    { expiresIn: UPLOAD_URL_EXPIRY_SECONDS },
-  );
+  const uploadUrl = await platform().files.uploadUrl(storageKey, input.mimeType, UPLOAD_URL_EXPIRY_SECONDS, input.sizeBytes);
 
   const pending: PendingImageUpload = { userId, fileName: input.fileName, mimeType: input.mimeType, storageKey };
-  await redisConnection.set(pendingUploadKey(imageId), JSON.stringify(pending), 'EX', UPLOAD_URL_EXPIRY_SECONDS);
+  await platform().cache.set(pendingUploadKey(imageId), JSON.stringify(pending), UPLOAD_URL_EXPIRY_SECONDS);
 
   return { imageId, uploadUrl };
 }
@@ -84,7 +77,7 @@ function toDto(image: { id: string; publicUrl: string; mimeType: string; sizeByt
 }
 
 export async function confirmImageUpload(userId: string, imageId: string): Promise<UploadedImageDto> {
-  const raw = await redisConnection.get(pendingUploadKey(imageId));
+  const raw = await platform().cache.get(pendingUploadKey(imageId));
   if (!raw) {
     throw new AppError('NOT_FOUND', 'Upload not found or has expired');
   }
@@ -94,11 +87,10 @@ export async function confirmImageUpload(userId: string, imageId: string): Promi
     throw new AppError('NOT_FOUND', 'Upload not found or has expired');
   }
 
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: pending.storageKey }));
-  if (!object.Body) {
+  const buffer = await platform().files.get(pending.storageKey);
+  if (!buffer) {
     throw new AppError('UNSUPPORTED_FILE', 'Uploaded file is empty');
   }
-  const buffer = Buffer.from(await object.Body.transformToByteArray());
 
   const sniffedType = sniffMimeType(buffer);
   if (!sniffedType || sniffedType !== pending.mimeType) {
@@ -112,7 +104,7 @@ export async function confirmImageUpload(userId: string, imageId: string): Promi
   // DATA_MODEL.md §7).
   const existing = await prisma.uploadedImage.findFirst({ where: { checksum, userId } });
   if (existing) {
-    await redisConnection.del(pendingUploadKey(imageId));
+    await platform().cache.del(pendingUploadKey(imageId));
     return toDto(existing);
   }
 
@@ -120,7 +112,7 @@ export async function confirmImageUpload(userId: string, imageId: string): Promi
     data: {
       userId,
       storageKey: pending.storageKey,
-      publicUrl: publicUrlFor(pending.storageKey),
+      publicUrl: platform().files.publicUrl(pending.storageKey),
       originalName: pending.fileName,
       mimeType: sniffedType,
       sizeBytes: buffer.byteLength,
@@ -128,7 +120,7 @@ export async function confirmImageUpload(userId: string, imageId: string): Promi
     },
   });
 
-  await redisConnection.del(pendingUploadKey(imageId));
+  await platform().cache.del(pendingUploadKey(imageId));
 
   return toDto(image);
 }
@@ -158,11 +150,10 @@ export async function processImage(userId: string, imageId: string, input: Proce
     throw new AppError('NOT_FOUND', 'Image not found');
   }
 
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: original.storageKey }));
-  if (!object.Body) {
+  const sourceBuffer = await platform().files.get(original.storageKey);
+  if (!sourceBuffer) {
     throw new AppError('UNSUPPORTED_FILE', 'Image not found in storage');
   }
-  const sourceBuffer = Buffer.from(await object.Body.transformToByteArray());
 
   const metadata = await sharp(sourceBuffer).metadata();
   if (!metadata.width || !metadata.height) {
@@ -193,13 +184,13 @@ export async function processImage(userId: string, imageId: string, input: Proce
 
   const imageIdForResult = randomUUID();
   const storageKey = `${PUBLIC_PREFIX}/${userId}/${imageIdForResult}.jpg`;
-  await s3Client.send(new PutObjectCommand({ Bucket: S3_BUCKET, Key: storageKey, Body: processedBuffer, ContentType: 'image/jpeg' }));
+  await platform().files.put(storageKey, processedBuffer, 'image/jpeg');
 
   const image = await prisma.uploadedImage.create({
     data: {
       userId,
       storageKey,
-      publicUrl: publicUrlFor(storageKey),
+      publicUrl: platform().files.publicUrl(storageKey),
       originalName: original.originalName,
       mimeType: 'image/jpeg',
       sizeBytes: processedBuffer.byteLength,

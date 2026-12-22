@@ -30,6 +30,6 @@ export async function upsertCanonicalPosition(
     return;
   }
 
-  const position = await prisma.readingPosition.create({ data: values });
+  const position = await prisma.readingPosition.create({ data: { ...values, workspaceId: journey.workspaceId } });
   await prisma.readingJourney.update({ where: { id: journeyId }, data: { canonicalPositionId: position.id } });
 }

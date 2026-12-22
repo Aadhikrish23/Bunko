@@ -8,6 +8,7 @@ import { callAi } from './ai-client';
 import { hashChapterText } from './chapter-hash';
 import { joinSegments, segmentText } from './segment-text';
 import { languageName } from './translation-languages';
+import { workspaceOf } from '../../platform/scope';
 
 // Translates one chapter segment by segment through ai-service (T-090).
 // Runs in the background because a long chapter takes minutes; the reader
@@ -64,7 +65,7 @@ export async function runTranslation({ translationId, sourceHash }: TranslationJ
   try {
     for (const [index, segment] of segments.entries()) {
       // Consent can be revoked mid-chapter: stop before sending more text.
-      const consent = await prisma.aiConsent.findUnique({ where: { userId: row.userId } });
+      const consent = await prisma.aiConsent.findUnique({ where: { workspaceId_userId: { workspaceId: workspaceOf(row.userId), userId: row.userId } } });
       if (!consent?.translation) return;
 
       const result = await callAi<{ text: string; model: string }>(

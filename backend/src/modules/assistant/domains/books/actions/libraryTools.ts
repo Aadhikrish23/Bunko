@@ -8,6 +8,7 @@ import { STATUS_LABEL, isPausedWord, toStatus, type ReadingStatus } from '../dat
 import { distance } from 'fastest-levenshtein';
 import { loadLibrary } from '../data/library';
 import { mainTitle, norm, titleScore } from '../text/match';
+import { workspaceOf } from '../../../../../platform/scope';
 
 export interface BookResult {
   title: string;
@@ -19,7 +20,7 @@ export interface BookResult {
 export async function ownBook(userId: string, workId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(workId)) return undefined;
   return prisma.userWork.findUnique({
-    where: { userId_workId: { userId, workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
     include: { work: { select: { title: true } } },
   });
 }

@@ -79,14 +79,15 @@ def index_user(user_id: str, embedder: Embedder) -> dict[str, int]:
                 conn.execute(
                     """
                     INSERT INTO "AiEmbedding"
-                      (id, "userId", "sourceType", "sourceId", "workId", content, "contentHash", embedding, "updatedAt")
-                    VALUES (gen_random_uuid()::text, %s, %s::"AiSourceType", %s, %s, %s, %s, %s::vector, now())
-                    ON CONFLICT ("sourceType", "sourceId") DO UPDATE SET
+                      (id, workspace_id, "userId", "sourceType", "sourceId", "workId", content, "contentHash", embedding, "updatedAt")
+                    VALUES (gen_random_uuid()::text, %s::uuid, %s, %s::"AiSourceType", %s, %s, %s, %s, %s::vector, now())
+                    ON CONFLICT (workspace_id, "sourceType", "sourceId") DO UPDATE SET
                       "workId" = EXCLUDED."workId", content = EXCLUDED.content,
                       "contentHash" = EXCLUDED."contentHash", embedding = EXCLUDED.embedding, "updatedAt" = now()
                     WHERE "AiEmbedding"."userId" = EXCLUDED."userId"
                     """,
                     (
+                        user_id,  # the personal workspace of a user is the user's own id
                         user_id,
                         source.source_type,
                         source.source_id,

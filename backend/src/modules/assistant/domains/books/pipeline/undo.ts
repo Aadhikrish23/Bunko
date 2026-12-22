@@ -8,6 +8,7 @@ import { assignWorkToShelf, deleteShelf, removeWorkFromShelf } from '../../../..
 import { BookIntent } from '../intent/BookIntent';
 import { STATUS_LABEL, type ReadingStatus } from '../data/status';
 import { listJoin, mainTitle, norm, rankByTitle, titleScore } from '../text/match';
+import { workspaceOf } from '../../../../../platform/scope';
 
 // "undo" (T-104): what the last message's plan was about to change is snapshotted before it
 // runs; "undo" puts every one of those books back exactly as it was -- status, rating and
@@ -44,12 +45,12 @@ const last = new Map<string, Snapshot>();
 
 async function bookState(userId: string, workId: string): Promise<BookState | undefined> {
   const uw = await prisma.userWork.findUnique({
-    where: { userId_workId: { userId, workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
     include: { work: { select: { title: true } }, shelves: { select: { shelfId: true } } },
   });
   if (!uw) return undefined;
   const [review, notes] = await Promise.all([
-    prisma.review.findUnique({ where: { userId_workId: { userId, workId } } }),
+    prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } }),
     prisma.note.findMany({ where: { userId, workId }, select: { id: true } }),
   ]);
   return {
@@ -165,7 +166,7 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
       await updateWork(userId, before.workId, { status: before.status });
       // The original finish date, not "now".
       await prisma.userWork.update({
-        where: { userId_workId: { userId, workId: before.workId } },
+        where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: before.workId } },
         data: { finishedAt: before.finishedAt },
       });
       done.push(`set ${before.title} back to ${STATUS_LABEL[before.status]}`);

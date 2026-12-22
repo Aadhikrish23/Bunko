@@ -1,12 +1,10 @@
 import { createHash, randomUUID } from 'crypto';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
-import { s3Client, S3_BUCKET } from '../../config/s3';
 import { AppError } from '../../lib/app-error';
-import { redisConnection } from '../../lib/queue';
 import { sniffMimeType } from '../../lib/sniff-mime-type';
+import { platform } from '../../platform';
+import { workspaceOf } from '../../platform/scope';
 import type { RequestUploadUrlInput } from './files.schema';
 
 // Signed URLs are time-limited (T-024) — the pending-upload record we
@@ -51,14 +49,10 @@ export async function requestUploadUrl(userId: string, input: RequestUploadUrlIn
   const fileId = randomUUID();
   const storageKey = `digital-files/${userId}/${fileId}`;
 
-  const uploadUrl = await getSignedUrl(
-    s3Client,
-    new PutObjectCommand({ Bucket: S3_BUCKET, Key: storageKey, ContentType: input.mimeType }),
-    { expiresIn: UPLOAD_URL_EXPIRY_SECONDS },
-  );
+  const uploadUrl = await platform().files.uploadUrl(storageKey, input.mimeType, UPLOAD_URL_EXPIRY_SECONDS, input.sizeBytes);
 
   const pending: PendingUpload = { userId, fileName: input.fileName, mimeType: input.mimeType, storageKey };
-  await redisConnection.set(pendingUploadKey(fileId), JSON.stringify(pending), 'EX', UPLOAD_URL_EXPIRY_SECONDS);
+  await platform().cache.set(pendingUploadKey(fileId), JSON.stringify(pending), UPLOAD_URL_EXPIRY_SECONDS);
 
   return { fileId, uploadUrl };
 }
@@ -71,7 +65,7 @@ export interface DigitalFileDto {
 }
 
 export async function confirmUpload(userId: string, fileId: string): Promise<DigitalFileDto> {
-  const raw = await redisConnection.get(pendingUploadKey(fileId));
+  const raw = await platform().cache.get(pendingUploadKey(fileId));
   if (!raw) {
     throw new AppError('NOT_FOUND', 'Upload not found or has expired');
   }
@@ -81,11 +75,10 @@ export async function confirmUpload(userId: string, fileId: string): Promise<Dig
     throw new AppError('NOT_FOUND', 'Upload not found or has expired');
   }
 
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: pending.storageKey }));
-  if (!object.Body) {
+  const buffer = await platform().files.get(pending.storageKey);
+  if (!buffer) {
     throw new AppError('UNSUPPORTED_FILE', 'Uploaded file is empty');
   }
-  const buffer = Buffer.from(await object.Body.transformToByteArray());
 
   const sniffedType = sniffMimeType(buffer);
   if (!sniffedType || sniffedType !== pending.mimeType) {
@@ -98,7 +91,7 @@ export async function confirmUpload(userId: string, fileId: string): Promise<Dig
   // the same checksum rather than storing a duplicate blob.
   const existing = await prisma.digitalFile.findFirst({ where: { checksum, copy: { userId } } });
   if (existing) {
-    await redisConnection.del(pendingUploadKey(fileId));
+    await platform().cache.del(pendingUploadKey(fileId));
     return {
       id: existing.id,
       mimeType: existing.mimeType,
@@ -109,6 +102,7 @@ export async function confirmUpload(userId: string, fileId: string): Promise<Dig
 
   const digitalFile = await prisma.digitalFile.create({
     data: {
+      workspaceId: workspaceOf(userId),
       storageKey: pending.storageKey,
       originalName: pending.fileName,
       mimeType: sniffedType,
@@ -117,7 +111,7 @@ export async function confirmUpload(userId: string, fileId: string): Promise<Dig
     },
   });
 
-  await redisConnection.del(pendingUploadKey(fileId));
+  await platform().cache.del(pendingUploadKey(fileId));
 
   return {
     id: digitalFile.id,

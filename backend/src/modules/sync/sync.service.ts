@@ -10,6 +10,7 @@ import { scheduleAiIndex } from '../ai/ai-index';
 import { setPreference } from '../preferences/preferences.service';
 import { canonicalPositionForSession } from '../reading-sessions/reading-sessions.service';
 import { payloadSchemas, type SyncEventInput } from './sync.schema';
+import { workspaceOf } from '../../platform/scope';
 
 // A stuck "session" (device asleep mid-session, clock oddities) is capped
 // rather than inflating reading time.
@@ -61,7 +62,7 @@ export interface ConflictDto {
 
 export async function registerDevice(userId: string, deviceId: string, label: string, now = new Date()) {
   const device = await prisma.deviceSession.upsert({
-    where: { userId_deviceId: { userId, deviceId } },
+    where: { workspaceId_userId_deviceId: { workspaceId: workspaceOf(userId), userId, deviceId } },
     create: { userId, deviceId, label, lastSeenAt: now },
     update: { label, lastSeenAt: now },
   });
@@ -158,7 +159,7 @@ async function recordOfflineSession(userId: string, deviceId: string, raw: unkno
   const copy = await prisma.copy.findFirst({ where: { id: payload.copyId, userId }, include: { edition: true } });
   if (!copy) throw new AppError('NOT_FOUND', 'Copy not found in your library');
   const journey = await prisma.readingJourney.upsert({
-    where: { userId_workId: { userId, workId: copy.edition.workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: copy.edition.workId } },
     create: { userId, workId: copy.edition.workId },
     update: {},
   });
@@ -309,7 +310,7 @@ export async function ingestEvents(
 
   for (const event of events) {
     const previous = await prisma.syncEvent.findUnique({
-      where: { userId_clientEventId: { userId, clientEventId: event.id } },
+      where: { workspaceId_userId_clientEventId: { workspaceId: workspaceOf(userId), userId, clientEventId: event.id } },
     });
     if (previous) {
       results.push({ id: event.id, status: previous.status, duplicate: true, detail: previous.detail ?? undefined });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import type { Request } from 'express';
 import pinoHttp from 'pino-http';
-import { logger } from '../lib/logger';
+import { pinoLogger as logger } from '../standalone/logger';
 
 // Structured request/response logging with a requestId correlated across
 // the request's lifecycle (SRS §32). userId is attached once auth

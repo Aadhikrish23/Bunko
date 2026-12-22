@@ -1,6 +1,6 @@
 import { env } from '../../config/env';
 import { logger } from '../../lib/logger';
-import { redisConnection } from '../../lib/queue';
+import { platform } from '../../platform';
 
 export interface MetadataCandidate {
   externalSource: string;
@@ -1694,7 +1694,7 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
   const trimmed = query.trim();
   if (!trimmed) return [];
   const cacheKey = `metadata:search:v6:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
-  const cached = await redisConnection.get(cacheKey).catch(() => null);
+  const cached = await platform().cache.get(cacheKey).catch(() => null);
   if (cached) {
     try {
       return JSON.parse(cached) as MetadataCandidate[];
@@ -1709,7 +1709,7 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
     // so a bad moment is not served back for an hour.
     const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover'].includes(c.externalSource));
     if (results.length > 0) {
-      await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
+      await platform().cache.set(cacheKey, JSON.stringify(results), fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
     }
     return results;
   });

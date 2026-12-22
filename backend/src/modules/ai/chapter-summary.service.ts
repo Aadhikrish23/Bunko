@@ -4,6 +4,7 @@ import type { ChapterGraph } from '../reader/chapter-graph';
 import { ensureIndexed } from '../reader/reader.service';
 import { callAi } from './ai-client';
 import { availability, countGeneration } from './ai.service';
+import { workspaceOf } from '../../platform/scope';
 
 // A short summary of one chapter of a book the reader holds, for the Assistant (SRS §20.6). It
 // sends that chapter's text to the AI provider, so it needs the same separate book-text consent
@@ -59,7 +60,7 @@ export function findChapterByName(units: Unit[], name: string): Unit | undefined
 
 export async function summarizeChapter(userId: string, workId: string, selector: ChapterSelector | number): Promise<ChapterSummary> {
   const chosen: ChapterSelector = typeof selector === 'number' ? { number: selector } : selector;
-  const consent = await prisma.aiConsent.findUnique({ where: { userId } });
+  const consent = await prisma.aiConsent.findUnique({ where: { workspaceId_userId: { workspaceId: workspaceOf(userId), userId } } });
   if (!consent?.translation) {
     throw new AppError(
       'FORBIDDEN',

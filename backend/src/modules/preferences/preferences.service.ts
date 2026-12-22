@@ -1,6 +1,7 @@
 import type { Prisma, UserPreference } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import type { PreferenceKey } from './preferences.schema';
+import { workspaceOf } from '../../platform/scope';
 
 export interface PreferenceDto {
   key: string;
@@ -29,14 +30,14 @@ export async function setPreference(
   now: Date = new Date(),
 ): Promise<{ preference: PreferenceDto; applied: boolean }> {
   const updatedAt = clientUpdatedAt > now ? now : clientUpdatedAt;
-  const existing = await prisma.userPreference.findUnique({ where: { userId_key: { userId, key } } });
+  const existing = await prisma.userPreference.findUnique({ where: { workspaceId_userId_key: { workspaceId: workspaceOf(userId), userId, key } } });
   if (existing && existing.updatedAt >= updatedAt) {
     return { preference: toDto(existing), applied: false };
   }
 
   const json = value as Prisma.InputJsonValue;
   const row = await prisma.userPreference.upsert({
-    where: { userId_key: { userId, key } },
+    where: { workspaceId_userId_key: { workspaceId: workspaceOf(userId), userId, key } },
     create: { userId, key, value: json, updatedAt, updatedByDeviceId: deviceId },
     update: { value: json, updatedAt, updatedByDeviceId: deviceId },
   });

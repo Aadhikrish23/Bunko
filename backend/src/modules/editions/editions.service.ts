@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../lib/app-error';
 import type { CreateCopyInput, CreateEditionInput } from './editions.schema';
+import { workspaceOf } from '../../platform/scope';
 
 export interface EditionDto {
   id: string;
@@ -19,7 +20,7 @@ export interface CopyDto {
 // clause, CODING_STANDARDS.md §6, not as a separate after-the-fact check).
 export async function createEdition(userId: string, input: CreateEditionInput): Promise<EditionDto> {
   const userWork = await prisma.userWork.findUnique({
-    where: { userId_workId: { userId, workId: input.workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: input.workId } },
   });
   if (!userWork) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
@@ -27,6 +28,7 @@ export async function createEdition(userId: string, input: CreateEditionInput): 
 
   const edition = await prisma.edition.create({
     data: {
+      workspaceId: workspaceOf(userId),
       workId: input.workId,
       format: input.format,
       publisher: input.publisher ?? null,

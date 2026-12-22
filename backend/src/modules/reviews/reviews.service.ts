@@ -4,6 +4,7 @@ import { prisma } from '../../config/prisma';
 import { AppError } from '../../lib/app-error';
 import type { UpdateReviewInput, UpsertReviewInput } from './reviews.schema';
 import { scheduleAiIndex } from '../ai/ai-index';
+import { workspaceOf } from '../../platform/scope';
 
 export interface ReviewDto {
   id: string;
@@ -40,14 +41,14 @@ function toJsonInput(metadata: Record<string, unknown> | null | undefined) {
 // Same "does this user have this work in their library" check
 // notes.service.ts / library.service.ts already use.
 async function requireOwnWork(userId: string, workId: string): Promise<void> {
-  const membership = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } } });
+  const membership = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!membership) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
   }
 }
 
 async function requireOwnReview(userId: string, workId: string): Promise<Review> {
-  const review = await prisma.review.findUnique({ where: { userId_workId: { userId, workId } } });
+  const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!review) {
     throw new AppError('NOT_FOUND', 'Review not found');
   }
@@ -55,7 +56,7 @@ async function requireOwnReview(userId: string, workId: string): Promise<Review>
 }
 
 export async function getOwnReview(userId: string, workId: string): Promise<ReviewDto> {
-  const review = await prisma.review.findUnique({ where: { userId_workId: { userId, workId } } });
+  const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!review) {
     throw new AppError('NOT_FOUND', 'Review not found');
   }
@@ -69,7 +70,7 @@ export async function upsertReview(userId: string, workId: string, input: Upsert
   await requireOwnWork(userId, workId);
 
   const review = await prisma.review.upsert({
-    where: { userId_workId: { userId, workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
     create: {
       userId,
       workId,
@@ -94,7 +95,7 @@ export async function upsertReview(userId: string, workId: string, input: Upsert
 export async function updateReview(userId: string, workId: string, input: UpdateReviewInput): Promise<ReviewDto> {
   await requireOwnReview(userId, workId);
   const updated = await prisma.review.update({
-    where: { userId_workId: { userId, workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
     data: {
       ...(input.rating !== undefined ? { rating: input.rating } : {}),
       ...(input.body !== undefined ? { body: input.body } : {}),
@@ -109,6 +110,6 @@ export async function updateReview(userId: string, workId: string, input: Update
 
 export async function deleteReview(userId: string, workId: string): Promise<void> {
   await requireOwnReview(userId, workId);
-  await prisma.review.delete({ where: { userId_workId: { userId, workId } } });
+  await prisma.review.delete({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   scheduleAiIndex(userId);
 }

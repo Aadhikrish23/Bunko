@@ -5,7 +5,7 @@
 generator client {
   provider        = "prisma-client-js"
   // pgvector for the AI layer's embedding index (Phase 10, T-080).
-  previewFeatures = ["postgresqlExtensions"]
+  previewFeatures = ["postgresqlExtensions", "driverAdapters"]
 }
 
 datasource db {
@@ -15,14 +15,15 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  displayName  String
+  id                            String    @id @default(uuid())
+  workspaceId                   String    @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  email                         String    @unique @default("")
+  passwordHash                  String    @default("")
+  displayName                   String
   // The jti of the most recently issued refresh token, for rotation
   // (SRS §23.2). MVP tracks a single active session per user — a real
   // multi-device model is DeviceSession (Phase 9, DATA_MODEL.md §5).
-  currentRefreshTokenId String?
+  currentRefreshTokenId         String?
   // The jti rotation replaced, kept for a short grace window so two
   // requests that both held the now-superseded token (one tab firing a
   // burst of calls right as the access token expires) don't sign the
@@ -30,28 +31,30 @@ model User {
   // matches neither id, counts as reuse (R5-06).
   previousRefreshTokenId        String?
   previousRefreshTokenExpiresAt DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt                     DateTime  @default(now())
+  updatedAt                     DateTime  @updatedAt
 
-  works             UserWork[]
-  shelves           Shelf[]
-  shelfArrangements ShelfArrangement[]
-  readingJourneys   ReadingJourney[]
-  copies            Copy[]
-  sessions          ReadingSession[]
-  annotations       Annotation[]
-  notes             Note[]
-  reviews           Review[]
-  soundtracks       Soundtrack[]
+  works              UserWork[]
+  shelves            Shelf[]
+  shelfArrangements  ShelfArrangement[]
+  readingJourneys    ReadingJourney[]
+  copies             Copy[]
+  sessions           ReadingSession[]
+  annotations        Annotation[]
+  notes              Note[]
+  reviews            Review[]
+  soundtracks        Soundtrack[]
   soundtrackMappings SoundtrackMapping[]
-  devices           DeviceSession[]
-  syncEvents        SyncEvent[]
-  bookmarks         Bookmark[]
-  preferences       UserPreference[]
-  aiConsent         AiConsent?
-  aiEmbeddings      AiEmbedding[]
-  translations      ChapterTranslation[]
-  uploadedImages    UploadedImage[]
+  devices            DeviceSession[]
+  syncEvents         SyncEvent[]
+  bookmarks          Bookmark[]
+  preferences        UserPreference[]
+  aiConsents         AiConsent[]
+  aiEmbeddings       AiEmbedding[]
+  translations       ChapterTranslation[]
+  uploadedImages     UploadedImage[]
+
+  @@index([workspaceId])
 }
 
 model Author {
@@ -68,13 +71,13 @@ model Series {
 
 // "Work" = abstract literary work (SRS §4 "Work")
 model Work {
-  id             String   @id @default(uuid())
-  title          String
-  seriesId       String?
-  series         Series?  @relation(fields: [seriesId], references: [id])
-  description    String?
-  genres         String[] // simple string array for MVP; normalise later if needed
-  coverImageUrl  String?
+  id               String           @id @default(uuid())
+  title            String
+  seriesId         String?
+  series           Series?          @relation(fields: [seriesId], references: [id])
+  description      String?
+  genres           String[] // simple string array for MVP; normalise later if needed
+  coverImageUrl    String?
   // Where coverImageUrl (and spineImageUrl) came from (T-109) -- governs
   // whether fillCoverInBackground's metadata auto-fill is still allowed
   // to set them: only ever when this is still "metadata".
@@ -88,9 +91,9 @@ model Work {
   firstPublishYear Int?
   pageCount        Int?
   publisher        String?
-  externalSource String? // e.g. "open-library"; null if manually entered
-  externalId     String? // e.g. Open Library work key ("OL45804W")
-  createdAt      DateTime @default(now())
+  externalSource   String? // e.g. "open-library"; null if manually entered
+  externalId       String? // e.g. Open Library work key ("OL45804W")
+  createdAt        DateTime         @default(now())
 
   authors  WorkAuthor[]
   editions Edition[]
@@ -102,8 +105,8 @@ model Work {
 }
 
 enum CoverImageSource {
-  metadata  // from a metadata-provider search result (OpenLibrary etc.) -- the only source fillCoverInBackground may overwrite
-  upload    // the reader uploaded a cover photo
+  metadata // from a metadata-provider search result (OpenLibrary etc.) -- the only source fillCoverInBackground may overwrite
+  upload // the reader uploaded a cover photo
   generated // NVIDIA-generated spine/cover art (T-109)
 }
 
@@ -125,26 +128,27 @@ model WorkAuthor {
 // columns. `@@unique([userId, workId])` still enforces one row per
 // user/work pair (DATA_MODEL.md §2 correction — see that doc for detail).
 model UserWork {
-  id      String        @id @default(uuid())
-  userId  String
-  workId  String
-  user    User          @relation(fields: [userId], references: [id])
-  work    Work          @relation(fields: [workId], references: [id])
-  status  ReadingStatus @default(WANT_TO_READ)
-  addedAt DateTime      @default(now())
+  id          String        @id @default(uuid())
+  workspaceId String        @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  workId      String
+  user        User          @relation(fields: [userId], references: [id])
+  work        Work          @relation(fields: [workId], references: [id])
+  status      ReadingStatus @default(WANT_TO_READ)
+  addedAt     DateTime      @default(now())
   // When the status last became FINISHED (SRS §18.2 completion date); null otherwise.
-  finishedAt DateTime?
+  finishedAt  DateTime?
 
   // This reader's own photos of the book; null shows the shared art on Work.
   coverImageUrl String?
   spineImageUrl String?
   backImageUrl  String?
   // This reader's corrections (title, authors, pages...) and volume numbering; see library/book-details.ts.
-  details Json?
+  details       Json?
 
   shelves ShelfWork[]
 
-  @@unique([userId, workId])
+  @@unique([workspaceId, userId, workId])
 }
 
 enum ReadingStatus {
@@ -159,6 +163,7 @@ enum ReadingStatus {
 // create-or-replace API semantics.
 model Review {
   id              String   @id @default(uuid())
+  workspaceId     String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId          String
   user            User     @relation(fields: [userId], references: [id])
   workId          String
@@ -176,12 +181,13 @@ model Review {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  @@unique([userId, workId])
+  @@unique([workspaceId, userId, workId])
 }
 
 // A specific published version of a Work — SRS §4 "Edition"
 model Edition {
   id           String        @id @default(uuid())
+  workspaceId  String        @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   workId       String
   work         Work          @relation(fields: [workId], references: [id])
   publisher    String?
@@ -192,8 +198,10 @@ model Edition {
   chapterGraph Json? // structural index built at import time (SRS §11.6)
   createdAt    DateTime      @default(now())
 
-  copies Copy[]
+  copies       Copy[]
   translations ChapterTranslation[]
+
+  @@index([workspaceId, workId])
 }
 
 enum EditionFormat {
@@ -205,6 +213,7 @@ enum EditionFormat {
 // A user's instance of an Edition — SRS §4 "Copy"
 model Copy {
   id            String       @id @default(uuid())
+  workspaceId   String       @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId        String
   user          User         @relation(fields: [userId], references: [id])
   editionId     String
@@ -217,10 +226,13 @@ model Copy {
   annotations Annotation[]
   notes       Note[]
   bookmarks   Bookmark[]
+
+  @@index([workspaceId, userId])
 }
 
 model DigitalFile {
   id           String   @id @default(uuid())
+  workspaceId  String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   storageKey   String // S3 object key, never a public URL
   originalName String
   mimeType     String
@@ -229,6 +241,8 @@ model DigitalFile {
   uploadedAt   DateTime @default(now())
 
   copy Copy?
+
+  @@index([workspaceId])
 }
 
 // A reader-uploaded image (cover photos, T-108) — separate from DigitalFile,
@@ -240,6 +254,7 @@ model DigitalFile {
 // object.
 model UploadedImage {
   id           String   @id @default(uuid())
+  workspaceId  String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId       String
   user         User     @relation(fields: [userId], references: [id])
   storageKey   String // S3 object key under the public covers/ prefix
@@ -250,12 +265,13 @@ model UploadedImage {
   checksum     String // for dedup / integrity check, scoped per user
   uploadedAt   DateTime @default(now())
 
-  @@index([userId])
+  @@index([workspaceId, userId])
 }
 
 // Cumulative progress/history for a Work — SRS §4 "Reading Journey"
 model ReadingJourney {
   id                  String           @id @default(uuid())
+  workspaceId         String           @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId              String
   user                User             @relation(fields: [userId], references: [id])
   workId              String
@@ -265,35 +281,39 @@ model ReadingJourney {
 
   sessions ReadingSession[]
 
-  @@unique([userId, workId])
+  @@unique([workspaceId, userId, workId])
 }
 
 // The canonical, edition-independent position — SRS §11.2
 model ReadingPosition {
-  id           String   @id @default(uuid())
-  structuralId String? // stable chapter/section id, if known
-  chapterLabel String? // human-readable, e.g. "Chapter 10"
-  textAnchor   String? // n-gram fingerprint reference (SRS §11.6)
-  pageNumber   Int? // fallback only
-  confidence   Float? // 0.0-1.0, per SRS §11.8
-  updatedAt    DateTime @updatedAt
+  id                String   @id @default(uuid())
+  workspaceId       String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  structuralId      String? // stable chapter/section id, if known
+  chapterLabel      String? // human-readable, e.g. "Chapter 10"
+  textAnchor        String? // n-gram fingerprint reference (SRS §11.6)
+  pageNumber        Int? // fallback only
+  confidence        Float? // 0.0-1.0, per SRS §11.8
+  updatedAt         DateTime @updatedAt
   // The X-Device-Id that last moved this position (Phase 9, T-066) —
   // what tells an offline device's late upload apart from its own
   // earlier progress when detecting conflicts (T-070).
   updatedByDeviceId String?
 
   journey ReadingJourney?
+
+  @@index([workspaceId])
 }
 
 // SRS §12 — full session lifecycle
 model ReadingSession {
-  id        String         @id @default(uuid())
-  userId    String
-  user      User           @relation(fields: [userId], references: [id])
-  journeyId String
-  journey   ReadingJourney @relation(fields: [journeyId], references: [id])
-  copyId    String
-  copy      Copy           @relation(fields: [copyId], references: [id])
+  id          String         @id @default(uuid())
+  workspaceId String         @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User           @relation(fields: [userId], references: [id])
+  journeyId   String
+  journey     ReadingJourney @relation(fields: [journeyId], references: [id])
+  copyId      String
+  copy        Copy           @relation(fields: [copyId], references: [id])
 
   status          SessionStatus @default(ACTIVE)
   medium          EditionFormat // PHYSICAL | EPUB | PDF, denormalised from Copy.edition for fast queries
@@ -313,7 +333,7 @@ model ReadingSession {
   annotations Annotation[]
   notes       Note[]
 
-  @@index([userId, startTime])
+  @@index([workspaceId, userId, startTime])
 }
 
 enum SessionStatus {
@@ -329,13 +349,14 @@ enum SessionStatus {
 // standalone Note (see below) — always anchored to a text selection
 // inside one specific copy.
 model Annotation {
-  id        String          @id @default(uuid())
-  userId    String
-  user      User            @relation(fields: [userId], references: [id])
-  copyId    String
-  copy      Copy            @relation(fields: [copyId], references: [id])
-  sessionId String?
-  session   ReadingSession? @relation(fields: [sessionId], references: [id])
+  id          String          @id @default(uuid())
+  workspaceId String          @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User            @relation(fields: [userId], references: [id])
+  copyId      String
+  copy        Copy            @relation(fields: [copyId], references: [id])
+  sessionId   String?
+  session     ReadingSession? @relation(fields: [sessionId], references: [id])
 
   kind     AnnotationKind
   position String // structuralId/CFI/page — format depends on medium, same convention as ReadingSession.startPosition
@@ -347,7 +368,7 @@ model Annotation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId, copyId])
+  @@index([workspaceId, userId, copyId])
   @@index([sessionId])
 }
 
@@ -362,15 +383,16 @@ enum AnnotationKind {
 // workId is always set (even a SESSION-scoped note is about a work),
 // so "my notes on this book" works regardless of edition.
 model Note {
-  id        String          @id @default(uuid())
-  userId    String
-  user      User            @relation(fields: [userId], references: [id])
-  workId    String
-  work      Work            @relation(fields: [workId], references: [id])
-  copyId    String? // set for CHAPTER/SECTION/PAGE/PASSAGE (edition-specific anchors); null for BOOK/SESSION
-  copy      Copy?           @relation(fields: [copyId], references: [id])
-  sessionId String?
-  session   ReadingSession? @relation(fields: [sessionId], references: [id])
+  id          String          @id @default(uuid())
+  workspaceId String          @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User            @relation(fields: [userId], references: [id])
+  workId      String
+  work        Work            @relation(fields: [workId], references: [id])
+  copyId      String? // set for CHAPTER/SECTION/PAGE/PASSAGE (edition-specific anchors); null for BOOK/SESSION
+  copy        Copy?           @relation(fields: [copyId], references: [id])
+  sessionId   String?
+  session     ReadingSession? @relation(fields: [sessionId], references: [id])
 
   scope    NoteScope
   position String? // null for BOOK/SESSION scope; structuralId/page for the others
@@ -379,7 +401,7 @@ model Note {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId, workId])
+  @@index([workspaceId, userId, workId])
   @@index([sessionId])
 }
 
@@ -394,16 +416,17 @@ enum NoteScope {
 
 // SRS §15 — Shelves/collections
 model Shelf {
-  id     String @id @default(uuid())
-  userId String
-  user   User   @relation(fields: [userId], references: [id])
-  name   String
+  id          String   @id @default(uuid())
+  workspaceId String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  name        String
   // When it was made, so a new shelf goes at the bottom of the bookcase (R15-19).
-  createdAt DateTime @default(now())
+  createdAt   DateTime @default(now())
 
   works ShelfWork[]
 
-  @@unique([userId, name])
+  @@unique([workspaceId, userId, name])
 }
 
 // At most one shelf per UserWork (SRS §15.2, Phase 14, T-115) —
@@ -412,13 +435,15 @@ model Shelf {
 // shelves at once; moving a book now deletes its prior row and inserts the
 // new one in the same transaction instead of adding alongside it.
 model ShelfWork {
-  shelfId    String
-  userWorkId String
-  shelf      Shelf    @relation(fields: [shelfId], references: [id])
-  userWork   UserWork @relation(fields: [userWorkId], references: [id])
+  shelfId     String
+  workspaceId String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userWorkId  String
+  shelf       Shelf    @relation(fields: [shelfId], references: [id])
+  userWork    UserWork @relation(fields: [userWorkId], references: [id])
 
   @@id([shelfId, userWorkId])
   @@unique([userWorkId])
+  @@index([workspaceId])
 }
 
 // A reader's custom drag-reorder of one shelf view, so it follows the
@@ -428,14 +453,15 @@ model ShelfWork {
 // "shelf:<uuid>") — not every key maps to a real Shelf row, since the
 // status-based views are computed client-side, not stored entities.
 model ShelfArrangement {
-  id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  tabKey    String
-  workIds   String[]
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(uuid())
+  workspaceId String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  tabKey      String
+  workIds     String[]
+  updatedAt   DateTime @updatedAt
 
-  @@unique([userId, tabKey])
+  @@unique([workspaceId, userId, tabKey])
 }
 
 // SRS §17 — one of a user's playlists (Phase 8, T-059). Only a link to
@@ -443,18 +469,19 @@ model ShelfArrangement {
 // (§17.6). The embed URL is derived from `url` by the T-058 parser, not
 // stored, so a parser fix applies to every existing row.
 model Soundtrack {
-  id        String             @id @default(uuid())
-  userId    String
-  user      User               @relation(fields: [userId], references: [id])
-  name      String
-  url       String
-  provider  SoundtrackProvider
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  id          String             @id @default(uuid())
+  workspaceId String             @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User               @relation(fields: [userId], references: [id])
+  name        String
+  url         String
+  provider    SoundtrackProvider
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 
   mappings SoundtrackMapping[]
 
-  @@index([userId])
+  @@index([workspaceId, userId])
 }
 
 enum SoundtrackProvider {
@@ -471,6 +498,7 @@ enum SoundtrackProvider {
 // WORK/SHELF rows that point at what they remove.
 model SoundtrackMapping {
   id           String               @id @default(uuid())
+  workspaceId  String               @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId       String
   user         User                 @relation(fields: [userId], references: [id])
   soundtrackId String
@@ -479,7 +507,7 @@ model SoundtrackMapping {
   targetKey    String
   createdAt    DateTime             @default(now())
 
-  @@unique([userId, targetType, targetKey])
+  @@unique([workspaceId, userId, targetType, targetKey])
   @@index([soundtrackId])
 }
 
@@ -494,16 +522,17 @@ enum SoundtrackTargetType {
 // SRS §21 — a browser/device the user reads on (Phase 9, T-066).
 // `deviceId` is generated once by the client and sent as X-Device-Id.
 model DeviceSession {
-  id         String    @id @default(uuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id])
-  deviceId   String
-  label      String
-  lastSeenAt DateTime  @default(now())
-  lastSyncAt DateTime?
-  createdAt  DateTime  @default(now())
+  id          String    @id @default(uuid())
+  workspaceId String    @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  deviceId    String
+  label       String
+  lastSeenAt  DateTime  @default(now())
+  lastSyncAt  DateTime?
+  createdAt   DateTime  @default(now())
 
-  @@unique([userId, deviceId])
+  @@unique([workspaceId, userId, deviceId])
 }
 
 // One replayed offline write (T-069). `clientEventId` makes replay
@@ -511,6 +540,7 @@ model DeviceSession {
 // conflicts the reader resolves (T-070) — `detail` holds both sides.
 model SyncEvent {
   id              String                  @id @default(uuid())
+  workspaceId     String                  @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId          String
   user            User                    @relation(fields: [userId], references: [id])
   deviceId        String
@@ -524,8 +554,8 @@ model SyncEvent {
   resolvedAt      DateTime?
   resolution      SyncConflictResolution?
 
-  @@unique([userId, clientEventId])
-  @@index([userId, status])
+  @@unique([workspaceId, userId, clientEventId])
+  @@index([workspaceId, userId, status])
 }
 
 enum SyncEventType {
@@ -557,16 +587,17 @@ enum SyncConflictResolution {
 // per-browser localStorage before). Anchored to the reader's copy, like
 // Annotation.
 model Bookmark {
-  id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  copyId    String
-  copy      Copy     @relation(fields: [copyId], references: [id])
-  position  String
-  label     String
-  createdAt DateTime @default(now())
+  id          String   @id @default(uuid())
+  workspaceId String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  copyId      String
+  copy        Copy     @relation(fields: [copyId], references: [id])
+  position    String
+  label       String
+  createdAt   DateTime @default(now())
 
-  @@index([userId, copyId])
+  @@index([workspaceId, userId, copyId])
 }
 
 // SRS §21.2 "last-write-wins for simple preferences" (T-068).
@@ -574,25 +605,29 @@ model Bookmark {
 // offline edit replayed late can't overwrite a newer one.
 model UserPreference {
   userId            String
+  workspaceId       String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   user              User     @relation(fields: [userId], references: [id])
   key               String
   value             Json
   updatedAt         DateTime
   updatedByDeviceId String?
 
-  @@id([userId, key])
+  @@id([workspaceId, userId, key])
 }
 
 // SRS §20.4 / §38.5 — what the user has agreed to (Phase 10, T-078). Both
 // consents are off until the user turns them on; see docs/AI_DATA_POLICY.md.
 model AiConsent {
-  userId         String   @id
+  userId         String
+  workspaceId    String   @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   user           User     @relation(fields: [userId], references: [id])
   semanticSearch Boolean  @default(false) // local embeddings, nothing leaves Bunko
   generative     Boolean  @default(false) // excerpts sent to NVIDIA NIM
   translation    Boolean  @default(false) // chapter text sent to NVIDIA NIM (Phase 11)
   policyVersion  String
   updatedAt      DateTime @updatedAt
+
+  @@id([workspaceId, userId])
 }
 
 // One embedded excerpt of a user's own content (T-080). Written only by
@@ -600,6 +635,7 @@ model AiConsent {
 // API only ever deletes from it, when consent is revoked.
 model AiEmbedding {
   id          String                     @id @default(uuid())
+  workspaceId String                     @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId      String
   user        User                       @relation(fields: [userId], references: [id])
   sourceType  AiSourceType
@@ -610,8 +646,8 @@ model AiEmbedding {
   embedding   Unsupported("vector(384)")
   updatedAt   DateTime                   @default(now())
 
-  @@unique([sourceType, sourceId])
-  @@index([userId])
+  @@unique([workspaceId, sourceType, sourceId])
+  @@index([workspaceId, userId])
 }
 
 enum AiSourceType {
@@ -626,6 +662,7 @@ enum AiSourceType {
 // a re-extracted chapter shows the translation as stale.
 model ChapterTranslation {
   id             String            @id @default(uuid())
+  workspaceId    String            @default(dbgenerated("(NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid")) @map("workspace_id") @db.Uuid
   userId         String
   user           User              @relation(fields: [userId], references: [id])
   editionId      String
@@ -643,8 +680,8 @@ model ChapterTranslation {
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  @@unique([userId, editionId, structuralId, targetLanguage])
-  @@index([userId, editionId])
+  @@unique([workspaceId, userId, editionId, structuralId, targetLanguage])
+  @@index([workspaceId, userId, editionId])
 }
 
 enum TranslationStatus {

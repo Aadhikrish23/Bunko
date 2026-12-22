@@ -1,31 +1,18 @@
 import type { NextFunction, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
-import { env } from '../config/env';
-import { AppError } from '../lib/app-error';
+import { platform } from '../platform';
+import { scope } from '../platform/scope';
 
-interface AccessTokenPayload {
-  sub: string;
-  email: string;
-}
-
-// Verifies the JWT and sets req.user (CODING_STANDARDS.md §6). Applied
-// explicitly on every route that needs it — there is no framework-level
-// global guard, so a missing authMiddleware on a route is the single
-// most important thing a reviewer checks (§6).
+// Identifies the caller, sets req.user (CODING_STANDARDS.md §6) and runs the rest of the request in their
+// workspace. Applied explicitly on every route that needs it — there is no framework-level global guard, so a
+// missing authMiddleware on a route is the single most important thing a reviewer checks (§6).
 export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
-  const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) {
-    next(new AppError('UNAUTHENTICATED', 'Missing or malformed Authorization header'));
+  let caller;
+  try {
+    caller = platform().authenticate(req);
+  } catch (err) {
+    next(err);
     return;
   }
-
-  const token = header.slice('Bearer '.length);
-
-  try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload;
-    req.user = { id: payload.sub, email: payload.email };
-    next();
-  } catch {
-    next(new AppError('UNAUTHENTICATED', 'Invalid or expired access token'));
-  }
+  req.user = { id: caller.userId, email: caller.email };
+  scope.run({ userId: caller.userId, workspaceId: caller.workspaceId }, next);
 }

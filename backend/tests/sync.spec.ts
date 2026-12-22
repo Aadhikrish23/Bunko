@@ -32,7 +32,7 @@ async function sync(authedRequest: APIRequestContext, deviceId: string, events: 
 
 async function canonicalPosition(userId: string, workId: string) {
   const journey = await prisma.readingJourney.findUnique({
-    where: { userId_workId: { userId, workId } },
+    where: { workspaceId_userId_workId: { workspaceId: userId, userId, workId } },
     include: { canonicalPosition: true },
   });
   return journey?.canonicalPosition ?? null;

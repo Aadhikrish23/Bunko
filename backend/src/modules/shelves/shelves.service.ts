@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../lib/app-error';
 import type { AssignWorkInput, CreateShelfInput, SaveArrangementInput } from './shelves.schema';
+import { workspaceOf } from '../../platform/scope';
 
 export interface ShelfDto {
   id: string;
@@ -69,7 +70,7 @@ export async function assignWorkToShelf(userId: string, shelfId: string, input: 
   await requireOwnShelf(userId, shelfId);
 
   const userWork = await prisma.userWork.findUnique({
-    where: { userId_workId: { userId, workId: input.workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: input.workId } },
   });
   if (!userWork) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
@@ -92,18 +93,18 @@ export async function assignWorkToShelf(userId: string, shelfId: string, input: 
   if (existing) {
     await prisma.$transaction([
       prisma.shelfWork.delete({ where: { shelfId_userWorkId: { shelfId: existing.shelfId, userWorkId: userWork.id } } }),
-      prisma.shelfWork.create({ data: { shelfId, userWorkId: userWork.id } }),
+      prisma.shelfWork.create({ data: { workspaceId: workspaceOf(userId), shelfId, userWorkId: userWork.id } }),
     ]);
     return;
   }
 
-  await prisma.shelfWork.create({ data: { shelfId, userWorkId: userWork.id } });
+  await prisma.shelfWork.create({ data: { workspaceId: workspaceOf(userId), shelfId, userWorkId: userWork.id } });
 }
 
 export async function removeWorkFromShelf(userId: string, shelfId: string, workId: string): Promise<void> {
   await requireOwnShelf(userId, shelfId);
 
-  const userWork = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } } });
+  const userWork = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!userWork) {
     return; // nothing to remove — a no-op is the safe idempotent outcome here
   }
@@ -126,7 +127,7 @@ async function assertTabKeyAccessible(userId: string, tabKey: string): Promise<v
 
 export async function getShelfArrangement(userId: string, tabKey: string): Promise<ArrangementDto> {
   await assertTabKeyAccessible(userId, tabKey);
-  const arrangement = await prisma.shelfArrangement.findUnique({ where: { userId_tabKey: { userId, tabKey } } });
+  const arrangement = await prisma.shelfArrangement.findUnique({ where: { workspaceId_userId_tabKey: { workspaceId: workspaceOf(userId), userId, tabKey } } });
   return { tabKey, workIds: arrangement?.workIds ?? [] };
 }
 
@@ -137,7 +138,7 @@ export async function saveShelfArrangement(
 ): Promise<ArrangementDto> {
   await assertTabKeyAccessible(userId, tabKey);
   await prisma.shelfArrangement.upsert({
-    where: { userId_tabKey: { userId, tabKey } },
+    where: { workspaceId_userId_tabKey: { workspaceId: workspaceOf(userId), userId, tabKey } },
     create: { userId, tabKey, workIds: input.workIds },
     update: { workIds: input.workIds },
   });

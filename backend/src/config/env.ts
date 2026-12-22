@@ -1,14 +1,8 @@
-import path from 'path';
-import dotenv from 'dotenv';
 import { z } from 'zod';
 
-// The single .env file lives at the repo root (README "Getting Started"),
-// not inside backend/ — resolve it explicitly so this works regardless of
-// the process's cwd. Silently no-ops if the file is absent (e.g. in CI,
-// where these vars are already set directly in the job environment).
-dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
-
-const envSchema = z.object({
+// The settings Bunko runs on. Nothing is read from the process here: the standalone server fills them from its
+// environment (standalone/bootstrap.ts) and the Hina module from the config Hina gives it.
+export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().min(1),
@@ -56,4 +50,17 @@ const envSchema = z.object({
   NVIDIA_IMAGE_MODEL: z.string().default(''),
 });
 
-export const env = envSchema.parse(process.env);
+export type Env = z.infer<typeof envSchema>;
+
+let current: Partial<Env> | null = null;
+
+export function setEnv(values: Partial<Env>): void {
+  current = values;
+}
+
+export const env = new Proxy({} as Env, {
+  get(_target, property) {
+    if (!current) throw new Error(`Setting ${String(property)} was read before Bunko was configured`);
+    return current[property as keyof Env];
+  },
+});

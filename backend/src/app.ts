@@ -1,3 +1,5 @@
+// Reads the environment and wires up the standalone services; must come before anything that uses them.
+import './standalone/bootstrap';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';

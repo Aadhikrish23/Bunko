@@ -1,10 +1,10 @@
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { prisma } from '../../config/prisma';
-import { publicUrlFor, s3Client, S3_BUCKET } from '../../config/s3';
 import { AppError } from '../../lib/app-error';
 import { logger } from '../../lib/logger';
+import { platform } from '../../platform';
+import { workspaceOf } from '../../platform/scope';
 import { PUBLIC_PREFIX } from '../images/images.service';
 import { generateSpineArt } from '../images/spine-art-client';
 import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata, usableSynopsis } from '../metadata/metadata.service';
@@ -82,7 +82,7 @@ function userWorkInclude(userId: string) {
     work: {
       include: {
         authors: { include: { author: true } },
-        editions: { include: { copies: { where: { userId } } } },
+        editions: { where: { workspaceId: workspaceOf(userId) }, include: { copies: { where: { userId } } } },
         series: true,
       },
     },
@@ -141,7 +141,8 @@ function toWorkDto(
 // telling the frontend whether to link to it or offer to add it.
 async function getSeriesSiblings(seriesId: string, currentWorkId: string, userId: string): Promise<SeriesSiblingDto[]> {
   const siblings = await prisma.work.findMany({
-    where: { seriesId, id: { not: currentWorkId } },
+    // Catalogue books and the reader's own; never a book another reader typed in by hand.
+    where: { seriesId, id: { not: currentWorkId }, OR: [{ externalSource: { not: null } }, { users: { some: { userId } } }] },
     select: { id: true, title: true, coverImageUrl: true },
     // Reading order: by first publication, books with no year after, then by title.
     orderBy: [{ firstPublishYear: { sort: 'asc', nulls: 'last' } }, { title: 'asc' }],
@@ -248,11 +249,11 @@ async function syncRelatedSeriesWorks(
 async function getUserWorkOrThrow(userId: string, workId: string): Promise<WorkSummaryDto> {
   const [userWork, journey, review] = await Promise.all([
     prisma.userWork.findUnique({
-      where: { userId_workId: { userId, workId } },
+      where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
       include: userWorkInclude(userId),
     }),
-    prisma.readingJourney.findUnique({ where: { userId_workId: { userId, workId } }, select: { id: true } }),
-    prisma.review.findUnique({ where: { userId_workId: { userId, workId } }, select: { rating: true } }),
+    prisma.readingJourney.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } }, select: { id: true } }),
+    prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } }, select: { rating: true } }),
   ]);
   if (!userWork) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
@@ -401,13 +402,13 @@ function fillSpineArtInBackground(workId: string, title: string, authors: string
     if (!result) return;
 
     const storageKey = `${PUBLIC_PREFIX}/generated/${randomUUID()}.jpg`;
-    await s3Client.send(new PutObjectCommand({ Bucket: S3_BUCKET, Key: storageKey, Body: result.image, ContentType: 'image/jpeg' }));
+    await platform().files.put(storageKey, result.image, 'image/jpeg');
 
     // Only fills a spine image that is still missing -- an upload or an
     // earlier generation (another request racing this one) wins.
     await prisma.work.updateMany({
       where: { id: workId, spineImageUrl: null },
-      data: { spineImageUrl: publicUrlFor(storageKey) },
+      data: { spineImageUrl: platform().files.publicUrl(storageKey) },
     });
   })().catch((err) => logger.warn({ err, workId }, 'Spine art generation failed'));
 }
@@ -422,7 +423,7 @@ export async function createWork(
       throw new AppError('NOT_FOUND', 'Work not found');
     }
     const existingMembership = await prisma.userWork.findUnique({
-      where: { userId_workId: { userId, workId: existingWork.id } },
+      where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: existingWork.id } },
     });
     if (!existingMembership) {
       await prisma.userWork.create({ data: { userId, workId: existingWork.id } });
@@ -545,12 +546,12 @@ export async function createWork(
   }
 
   const existingMembership = await prisma.userWork.findUnique({
-    where: { userId_workId: { userId, workId: work.id } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: work.id } },
   });
   if (!existingMembership) {
     await prisma.userWork.create({ data: { userId, workId: work.id, ...ownPhotos } });
   } else if (Object.keys(ownPhotos).length > 0) {
-    await prisma.userWork.update({ where: { userId_workId: { userId, workId: work.id } }, data: ownPhotos });
+    await prisma.userWork.update({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: work.id } }, data: ownPhotos });
   }
   const numbering = {
     ...(input.seriesPosition ? { seriesPosition: input.seriesPosition } : {}),
@@ -653,7 +654,7 @@ export async function getWork(userId: string, workId: string): Promise<WorkSumma
 }
 
 export async function updateWork(userId: string, workId: string, input: UpdateWorkInput): Promise<WorkSummaryDto> {
-  const existing = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } } });
+  const existing = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!existing) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
   }
@@ -671,7 +672,7 @@ export async function updateWork(userId: string, workId: string, input: UpdateWo
     const finishedAt =
       status !== 'FINISHED' ? null : input.finishedAt !== undefined ? input.finishedAt : statusChanged ? new Date() : existing.finishedAt;
     await prisma.userWork.update({
-      where: { userId_workId: { userId, workId } },
+      where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
       data: { status, finishedAt },
     });
   }
@@ -680,13 +681,13 @@ export async function updateWork(userId: string, workId: string, input: UpdateWo
   const { coverImageUrl, spineImageUrl, backImageUrl } = input;
   if (coverImageUrl !== undefined || spineImageUrl !== undefined || backImageUrl !== undefined) {
     await prisma.userWork.update({
-      where: { userId_workId: { userId, workId } },
+      where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
       data: { coverImageUrl, spineImageUrl, backImageUrl },
     });
   }
   if (input.details) {
     await prisma.userWork.update({
-      where: { userId_workId: { userId, workId } },
+      where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
       data: { details: patchDetails(existing.details, input.details) as Prisma.InputJsonObject },
     });
   }
@@ -702,7 +703,7 @@ export async function markReadingIfWanted(userId: string, workId: string): Promi
 }
 
 export async function deleteWork(userId: string, workId: string): Promise<void> {
-  const existing = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } } });
+  const existing = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!existing) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
   }
@@ -713,5 +714,5 @@ export async function deleteWork(userId: string, workId: string): Promise<void> 
   await prisma.shelfWork.deleteMany({ where: { userWorkId: existing.id } });
   // A book soundtrack is library configuration, not reading history.
   await prisma.soundtrackMapping.deleteMany({ where: { userId, targetType: 'WORK', targetKey: workId } });
-  await prisma.userWork.delete({ where: { userId_workId: { userId, workId } } });
+  await prisma.userWork.delete({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
 }
