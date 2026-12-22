@@ -62,6 +62,7 @@ export const updateWorkSchema = z
     // Null clears it back to automatic (metadata lookup / generation).
     coverImageUrl: z.string().url().nullable().optional(),
     spineImageUrl: z.string().url().nullable().optional(),
+    backImageUrl: z.string().url().nullable().optional(),
   })
   .strict();
 

@@ -29,6 +29,7 @@ interface BookState {
   review: { rating: number | null; body: string | null; isFavourite: boolean; rereadIntention: boolean } | null;
   shelfIds: string[];
   noteIds: string[];
+  photos: { coverImageUrl: string | null; spineImageUrl: string | null; backImageUrl: string | null };
 }
 
 export interface Snapshot {
@@ -57,6 +58,7 @@ async function bookState(userId: string, workId: string): Promise<BookState | un
     status: uw.status as ReadingStatus,
     addedAt: uw.addedAt,
     finishedAt: uw.finishedAt,
+    photos: { coverImageUrl: uw.coverImageUrl, spineImageUrl: uw.spineImageUrl, backImageUrl: uw.backImageUrl },
     review: review ? { rating: review.rating, body: review.body, isFavourite: review.isFavourite, rereadIntention: review.rereadIntention } : null,
     shelfIds: uw.shelves.map((s) => s.shelfId),
     noteIds: notes.map((n) => n.id),
@@ -153,7 +155,7 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
     if (!now) {
       // Removed by that change: back into the library, as it was.
       await prisma.userWork.create({
-        data: { userId, workId: before.workId, status: before.status, addedAt: before.addedAt, finishedAt: before.finishedAt },
+        data: { userId, workId: before.workId, status: before.status, addedAt: before.addedAt, finishedAt: before.finishedAt, ...before.photos },
       });
       for (const shelfId of before.shelfIds) await assignWorkToShelf(userId, shelfId, { workId: before.workId }).catch(() => undefined);
       done.push(`put ${before.title} back in your library`);

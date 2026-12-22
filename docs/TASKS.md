@@ -1365,6 +1365,14 @@ Depends on: T-132
 
 - [ ] Run the next round; every module must score at least 8
 
+### T-134 — 3D shelf and book photos
+Spec: `docs/superpowers/specs/2026-12-22-3d-shelf-and-book-photos-design.md`
+
+- [x] Reader photos (front, spine, back) stored per reader
+- [ ] Spine and back processing
+- [ ] Four-corner photo editor
+- [ ] 3D books on the shelf
+
 ---
 
 ## Ticket Count Summary

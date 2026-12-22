@@ -135,6 +135,11 @@ model UserWork {
   // When the status last became FINISHED (SRS §18.2 completion date); null otherwise.
   finishedAt DateTime?
 
+  // This reader's own photos of the book; null shows the shared art on Work.
+  coverImageUrl String?
+  spineImageUrl String?
+  backImageUrl  String?
+
   shelves ShelfWork[]
 
   @@unique([userId, workId])

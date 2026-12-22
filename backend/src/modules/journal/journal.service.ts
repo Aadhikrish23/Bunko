@@ -82,6 +82,14 @@ export async function listJournal(
 
   const sessionIds = rows.map((row) => row.id);
   const digitalEditions = [...new Set(rows.filter((r) => r.copy.edition.format !== 'PHYSICAL').map((r) => r.copy.edition.id))];
+  const ownCovers = new Map(
+    (
+      await prisma.userWork.findMany({
+        where: { userId, workId: { in: rows.map((r) => r.copy.edition.workId) }, coverImageUrl: { not: null } },
+        select: { workId: true, coverImageUrl: true },
+      })
+    ).map((uw) => [uw.workId, uw.coverImageUrl]),
+  );
   const [annotationRows, noteRows, labels] = await Promise.all([
     sessionIds.length
       ? prisma.annotation.findMany({ where: { userId, sessionId: { in: sessionIds } } })
@@ -100,7 +108,7 @@ export async function listJournal(
     book: {
       workId: row.copy.edition.workId,
       title: row.copy.edition.work.title,
-      coverImageUrl: row.copy.edition.work.coverImageUrl,
+      coverImageUrl: ownCovers.get(row.copy.edition.workId) ?? row.copy.edition.work.coverImageUrl,
       format,
     },
     startLabel: positionLabel(row.startPosition, format, units),
