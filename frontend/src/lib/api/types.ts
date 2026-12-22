@@ -57,6 +57,8 @@ export interface Work {
   status: ReadingStatus;
   /** When it was marked Finished; null otherwise. */
   finishedAt: string | null;
+  /** Finish dates from before the book was started again. */
+  earlierFinishes?: string[];
   editions: EditionSummary[];
   journeyId: string | null;
   genres: string[];

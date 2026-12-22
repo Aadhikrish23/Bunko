@@ -1,4 +1,7 @@
+import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { prisma } from '../../config/prisma';
+import { S3_BUCKET, s3Client } from '../../config/s3';
+import { logger } from '../../lib/logger';
 import { AppError } from '../../lib/app-error';
 import type { CreateCopyInput, CreateEditionInput } from './editions.schema';
 
@@ -63,4 +66,44 @@ export async function createCopy(userId: string, input: CreateCopyInput): Promis
   });
 
   return { id: copy.id, editionId: copy.editionId, digitalFileId: copy.digitalFileId };
+}
+
+/**
+ * Removes an edition the reader added: their copies and files of it. One that carries reading history, notes or
+ * highlights stays, since that record is theirs to keep (SRS §6.4).
+ */
+export async function deleteEdition(userId: string, editionId: string): Promise<void> {
+  const edition = await prisma.edition.findUnique({
+    where: { id: editionId },
+    include: { copies: { include: { digitalFile: true } }, work: { include: { users: { where: { userId } } } } },
+  });
+  const mine = edition?.copies.filter((copy) => copy.userId === userId) ?? [];
+  if (!edition || edition.work.users.length === 0 || (mine.length === 0 && edition.copies.length > 0)) {
+    throw new AppError('NOT_FOUND', 'Edition not found in your library');
+  }
+  const copyIds = mine.map((copy) => copy.id);
+  const inUse = { where: { copyId: { in: copyIds } } };
+  const history = await Promise.all([
+    prisma.readingSession.count(inUse),
+    prisma.note.count(inUse),
+    prisma.annotation.count(inUse),
+    prisma.bookmark.count(inUse),
+  ]);
+  if (history.some((n) => n > 0)) {
+    throw new AppError('CONFLICT', 'This edition has your reading history, notes or highlights, so it is kept.');
+  }
+  const files = mine.flatMap((copy) => (copy.digitalFile ? [copy.digitalFile] : []));
+  await prisma.$transaction(async (tx) => {
+    await tx.copy.deleteMany({ where: { id: { in: copyIds } } });
+    await tx.digitalFile.deleteMany({ where: { id: { in: files.map((file) => file.id) } } });
+    await tx.chapterTranslation.deleteMany({ where: { userId, editionId } });
+    if (edition.copies.length === mine.length && (await tx.chapterTranslation.count({ where: { editionId } })) === 0) {
+      await tx.edition.delete({ where: { id: editionId } });
+    }
+  });
+  for (const file of files) {
+    await s3Client
+      .send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: file.storageKey }))
+      .catch((err) => logger.warn({ err }, 'A removed edition left its file in storage'));
+  }
 }

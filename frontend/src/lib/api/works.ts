@@ -154,3 +154,11 @@ export function useDeleteWork() {
     },
   });
 }
+
+export function useDeleteEdition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (editionId: string) => api.delete(`/editions/${editionId}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['works'] }),
+  });
+}

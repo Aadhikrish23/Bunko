@@ -9,7 +9,7 @@ import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Modal } from '../../components/ui/Modal';
 import { PageSpinner } from '../../components/ui/Spinner';
 import type { Work } from '../../lib/api/types';
-import { useDeleteWork, useUpdateWorkCover, useUpdateWorkStatus, useWork } from '../../lib/api/works';
+import { useDeleteEdition, useDeleteWork, useUpdateWorkCover, useUpdateWorkStatus, useWork } from '../../lib/api/works';
 import { errorMessage } from '../../lib/error-message';
 import { BookSummaryPanel } from '../ai/BookSummaryPanel';
 import { BookHighlights } from '../notes/BookHighlights';
@@ -100,6 +100,8 @@ export function BookDetailPage() {
   const [isAddEditionOpen, setIsAddEditionOpen] = useState(false);
   const [attachTo, setAttachTo] = useState<{ editionId: string; format: 'EPUB' | 'PDF' } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const deleteEdition = useDeleteEdition();
+  const [removingEdition, setRemovingEdition] = useState<string | null>(null);
   const [logging, setLogging] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [isEditingCover, setIsEditingCover] = useState(false);
@@ -229,6 +231,11 @@ export function BookDetailPage() {
               </label>
             )}
           </div>
+          {(data.earlierFinishes?.length ?? 0) > 0 && (
+            <p className="text-sm text-paper-700">
+              Also finished on {data.earlierFinishes!.map((date) => new Date(date).toLocaleDateString()).join(', ')}
+            </p>
+          )}
 
           <button
             type="button"
@@ -282,6 +289,14 @@ export function BookDetailPage() {
                   <FileText className="h-4 w-4 text-paper-400" />
                   <span className="text-sm font-medium text-paper-800">{FORMAT_LABELS[edition.format]}</span>
                   {edition.publisher && <span className="text-xs text-paper-700">· {edition.publisher}</span>}
+                  <button
+                    type="button"
+                    onClick={() => setRemovingEdition(edition.id)}
+                    className="focus-visible:focus-ring ml-auto rounded p-1.5 text-paper-600 hover:text-ember-600"
+                    aria-label={`Remove this ${FORMAT_LABELS[edition.format]} edition`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
                 {edition.format === 'PHYSICAL' && edition.copyId && (
                   <PhysicalSessionPanel copyId={edition.copyId} workId={data.id} />
@@ -361,6 +376,22 @@ export function BookDetailPage() {
             navigate('/shelves');
           }}
           onClose={() => setConfirmRemove(false)}
+        />
+      )}
+
+      {removingEdition && (
+        <ConfirmDialog
+          title="Remove this edition?"
+          message={deleteEdition.isError ? errorMessage(deleteEdition.error, 'This edition could not be removed.') : 'Its uploaded file is deleted too. An edition with reading history or notes is kept.'}
+          confirmLabel="Remove edition"
+          isConfirming={deleteEdition.isPending}
+          onConfirm={async () => {
+            await deleteEdition.mutateAsync(removingEdition).then(() => setRemovingEdition(null), () => undefined);
+          }}
+          onClose={() => {
+            deleteEdition.reset();
+            setRemovingEdition(null);
+          }}
         />
       )}
 

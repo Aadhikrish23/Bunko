@@ -134,6 +134,8 @@ model UserWork {
   addedAt DateTime      @default(now())
   // When the status last became FINISHED (SRS §18.2 completion date); null otherwise.
   finishedAt DateTime?
+  // Finish dates from before the reader started the book again.
+  earlierFinishes DateTime[] @default([])
 
   // This reader's own photos of the book; null shows the shared art on Work.
   coverImageUrl String?

@@ -29,6 +29,7 @@ export interface WorkSummaryDto {
   status: string;
   // When the reader finished it (SRS §18.2 completion date); null unless Finished.
   finishedAt: Date | null;
+  earlierFinishes: Date[];
   // copyId is the caller's own copy of this edition, if one exists yet
   // (null right after an edition is created but before a copy is
   // attached) — exposed so the frontend can start a session or open the
@@ -82,7 +83,8 @@ function userWorkInclude(userId: string) {
     work: {
       include: {
         authors: { include: { author: true } },
-        editions: { include: { copies: { where: { userId } } } },
+        // Works are shared between readers, editions are not: only this reader's, or ones no one has a copy of yet.
+        editions: { where: { OR: [{ copies: { some: { userId } } }, { copies: { none: {} } }] }, include: { copies: { where: { userId } } } },
         series: true,
       },
     },
@@ -105,6 +107,7 @@ function toWorkDto(
     authors: own.authors ?? userWork.work.authors.map((wa) => wa.author.name),
     status: userWork.status,
     finishedAt: userWork.finishedAt,
+    earlierFinishes: userWork.earlierFinishes,
     editions: userWork.work.editions.map((edition) => ({
       id: edition.id,
       format: edition.format,
@@ -670,9 +673,12 @@ export async function updateWork(userId: string, workId: string, input: UpdateWo
     // other status has no finish date.
     const finishedAt =
       status !== 'FINISHED' ? null : input.finishedAt !== undefined ? input.finishedAt : statusChanged ? new Date() : existing.finishedAt;
+    // Starting a finished book again keeps the earlier date. Within a day it was a mistake being taken back.
+    const rereading =
+      (status === 'READING' || status === 'WANT_TO_READ') && existing.finishedAt && Date.now() - existing.finishedAt.getTime() > 86_400_000;
     await prisma.userWork.update({
       where: { userId_workId: { userId, workId } },
-      data: { status, finishedAt },
+      data: { status, finishedAt, ...(rereading ? { earlierFinishes: { push: existing.finishedAt! } } : {}) },
     });
   }
   // A reader's photos are their own (UserWork), never written to the shared Work row. Null removes

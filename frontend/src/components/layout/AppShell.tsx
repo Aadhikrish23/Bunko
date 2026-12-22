@@ -88,6 +88,15 @@ export function AppShell() {
             </NavLink>,
           ])}
         </nav>
+        {/* On a phone this is the middle tab. */}
+        <button
+          type="button"
+          onClick={() => navigate('/shelves', { state: { add: { candidate: null, manual: false } } })}
+          className="focus-visible:focus-ring hidden shrink-0 items-center gap-1.5 rounded-md bg-moss-600 px-3 py-2 text-sm font-medium text-paper-50 hover:bg-moss-700 md:flex"
+        >
+          <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+          New book
+        </button>
         <button
           type="button"
           onClick={() => setAssistantOpen((v) => !v)}

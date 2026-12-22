@@ -8,11 +8,14 @@ import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
 import type { MetadataCandidate } from '../../lib/api/types';
 import { useCreateWork, type CreateWorkInput } from '../../lib/api/works';
+import { api } from '../../lib/api/client';
+import type { Work } from '../../lib/api/types';
 import type { ReadingStatus } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BarcodeScanner } from './BarcodeScanner';
 import { BookCover } from './BookCover';
+import { findDuplicate } from './duplicates';
 import { CandidateRow } from './CandidateRow';
 import { BookPhotos } from './photos/BookPhotos';
 import { ShelfPicker } from './ShelfPicker';
@@ -74,6 +77,19 @@ export function AddBookDialog({
   const [addAs, setAddAs] = useState<ReadingStatus>('WANT_TO_READ');
   const [shelfId, setShelfId] = useState<string | null>(null);
 
+  // Asked once per title: pressing Add again means "yes, another one".
+  const [warnedFor, setWarnedFor] = useState<string | null>(null);
+  async function isNewToReader(title: string, authors: string[]) {
+    if (warnedFor === title) return true;
+    // A failed check never blocks adding.
+    const owned = await api.getPaginated<Work>('/works', { q: title, page: 1, pageSize: 20 }).catch(() => null);
+    const have = owned && findDuplicate(owned.items, title, authors);
+    if (!have) return true;
+    setWarnedFor(title);
+    setError(`You already have “${have.title}”. Press Add again if you want another.`);
+    return false;
+  }
+
   // Status and shelf are both decided before this single submit (T-119) — createWork sets both
   // at creation server-side, collapsing what used to be this call plus a follow-up
   // PATCH /works/:id and a separate POST /shelves/:shelfId/works into one request.
@@ -107,6 +123,7 @@ export function AddBookDialog({
     try {
       const selectedLangObj = LANGUAGES.find((l) => l.code === selectedLang);
       const readingLang = selectedLangObj && selectedLangObj.code !== 'all' ? selectedLangObj.label : (candidate.language || 'English');
+      if (!(await isNewToReader(candidate.title, candidate.authors))) return;
 
       const work = await createBook({
         title: candidate.title,
@@ -141,6 +158,7 @@ export function AddBookDialog({
     if (!manualTitle.trim()) return;
     setError(null);
     try {
+      if (!(await isNewToReader(manualTitle.trim(), manualAuthor.trim() ? [manualAuthor.trim()] : []))) return;
       const work = await createBook({
         title: manualTitle.trim(),
         authors: manualAuthor.trim() ? [manualAuthor.trim()] : [],

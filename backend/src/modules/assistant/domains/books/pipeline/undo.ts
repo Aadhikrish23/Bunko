@@ -26,6 +26,7 @@ interface BookState {
   status: ReadingStatus;
   addedAt: Date;
   finishedAt: Date | null;
+  earlierFinishes: Date[];
   review: { rating: number | null; body: string | null; isFavourite: boolean; rereadIntention: boolean } | null;
   shelfIds: string[];
   noteIds: string[];
@@ -58,6 +59,7 @@ async function bookState(userId: string, workId: string): Promise<BookState | un
     status: uw.status as ReadingStatus,
     addedAt: uw.addedAt,
     finishedAt: uw.finishedAt,
+    earlierFinishes: uw.earlierFinishes,
     photos: { coverImageUrl: uw.coverImageUrl, spineImageUrl: uw.spineImageUrl, backImageUrl: uw.backImageUrl },
     review: review ? { rating: review.rating, body: review.body, isFavourite: review.isFavourite, rereadIntention: review.rereadIntention } : null,
     shelfIds: uw.shelves.map((s) => s.shelfId),
@@ -155,7 +157,7 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
     if (!now) {
       // Removed by that change: back into the library, as it was.
       await prisma.userWork.create({
-        data: { userId, workId: before.workId, status: before.status, addedAt: before.addedAt, finishedAt: before.finishedAt, ...before.photos },
+        data: { userId, workId: before.workId, status: before.status, addedAt: before.addedAt, finishedAt: before.finishedAt, earlierFinishes: before.earlierFinishes, ...before.photos },
       });
       for (const shelfId of before.shelfIds) await assignWorkToShelf(userId, shelfId, { workId: before.workId }).catch(() => undefined);
       done.push(`put ${before.title} back in your library`);
@@ -166,7 +168,7 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
       // The original finish date, not "now".
       await prisma.userWork.update({
         where: { userId_workId: { userId, workId: before.workId } },
-        data: { finishedAt: before.finishedAt },
+        data: { finishedAt: before.finishedAt, earlierFinishes: before.earlierFinishes },
       });
       done.push(`set ${before.title} back to ${STATUS_LABEL[before.status]}`);
     }

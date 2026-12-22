@@ -256,6 +256,16 @@ paths:
       responses:
         "204": { description: Removed }
 
+  /editions/{editionId}:
+    delete:
+      summary: Remove an edition the reader added, with their copy and file of it
+      parameters:
+        - { name: editionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Removed }
+        "404": { description: Not an edition of theirs }
+        "409": { description: It carries reading history, notes or highlights, so it is kept }
+
   /editions:
     post:
       summary: Add an edition (physical or digital) to a work
