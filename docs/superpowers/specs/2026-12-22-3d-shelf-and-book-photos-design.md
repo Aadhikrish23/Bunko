@@ -46,9 +46,8 @@ there today. Uploaded photos move to `UserWork` (`coverImageUrl`, `spineImageUrl
 all nullable). Reads return the user's photo, else the shared catalogue or generated art. Removing a
 photo returns to the shared art. Catalogue covers and generated spines stay on `Work`.
 
-Migration: an existing upload (`Work.coverImageSource = 'upload'`) on a book only one user has moves
-to that user's row. Uploads on books several users share stay where they are, because the uploader
-cannot be known.
+Migration: every existing uploaded cover or spine moves to the reader who uploaded it, which
+`UploadedImage.userId` records.
 
 ## 3D shelf
 
