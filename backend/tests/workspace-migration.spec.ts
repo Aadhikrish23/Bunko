@@ -47,10 +47,10 @@ test('the workspace backfill gives every row an owner and is safe to run twice',
     }
     await db.query(SEED);
     const owners = async () => ({
-      editions: (await db.query('SELECT id, workspace_id FROM "Edition" ORDER BY id')).rows,
-      copies: (await db.query('SELECT id, "editionId", workspace_id FROM "Copy" ORDER BY id')).rows,
-      files: (await db.query('SELECT id, workspace_id FROM "DigitalFile" ORDER BY id')).rows,
-      positions: (await db.query('SELECT id, workspace_id FROM "ReadingPosition" ORDER BY id')).rows,
+      editions: (await db.query('SELECT id, workspace_id FROM "Edition" ORDER BY id COLLATE "C"')).rows,
+      copies: (await db.query('SELECT id, "editionId", workspace_id FROM "Copy" ORDER BY id COLLATE "C"')).rows,
+      files: (await db.query('SELECT id, workspace_id FROM "DigitalFile" ORDER BY id COLLATE "C"')).rows,
+      positions: (await db.query('SELECT id, workspace_id FROM "ReadingPosition" ORDER BY id COLLATE "C"')).rows,
       strays: (await db.query('SELECT count(*)::int AS n FROM "UserWork" WHERE workspace_id::text <> "userId"')).rows,
     });
 
