@@ -24,7 +24,7 @@ test('a reader adds a spine photo', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Add book' }).click();
   await page.getByRole('button', { name: /view (book )?details/i }).click();
 
-  await page.getByRole('button', { name: 'Book photos' }).click();
+  await page.getByRole('button', { name: 'Change cover' }).click();
   await page.getByLabel('Spine photo file').setInputFiles(await spinePhoto(page));
   const editor = page.getByRole('dialog', { name: 'Straighten the spine' });
   await editor.getByRole('button', { name: 'Top left corner' }).press('Shift+ArrowRight');
@@ -33,7 +33,7 @@ test('a reader adds a spine photo', async ({ page }) => {
 
   await expect(page.getByRole('button', { name: 'Remove spine photo' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Book photos' }).click();
+  await page.getByRole('button', { name: 'Change cover' }).click();
   await expect(page.getByRole('button', { name: 'Remove spine photo' })).toBeVisible();
 });
 

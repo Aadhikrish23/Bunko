@@ -21,11 +21,10 @@ function Toggle({
   onChange: (on: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-paper-200 pt-3 first:border-0 first:pt-0">
-      <div>
-        <p className="text-sm font-medium text-paper-900">{label}</p>
-        <p className="mt-1 text-xs leading-relaxed text-paper-600">{description}</p>
-      </div>
+    // On a phone the switch sits beside the name and the explanation gets the full width.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-paper-200 pt-3 first:border-0 first:pt-0 sm:items-start">
+      <p className="text-sm font-medium text-paper-900">{label}</p>
+      <p className="order-last col-span-2 mt-1 text-xs leading-relaxed text-paper-600 sm:col-span-1">{description}</p>
       <button
         type="button"
         role="switch"
@@ -33,7 +32,7 @@ function Toggle({
         aria-label={label}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className="focus-visible:focus-ring flex min-h-[44px] shrink-0 items-center rounded-full disabled:opacity-50"
+        className="focus-visible:focus-ring flex min-h-[44px] shrink-0 items-center rounded-full disabled:opacity-50 sm:row-span-2"
       >
         <span className={`relative flex h-6 w-11 items-center rounded-full border transition-colors ${checked ? 'border-moss-700 bg-moss-600' : 'border-paper-400 bg-paper-200'}`}>
           <span

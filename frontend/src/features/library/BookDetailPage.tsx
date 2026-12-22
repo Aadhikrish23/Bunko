@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { Modal } from '../../components/ui/Modal';
 import { PageSpinner } from '../../components/ui/Spinner';
 import type { Work } from '../../lib/api/types';
 import { useDeleteWork, useUpdateWorkCover, useUpdateWorkStatus, useWork } from '../../lib/api/works';
@@ -122,11 +123,11 @@ export function BookDetailPage() {
           <BookCover title={data.title} coverImageUrl={data.coverImageUrl} workId={data.id} authors={data.authors} />
           <button
             type="button"
-            onClick={() => setIsEditingCover((v) => !v)}
-            className="focus-visible:focus-ring mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-paper-300 py-1.5 text-xs font-medium text-paper-700 hover:bg-paper-100"
+            onClick={() => setIsEditingCover(true)}
+            className="focus-visible:focus-ring mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-paper-300 py-1.5 text-xs font-medium text-paper-700 hover:bg-paper-100 max-sm:py-3"
           >
             <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-            {isEditingCover ? 'Done' : 'Book photos'}
+            Change cover
           </button>
         </div>
         <div className="flex flex-1 flex-col gap-3 w-full">
@@ -186,16 +187,18 @@ export function BookDetailPage() {
       </div>
 
       {isEditingCover && (
-        <BookPhotos
-          title={data.title}
-          author={data.authors[0]}
-          pageCount={data.pageCount}
-          description={data.description}
-          workId={data.id}
-          urls={{ cover: data.coverImageUrl, spine: data.spineImageUrl, back: data.backImageUrl ?? null }}
-          removable={data.ownPhotos}
-          onChange={(slot, url) => updateCover.mutate({ workId: data.id, [`${slot}ImageUrl`]: url })}
-        />
+        <Modal title="Book photos" onClose={() => setIsEditingCover(false)}>
+          <BookPhotos
+            title={data.title}
+            author={data.authors[0]}
+            pageCount={data.pageCount}
+            description={data.description}
+            workId={data.id}
+            urls={{ cover: data.coverImageUrl, spine: data.spineImageUrl, back: data.backImageUrl ?? null }}
+            removable={data.ownPhotos}
+            onChange={(slot, url) => updateCover.mutate({ workId: data.id, [`${slot}ImageUrl`]: url })}
+          />
+        </Modal>
       )}
 
       <Card className="p-5">

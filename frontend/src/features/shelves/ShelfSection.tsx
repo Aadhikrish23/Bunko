@@ -40,6 +40,8 @@ interface ShelfSectionProps {
   levelWidth: number;
   /** How many boards tall a rack can be on this screen. */
   maxBoards: number;
+  /** The fewest boards a rack is drawn with. */
+  minBoards: number;
   /** Which of this shelf's racks are on the page being shown: from, and up to but not including. */
   from: number;
   to: number;
@@ -75,6 +77,7 @@ export function ShelfSection({
   from,
   to,
   maxBoards,
+  minBoards,
   onRacks,
   sortSignal,
   initialSort,
@@ -172,7 +175,7 @@ export function ShelfSection({
     [rack, groupStarts, viewMode, levelWidth],
   );
   const shown = visibleWorks.length > 0 || (statusFilter === 'all' && lowerQuery === '');
-  const racks = splitIntoRacks(levels, maxBoards);
+  const racks = splitIntoRacks(levels, maxBoards, minBoards);
   const rackCount = shown ? racks.length : 0;
   useLayoutEffect(() => onRacks(tabKey, rackCount), [onRacks, tabKey, rackCount]);
 
@@ -287,6 +290,7 @@ export function ShelfSection({
   // freshly created shelf doesn't vanish the moment it's made).
   if (!shown) return null;
 
+  const firstBoard = (index: number) => (index === 0 ? 0 : index * maxBoards);
   const count = `${visibleWorks.length} ${visibleWorks.length === 1 ? 'book' : 'books'}`;
   return (
     <>
@@ -308,7 +312,7 @@ export function ShelfSection({
             // Dropped on the label, not on a book or a board: still lands on this shelf.
             if (!drag || !isForeignDrag) return;
             e.preventDefault();
-            handleDropEndZone(index * maxBoards + boards.length - 1);
+            handleDropEndZone(firstBoard(index) + boards.length - 1);
           }}
           className={`bookcase bg-wood-frame shelf-settle min-w-0 flex-col ${index >= from && index < to ? 'flex' : 'hidden'} ${
             isDropTarget ? 'ring-2 ring-wood-200/80' : ''
@@ -330,7 +334,7 @@ export function ShelfSection({
                 onClick={onDeleteShelf}
                 title="Delete shelf"
                 aria-label={`Delete ${name} shelf`}
-                className="focus-visible:focus-ring rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream"
+                className="focus-visible:focus-ring rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream max-md:p-2"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -348,7 +352,7 @@ export function ShelfSection({
             onDragOverBook={handleDragOverBook}
             onDragLeaveBook={handleDragLeaveBook}
             onDropBook={handleDropBook}
-            onDropEndZone={() => handleDropEndZone(index * maxBoards + board)}
+            onDropEndZone={() => handleDropEndZone(firstBoard(index) + board)}
             onDragEndBook={() => {
               onDragEndWork();
               setDragOverTarget(null);

@@ -65,7 +65,7 @@ export function SettingsPage() {
       <ReaderCard name={user?.displayName ?? ''} email={user?.email ?? ''} />
 
       <div className="flex min-w-0 flex-col gap-4">
-        <div role="tablist" aria-label="Settings" onKeyDown={onTabKey} className="flex gap-1 overflow-x-auto border-b border-paper-200">
+        <div role="tablist" aria-label="Settings" onKeyDown={onTabKey} className="grid grid-cols-5 border-b border-paper-200 sm:flex sm:gap-1">
           {TABS.map(({ id, label }) => (
             <button
               key={id}
@@ -76,7 +76,7 @@ export function SettingsPage() {
               aria-controls="settings-panel"
               tabIndex={tab === id ? 0 : -1}
               onClick={() => select(id)}
-              className={`focus-visible:focus-ring -mb-px shrink-0 rounded-t-md border-b-2 px-4 py-2.5 text-sm font-medium ${
+              className={`focus-visible:focus-ring -mb-px whitespace-nowrap rounded-t-md border-b-2 py-3 text-[13px] font-medium sm:px-4 sm:py-2.5 sm:text-sm ${
                 tab === id ? 'border-moss-600 text-paper-900' : 'border-transparent text-paper-600 hover:text-paper-900'
               }`}
             >

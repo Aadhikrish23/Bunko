@@ -1487,3 +1487,13 @@ Owner decision, 2026-12-22.
 - [x] ISBN search (Hardcover, Open Library, Google Books)
 - [ ] HTTPS hosting, then install and camera check on a real phone
 
+
+### T-146 — Phone fixes: shelves, settings and book photos
+Owner feedback, 2026-12-22 (tried the installed web app on a phone).
+
+- [x] On a phone the shelves run down one scrolling page, one rack each; wider screens keep side-by-side pages
+- [x] Status filters all on screen; on a phone a book is moved by tapping it and choosing a shelf
+- [x] Settings: compact reader card, all five tabs visible, AI switches and device rows fit
+- [x] Book photos: "Take photo" (rear camera) and "Choose file" for front, spine and back
+- [x] "Change cover" on the book page opens the photo choices in a dialog
+- [ ] Camera check on a real phone

@@ -66,7 +66,7 @@ export function RackName({ name, onRename }: { name: string; onRename?: (name: s
           onClick={() => setDraft(name)}
           title="Rename shelf"
           aria-label={`Rename ${name} shelf`}
-          className="focus-visible:focus-ring shrink-0 rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream"
+          className="focus-visible:focus-ring shrink-0 rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream max-md:p-2"
         >
           <Pencil className="h-3 w-3" />
         </button>

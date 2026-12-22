@@ -63,12 +63,16 @@ test('a book is moved by dragging, and its buttons wait for the keyboard', async
   await expect(shelf.getByRole('button', { name: 'Remove Harbour Lights from this shelf' })).toBeVisible();
 });
 
-test('a shelf with more books than a board holds carries on below, with nothing to scroll', async ({ page }) => {
+test('a shelf with more books than a board holds carries on below, with nothing to scroll sideways', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 700 });
   await registerAndLogIn(page);
   for (let n = 1; n <= 11; n += 1) await addBook(page, `Volume ${n}`);
-  await expect(page.locator('section[aria-label="Unshelved, continued"]').first()).toBeAttached(); // may be on the next page
+  // One rack on a phone: the books carry on to more boards of it, and the page scrolls to them.
+  const shelf = page.getByRole('region', { name: 'Unshelved', exact: true });
+  await expect(shelf.locator('[data-book]')).toHaveCount(11);
+  await expect(page.locator('section[aria-label="Unshelved, continued"]')).toHaveCount(0);
+  expect(await shelf.locator('.bg-shelf-back').count()).toBeGreaterThan(1);
   const scrolls = await page.evaluate(() =>
     [...document.querySelectorAll('.bookcase *')].filter((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX)).length,
   );

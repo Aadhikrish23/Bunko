@@ -1,5 +1,5 @@
-import { ImagePlus, X } from 'lucide-react';
-import { useState } from 'react';
+import { Camera, ImagePlus, X } from 'lucide-react';
+import { useState, type ChangeEvent } from 'react';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
 import { useProcessImage, useUploadImage } from '../../../lib/api/images';
 import { errorMessage } from '../../../lib/error-message';
@@ -17,6 +17,9 @@ const SLOTS: { slot: PhotoSlot; label: string; word: string }[] = [
 ];
 
 const PREVIEW_HEIGHT = 240;
+
+const ACTION =
+  'flex min-h-[56px] w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-paper-300 text-xs font-medium text-paper-800 focus-within:ring-2 focus-within:ring-moss-500 hover:border-moss-400 hover:bg-paper-100';
 
 interface BookPhotosProps {
   title: string;
@@ -40,6 +43,14 @@ export function BookPhotos({ title, author, pageCount, description, workId, urls
   const processImage = useProcessImage();
   const busy = uploadImage.isPending || processImage.isPending;
 
+  function pick(slot: PhotoSlot) {
+    return (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (file) setEditing({ slot, file });
+    };
+  }
+
   async function save(slot: PhotoSlot, file: File) {
     setError(null);
     try {
@@ -55,32 +66,21 @@ export function BookPhotos({ title, author, pageCount, description, workId, urls
 
   return (
     <div className="flex flex-wrap items-start justify-center gap-6 sm:justify-start">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {error && <ErrorBanner message={error} />}
-        <div className="flex items-end gap-4">
-          {SLOTS.map(({ slot, label, word }) => (
-            <div key={slot} className="flex flex-col items-center gap-1">
+        {SLOTS.map(({ slot, label, word }) => (
+          <div key={slot} className="flex items-center gap-4">
+            <div className="flex w-16 shrink-0 justify-center">
               <div className="relative">
-                <label
-                  className={`flex aspect-[2/3] cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-md border border-dashed border-paper-300 text-paper-600 focus-within:ring-2 focus-within:ring-moss-500 hover:border-moss-400 hover:text-moss-700 ${slot === 'spine' ? 'w-10' : 'w-20'}`}
+                <div
+                  className={`flex aspect-[2/3] items-center justify-center overflow-hidden rounded-md border border-dashed border-paper-300 text-paper-600 ${slot === 'spine' ? 'w-7' : 'w-14'}`}
                 >
                   {urls[slot] ? (
                     <img src={urls[slot]!} alt={`${label} photo`} className="h-full w-full object-cover" />
                   ) : (
                     <ImagePlus className="h-4 w-4" aria-hidden="true" />
                   )}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    aria-label={`${label} photo file`}
-                    className="sr-only"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (file) setEditing({ slot, file });
-                    }}
-                  />
-                </label>
+                </div>
                 {urls[slot] && (removable?.includes(slot) ?? true) && (
                   <button
                     type="button"
@@ -92,10 +92,27 @@ export function BookPhotos({ title, author, pageCount, description, workId, urls
                   </button>
                 )}
               </div>
-              <span className="text-xs text-paper-700">{label}</span>
             </div>
-          ))}
-        </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-paper-900">{label}</span>
+              <div className="flex flex-wrap gap-2">
+                {/* Only a touch screen has a camera to point: elsewhere "capture" just opens the files. */}
+                <label className={`${ACTION} hidden [@media(pointer:coarse)]:flex`}>
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  <span aria-hidden="true">Take photo</span>
+                  <span className="sr-only">Take {word} photo</span>
+                  <input type="file" accept="image/*" capture="environment" aria-label={`Take ${word} photo`} className="sr-only" onChange={pick(slot)} />
+                </label>
+                <label className={ACTION}>
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                  <span aria-hidden="true">Choose file</span>
+                  <span className="sr-only">Choose {word} photo</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${label} photo file`} className="sr-only" onChange={pick(slot)} />
+                </label>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="flex flex-col items-center gap-3">

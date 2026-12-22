@@ -13,11 +13,11 @@ export function DevicesList() {
   return (
     <ul className="flex flex-col divide-y divide-paper-200">
       {devices.data.map((device) => (
-        <li key={device.deviceId} className="flex items-center justify-between gap-2 py-2">
+        <li key={device.deviceId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
           <span className="text-sm text-paper-900">
             {device.label}
             {device.current && (
-              <span className="ml-2 rounded-full bg-moss-100 px-2 py-0.5 text-[11px] font-semibold text-moss-700">
+              <span className="ml-2 whitespace-nowrap rounded-full bg-moss-100 px-2 py-0.5 text-[11px] font-semibold text-moss-700">
                 This device
               </span>
             )}

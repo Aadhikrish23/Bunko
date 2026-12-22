@@ -28,3 +28,12 @@ test('a shelf too tall for the screen stands a second rack beside the first', ()
   expect(splitIntoRacks([['a'], ['b'], ['c'], ['d']], 3)).toEqual([[['a'], ['b'], ['c']], [['d'], []]]);
   expect(splitIntoRacks([['a'], ['b']], 1)).toEqual([[['a']], [['b']]]);
 });
+
+test('on a phone a shelf is one rack, however many boards, with no spare board', () => {
+  expect(splitIntoRacks([['a']], Infinity, 1)).toEqual([[['a']]]);
+  expect(splitIntoRacks([['a'], ['b'], ['c'], ['d']], Infinity, 1)).toEqual([[['a'], ['b'], ['c'], ['d']]]);
+});
+
+test('a flowing bookcase is one column of racks as tall as they need to be', () => {
+  expect(bookcaseLayout(800, 200, true)).toEqual({ columns: 1, maxBoards: Infinity, levelWidth: 742 });
+});
