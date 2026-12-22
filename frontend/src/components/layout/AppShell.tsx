@@ -1,3 +1,4 @@
+import { host } from '../../lib/host';
 import { BookOpen, NotebookPen, Plus, Rows3, Settings as SettingsIcon, Sparkles, TrendingUp } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -88,15 +89,17 @@ export function AppShell() {
             </NavLink>,
           ])}
         </nav>
-        <button
-          type="button"
-          onClick={() => setAssistantOpen((v) => !v)}
-          aria-label={assistantOpen ? 'Close the assistant' : 'Open the assistant'}
-          aria-expanded={assistantOpen}
-          className="focus-visible:focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-moss-700 md:hidden"
-        >
-          <Sparkles aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
-        </button>
+        {!host.hosted && (
+          <button
+            type="button"
+            onClick={() => setAssistantOpen((v) => !v)}
+            aria-label={assistantOpen ? 'Close the assistant' : 'Open the assistant'}
+            aria-expanded={assistantOpen}
+            className="focus-visible:focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-moss-700 md:hidden"
+          >
+            <Sparkles aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
+          </button>
+        )}
         <AccountMenu name={user?.displayName ?? ''} email={user?.email ?? ''} onSignOut={requestSignOut} />
       </header>
 
@@ -107,9 +110,11 @@ export function AppShell() {
         </div>
       </main>
 
-      <div className="max-md:hidden">
-        <AssistantLauncher open={assistantOpen} onToggle={() => setAssistantOpen((v) => !v)} />
-      </div>
+      {!host.hosted && (
+        <div className="max-md:hidden">
+          <AssistantLauncher open={assistantOpen} onToggle={() => setAssistantOpen((v) => !v)} />
+        </div>
+      )}
       {assistantOpen && <AssistantDrawer onClose={() => setAssistantOpen(false)} />}
 
       {confirmSignOut && (

@@ -1,3 +1,4 @@
+import { host } from '../../lib/host';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -25,6 +26,9 @@ const TABS = [
   { id: 'data', label: 'Your data' },
 ] as const;
 
+// Inside Hina there is no AI service of Bunko's own and nothing is kept offline.
+const shownTabs = () => TABS.filter(({ id }) => !host.hosted || (id !== 'ai' && id !== 'data'));
+
 const LIST_ROW = 'focus-visible:focus-ring flex items-center justify-between gap-3 px-4 py-3.5 text-sm text-paper-900';
 const LIST_GROUPS = [
   { title: 'Reading', rows: [['#reading', 'How books open'], ['/soundtracks', 'Soundtracks'], ['#ai', 'AI features']] },
@@ -39,7 +43,10 @@ function SettingsList() {
         <h2 className="mb-2 text-sm font-medium text-paper-600">Appearance</h2>
         <ThemePicker />
       </section>
-      {LIST_GROUPS.map((group) => (
+      {LIST_GROUPS.map((group) => ({
+        title: group.title,
+        rows: group.rows.filter(([to]) => !host.hosted || !['/soundtracks', '#ai', '#data'].includes(to)),
+      })).map((group) => (
         <section key={group.title}>
           <h2 className="mb-2 text-sm font-medium text-paper-600">{group.title}</h2>
           <Card className="divide-y divide-paper-200">
@@ -78,7 +85,8 @@ export function SettingsPage() {
 
   const location = useLocation();
   const navigate = useNavigate();
-  const chosen = TABS.find(({ id }) => `#${id}` === location.hash)?.id;
+  const tabs = shownTabs();
+  const chosen = tabs.find(({ id }) => `#${id}` === location.hash)?.id;
   const tab = chosen ?? 'you';
   // A phone shows a list first and each row as its own page; a wider screen shows the tabs.
   const onList = !chosen;
@@ -89,7 +97,7 @@ export function SettingsPage() {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const next = TABS[(TABS.findIndex(({ id }) => id === tab) + step + TABS.length) % TABS.length]!;
+    const next = tabs[(tabs.findIndex(({ id }) => id === tab) + step + tabs.length) % tabs.length]!;
     select(next.id);
     document.getElementById(`tab-${next.id}`)?.focus();
   }
@@ -109,7 +117,7 @@ export function SettingsPage() {
           </Link>
         )}
         <div role="tablist" aria-label="Settings" onKeyDown={onTabKey} className="flex gap-1 border-b border-paper-200 max-md:hidden">
-          {TABS.map(({ id, label }) => (
+          {tabs.map(({ id, label }) => (
             <button
               key={id}
               type="button"
@@ -135,7 +143,7 @@ export function SettingsPage() {
                 <h2 className="mb-4 font-display text-lg text-paper-900">Profile</h2>
                 <div className="flex flex-col gap-3">
                   {error && <ErrorBanner message={error} />}
-                  <Input label="Email" value={profile.data?.email ?? ''} disabled />
+                  {!host.hosted && <Input label="Email" value={profile.data?.email ?? ''} disabled />}
                   <Input label="Name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
                   <Button
                     className="self-start"
@@ -147,6 +155,11 @@ export function SettingsPage() {
                   >
                     {saved ? 'Saved' : 'Save changes'}
                   </Button>
+                  {host.hosted && (
+                    <p className="text-sm text-paper-600">
+                      This changes your name in Bunko only. To change or reset your password, open Hina.
+                    </p>
+                  )}
                 </div>
               </Card>
               <Card className="p-5">
@@ -164,15 +177,17 @@ export function SettingsPage() {
                 <p className="mb-4 text-sm text-paper-600">You can still change these while reading.</p>
                 <ReadingDefaults />
               </Card>
-              <Card className="p-5">
-                <h2 className="mb-2 font-display text-lg text-paper-900">Reading soundtrack</h2>
-                <p className="text-sm text-paper-600">
-                  Optional music while you read, from your own Spotify, YouTube, Apple Music, or SoundCloud playlists.
-                </p>
-                <Link to="/soundtracks" className="focus-visible:focus-ring mt-3 inline-block rounded text-sm font-medium text-moss-700 underline">
-                  Manage playlists
-                </Link>
-              </Card>
+              {!host.hosted && (
+                <Card className="p-5">
+                  <h2 className="mb-2 font-display text-lg text-paper-900">Reading soundtrack</h2>
+                  <p className="text-sm text-paper-600">
+                    Optional music while you read, from your own Spotify, YouTube, Apple Music, or SoundCloud playlists.
+                  </p>
+                  <Link to="/soundtracks" className="focus-visible:focus-ring mt-3 inline-block rounded text-sm font-medium text-moss-700 underline">
+                    Manage playlists
+                  </Link>
+                </Card>
+              )}
             </>
           )}
 

@@ -13,7 +13,7 @@ const baseRules = {
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'],
+    ignores: ['dist/**', 'dist-hina/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'],
   },
   {
     files: ['src/**/*.{ts,tsx}'],

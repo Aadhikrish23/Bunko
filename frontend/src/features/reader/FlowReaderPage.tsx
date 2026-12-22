@@ -1,3 +1,4 @@
+import { host } from '../../lib/host';
 import {
   Bookmark as BookmarkIcon,
   ChevronLeft,
@@ -1364,17 +1365,19 @@ export function FlowReaderPage() {
             <span className="hidden sm:inline">Note</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowSoundtrack((v) => !v)}
-            aria-label="Reading soundtrack"
-            aria-pressed={showSoundtrack}
-            title="Soundtrack"
-            className={wideOnlyButton}
-          >
-            <Music className="h-4 w-4" />
-            <span className="hidden sm:inline">Music</span>
-          </button>
+          {!host.hosted && (
+            <button
+              type="button"
+              onClick={() => setShowSoundtrack((v) => !v)}
+              aria-label="Reading soundtrack"
+              aria-pressed={showSoundtrack}
+              title="Soundtrack"
+              className={wideOnlyButton}
+            >
+              <Music className="h-4 w-4" />
+              <span className="hidden sm:inline">Music</span>
+            </button>
+          )}
 
           {!manifest.data.offline && (
             <div className="relative">
@@ -1497,16 +1500,18 @@ export function FlowReaderPage() {
                     <Languages className="h-4 w-4" aria-hidden="true" /> Translate
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSoundtrack((v) => !v);
-                    setShowMore(false);
-                  }}
-                  className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
-                >
-                  <Music className="h-4 w-4" aria-hidden="true" /> Reading soundtrack
-                </button>
+                {!host.hosted && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSoundtrack((v) => !v);
+                      setShowMore(false);
+                    }}
+                    className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
+                  >
+                    <Music className="h-4 w-4" aria-hidden="true" /> Reading soundtrack
+                  </button>
+                )}
                 {journeyId && (
                   <button
                     type="button"
@@ -1681,12 +1686,14 @@ export function FlowReaderPage() {
       )}
       {assistantOpen && <AssistantDrawer onClose={() => setAssistantOpen(false)} />}
 
-      <ReaderSoundtrack
-        workId={manifest.data?.workId}
-        open={showSoundtrack}
-        onOpen={() => setShowSoundtrack(true)}
-        onClose={() => setShowSoundtrack(false)}
-      />
+      {!host.hosted && (
+        <ReaderSoundtrack
+          workId={manifest.data?.workId}
+          open={showSoundtrack}
+          onOpen={() => setShowSoundtrack(true)}
+          onClose={() => setShowSoundtrack(false)}
+        />
+      )}
 
       {showNoteComposer && (
         <NoteComposerModal

@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { host } from './lib/host';
 import { AppShell } from './components/layout/AppShell';
 import { RequireAuth } from './components/layout/RequireAuth';
 import { AssistantPageProvider } from './features/assistant/AssistantPageContext';
@@ -23,10 +24,19 @@ function LegacyReaderRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AssistantPageProvider>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+/** Every screen. Standalone wraps them in its own router; inside Hina they render in the host's. */
+export function AppRoutes() {
+  return (
+    <AssistantPageProvider>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        {/* Inside Hina, Hina signs people in. */}
+        {!host.hosted && <Route path="/login" element={<LoginPage />} />}
+        {!host.hosted && <Route path="/register" element={<RegisterPage />} />}
 
         <Route element={<RequireAuth />}>
           {/* The reader is deliberately outside AppShell — SRS §29.4
@@ -59,7 +69,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/shelves" replace />} />
       </Routes>
       <SyncLayer />
-      </AssistantPageProvider>
-    </BrowserRouter>
+    </AssistantPageProvider>
   );
 }

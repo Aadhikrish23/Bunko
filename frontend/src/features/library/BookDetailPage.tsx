@@ -1,3 +1,4 @@
+import { host } from '../../lib/host';
 import { ArrowLeft, Clock, FileText, ImagePlus, Layers, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -289,7 +290,7 @@ export function BookDetailPage() {
                 {edition.format !== 'PHYSICAL' && edition.copyId && (
                   <div className="flex flex-wrap items-center gap-3">
                     <ContinueReadingButton journeyId={data.journeyId} edition={edition} coverImageUrl={data.coverImageUrl} finished={data.status === 'FINISHED'} />
-                    <OfflineDownloadButton editionId={edition.id} title={data.title} />
+                    {!host.hosted && <OfflineDownloadButton editionId={edition.id} title={data.title} />}
                   </div>
                 )}
                 {edition.format !== 'PHYSICAL' && !edition.copyId && (
@@ -335,7 +336,7 @@ export function BookDetailPage() {
 
       <Card className="p-5">
         <h2 className="mb-3 font-display text-lg text-paper-900">Soundtrack</h2>
-        <BookSoundtrackPanel workId={data.id} />
+        {!host.hosted && <BookSoundtrackPanel workId={data.id} />}
       </Card>
 
       {data.seriesName && data.volumeSet && <VolumesPanel work={{ ...data, seriesName: data.seriesName }} />}

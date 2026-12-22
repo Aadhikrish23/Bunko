@@ -13,7 +13,8 @@
     "lint": "eslint src e2e",
     "typecheck": "tsc -b --noEmit",
     "test": "playwright test --config=playwright.unit.config.ts",
-    "test:e2e": "playwright test --config=e2e/playwright.config.ts"
+    "test:e2e": "playwright test --config=e2e/playwright.config.ts",
+    "build:hina": "vite build --config vite.hina.config.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",
