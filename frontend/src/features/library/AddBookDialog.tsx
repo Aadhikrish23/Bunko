@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { Search, ScanBarcode } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
@@ -11,6 +11,7 @@ import { useCreateWork } from '../../lib/api/works';
 import type { ReadingStatus } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
+import { BarcodeScanner } from './BarcodeScanner';
 import { BookCover } from './BookCover';
 import { CandidateRow } from './CandidateRow';
 import { BookPhotos } from './photos/BookPhotos';
@@ -47,6 +48,7 @@ export function AddBookDialog({
   initialManualTitle?: string;
 }) {
   const [query, setQuery] = useState(initialQuery);
+  const [scanning, setScanning] = useState(false);
   const [selectedLang, setSelectedLang] = useState('all');
   const [selectedCandidate, setSelectedCandidate] = useState<MetadataCandidate | null>(initialCandidate);
   const [manualTitle, setManualTitle] = useState(initialManualTitle);
@@ -196,6 +198,15 @@ export function AddBookDialog({
                   className="focus-visible:focus-ring w-full rounded-md border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm text-paper-900 placeholder:text-paper-400"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => setScanning((on) => !on)}
+                aria-pressed={scanning}
+                className="focus-visible:focus-ring flex items-center justify-center gap-2 rounded-md border border-paper-300 bg-paper-50 px-3 py-2 text-xs font-medium text-paper-800"
+              >
+                <ScanBarcode className="h-4 w-4" />
+                Scan barcode
+              </button>
               <select
                 value={selectedLang}
                 onChange={(e) => setSelectedLang(e.target.value)}
@@ -209,6 +220,16 @@ export function AddBookDialog({
                 ))}
               </select>
             </div>
+
+            {scanning && (
+              <BarcodeScanner
+                onFound={(isbn) => {
+                  setQuery(isbn);
+                  setScanning(false);
+                }}
+                onClose={() => setScanning(false)}
+              />
+            )}
 
             <div className="max-h-96 overflow-y-auto">
               {search.isFetching && (

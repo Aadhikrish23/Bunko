@@ -1479,3 +1479,11 @@ Owner request, 2026-12-22.
 - [x] PATCH /shelves/{shelfId}; duplicate and blank names refused
 - [x] Pencil on the rack's name plate; Enter saves, Escape cancels
 
+### T-145 — Bunko on a phone as an installable web app
+Owner decision, 2026-12-22.
+
+- [x] Web app manifest and icons; no page scrolls sideways at 390px
+- [x] Scan a book's barcode in "Add a book"
+- [x] ISBN search (Hardcover, Open Library, Google Books)
+- [ ] HTTPS hosting, then install and camera check on a real phone
+

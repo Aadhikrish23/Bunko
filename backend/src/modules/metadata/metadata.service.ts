@@ -239,6 +239,7 @@ interface HardcoverBook {
     url?: string;
   };
   contributions?: {
+    contribution?: string | null;
     author?: {
       name?: string;
     };
@@ -354,6 +355,40 @@ async function searchHardcover(query: string, apiKey: string, targetLang?: strin
     return body.data.books.slice(0, MAX_RESULTS).map((b) => toHardcoverCandidate(b, targetLang));
   } catch (err) {
     logger.warn({ err }, 'Hardcover API search request failed');
+    return [];
+  }
+}
+
+async function searchHardcoverByIsbn(isbn: string, apiKey: string): Promise<MetadataCandidate[]> {
+  // An ISBN names one edition; the book it belongs to carries the title, authors and description.
+  const field = isbn.length === 13 ? 'isbn_13' : 'isbn_10';
+  const query = `
+    query ByIsbn($isbn: String!) {
+      editions(where: {${field}: {_eq: $isbn}}, limit: 1) {
+        book { id title description release_year users_count image { url } contributions { contribution author { name } } }
+      }
+    }
+  `;
+  try {
+    const response = await fetch('https://api.hardcover.app/v1/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`, 'User-Agent': APP_USER_AGENT },
+      body: JSON.stringify({ query, variables: { isbn } }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      logger.warn({ status: response.status }, 'Hardcover ISBN lookup returned non-2xx response');
+      return [];
+    }
+    const body = (await response.json()) as { data?: { editions?: { book?: HardcoverBook }[] } };
+    // Introduction writers, translators and the like carry a role; the authors don't.
+    return (body.data?.editions ?? []).flatMap(({ book }) => {
+      if (!book) return [];
+      const authors = book.contributions?.filter((c) => !c.contribution || /^author$/i.test(c.contribution));
+      return [toHardcoverCandidate(authors?.length ? { ...book, contributions: authors } : book)];
+    });
+  } catch (err) {
+    logger.warn({ err }, 'Hardcover ISBN lookup failed');
     return [];
   }
 }
@@ -1628,7 +1663,21 @@ export function authorsOwnBooksFirst<T extends { title: string; authors: string[
   return [...theirs, ...ranked.filter((c) => !byThem(c))];
 }
 
+/** The book with this ISBN. Its title can't be matched against digits, so the catalogues' answer is taken as it is. */
+async function searchByIsbn(isbn: string): Promise<MetadataCandidate[]> {
+  const term = `isbn:${isbn}`;
+  const [hardcover, openLibrary, google] = await Promise.all([
+    env.HARDCOVER_API_KEY ? searchHardcoverByIsbn(isbn, env.HARDCOVER_API_KEY) : Promise.resolve([]),
+    searchOpenLibraryBy('q', term),
+    env.GOOGLE_BOOKS_API_KEY ? searchGoogleBooks(term, env.GOOGLE_BOOKS_API_KEY).catch(() => []) : Promise.resolve([]),
+  ]);
+  // One book: the first catalogue that has it.
+  return ([hardcover, openLibrary, google].find((found) => found.length > 0) ?? []).slice(0, 3);
+}
+
 async function searchBookMetadataUncached(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  const digits = trimmed.replace(/[\s-]/g, '');
+  if (/^(?:97[89]\d{10}|\d{9}[\dXx])$/.test(digits)) return searchByIsbn(digits);
 
   let searchTerms = [trimmed];
   if (targetLang && targetLang !== 'all') {
