@@ -122,16 +122,26 @@ export function BookDetailPage() {
       </button>
 
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-        <div className="w-32 sm:w-36 flex-shrink-0">
+        {/* On a phone the book stands on a shelf across the top of its page. */}
+        <div className="relative w-full flex-shrink-0 sm:w-36 max-sm:flex max-sm:justify-center max-sm:rounded-xl max-sm:border-b-[10px] max-sm:border-wood-700 max-sm:bg-[#3b2112] max-sm:pt-6">
+          <button
+            type="button"
+            onClick={() => setIsEditingCover(true)}
+            className="focus-visible:focus-ring absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-xs font-medium text-white sm:hidden"
+          >
+            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" /> Photos
+          </button>
+          <div className="w-32 sm:w-full">
           <BookCover title={data.title} coverImageUrl={data.coverImageUrl} workId={data.id} authors={data.authors} />
           <button
             type="button"
             onClick={() => setIsEditingCover(true)}
-            className="focus-visible:focus-ring mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-paper-300 py-1.5 text-xs font-medium text-paper-700 hover:bg-paper-100 max-sm:py-3"
+            className="focus-visible:focus-ring mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-paper-300 py-1.5 text-xs font-medium text-paper-700 hover:bg-paper-100 max-sm:hidden"
           >
             <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
             Change cover
           </button>
+          </div>
         </div>
         <div className="flex flex-1 flex-col gap-3 w-full">
           <div>
@@ -156,8 +166,28 @@ export function BookDetailPage() {
 
           <BookFacts work={data} />
 
+          <fieldset className="sm:hidden">
+            <legend className="sr-only">Status</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-paper-100 p-1">
+              {STATUS_OPTIONS.map((option) => (
+                <label key={option.value} className="relative">
+                  <input
+                    type="radio"
+                    name="status-segment"
+                    checked={data.status === option.value}
+                    onChange={() => updateStatus.mutate({ workId: data.id, status: option.value })}
+                    className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  />
+                  <span className="pointer-events-none block rounded-lg px-2 py-2.5 text-center text-xs font-medium text-paper-700 peer-checked:bg-moss-600 peer-checked:text-paper-50 peer-focus-visible:focus-ring">
+                    {option.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <label htmlFor={`status-${data.id}`} className="text-sm text-paper-700">
+            <label htmlFor={`status-${data.id}`} className="text-sm text-paper-700 max-sm:hidden">
               Status
             </label>
             <select
@@ -166,7 +196,7 @@ export function BookDetailPage() {
               onChange={(e) =>
                 updateStatus.mutate({ workId: data.id, status: e.target.value as (typeof STATUS_OPTIONS)[number]['value'] })
               }
-              className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-sm text-paper-700"
+              className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-sm text-paper-700 max-sm:hidden"
             >
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>

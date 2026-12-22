@@ -40,12 +40,6 @@ test('shelves run down one page that scrolls, and a tap moves a book between the
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  // Every status filter is on screen, not cut off at the edge.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  for (const name of [/^All books,/, /^Currently Reading,/, /^Want to Read,/, /^Finished,/]) {
-    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
-  }
-
   await page.getByRole('button', { name: /^Velpari/ }).tap();
   const quick = page.getByRole('dialog', { name: 'Velpari' });
   await quick.getByRole('button', { name: 'Favourites' }).tap();
@@ -53,25 +47,11 @@ test('shelves run down one page that scrolls, and a tap moves a book between the
   await expect(page.getByRole('region', { name: 'Favourites' }).getByRole('button', { name: /^Velpari/ })).toBeVisible();
 });
 
-test('every settings tab is on screen', async ({ page }) => {
-  await registerAndLogIn(page);
-  for (const width of [360, 430]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('/settings');
-    for (const name of ['You', 'Reading', 'Devices', 'AI', 'Your data']) {
-      await expect(page.getByRole('tab', { name, exact: true })).toBeInViewport({ ratio: 1 });
-    }
-    // The reader card leaves the settings themselves on the first screen.
-    await expect(page.getByRole('heading', { name: 'Profile' })).toBeInViewport();
-    expect((await page.getByRole('complementary', { name: 'Your reader card' }).boundingBox())!.height).toBeLessThan(220);
-  }
-});
-
 test('changing a cover offers the camera and the gallery straight away', async ({ page }) => {
   await registerAndLogIn(page);
   await addBook(page, 'Sivagamiyin Sabatham');
   await page.getByRole('button', { name: 'View details' }).click();
-  await page.getByRole('button', { name: 'Change cover' }).tap();
+  await page.getByRole('button', { name: 'Photos' }).tap();
 
   const photos = page.getByRole('dialog', { name: 'Book photos' });
   for (const word of ['front', 'spine', 'back']) {

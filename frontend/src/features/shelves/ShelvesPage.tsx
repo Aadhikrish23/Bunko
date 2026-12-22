@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
+import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext, useSearchParams, useLocation } from 'react-router-dom';
 import type { AppShellContext } from '../../components/layout/AppShell';
@@ -50,6 +51,7 @@ export function ShelvesPage() {
   // Every shelf renders as its own row, always (T-116) — this is now a cross-cutting filter
   // applied to every row simultaneously, not a choice of which row to view.
   const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
+  const [arranging, setArranging] = useState(false);
   // Adding a book to the library itself (Phase 13, T-110 — absorbed from the old Library page).
   // ?add=<title author> opens it prefilled, from AI recommendations; the search box opens it on
   // a picked book or the custom-book form.
@@ -409,42 +411,8 @@ export function ShelvesPage() {
     );
   }
 
-  return (
-    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
-        {/* Status filter: cuts across every shelf, not a view to switch to (T-116) */}
-        <div className="scrollbar-paper grid w-full min-w-0 max-w-full grid-cols-2 gap-2 py-1 md:flex md:w-auto md:items-center md:overflow-x-auto md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
-          {statusButtons.map((tab) => {
-            const isActive = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                aria-pressed={isActive}
-                aria-label={`${tab.label}, ${tab.count} ${tab.count === 1 ? 'book' : 'books'}`}
-                className={`group focus-visible:focus-ring relative flex flex-shrink-0 items-center justify-center gap-2 rounded-lg px-2 py-2.5 text-xs md:px-3.5 md:py-2 transition-all duration-150 ${
-                  isActive
-                    ? 'bg-[#382315] text-wood-200 shadow-md ring-1 ring-wood-400/50'
-                    : 'bg-paper-100/90 text-paper-700 hover:bg-paper-200/90 hover:text-paper-900 border border-paper-300/70'
-                }`}
-              >
-                {isActive && <span className="h-1.5 w-1.5 rounded-full bg-wood-200 shadow-[0_0_6px_rgba(201,168,119,0.9)]" />}
-                <span className="font-display font-medium tracking-wide">{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-sans ${
-                    isActive ? 'bg-wood-900/80 text-wood-200' : 'bg-paper-200 text-paper-600'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="min-w-0 grow">
-      <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+  const viewControls = (
+    <>
         <select
           aria-label="Sort every shelf by"
           value={activeSort ?? ''}
@@ -508,9 +476,60 @@ export function ShelvesPage() {
             className="focus-visible:focus-ring w-full rounded-md border border-paper-300 bg-paper-50 py-1.5 pl-8 pr-2.5 text-xs text-paper-800 placeholder:text-paper-400"
           />
         </div>
-      </div>
+    </>
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
+        {/* Status filter: cuts across every shelf, not a view to switch to (T-116) */}
+        <div className="scrollbar-paper order-last flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto py-1 md:order-none md:w-auto md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
+          {statusButtons.map((tab) => {
+            const isActive = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                aria-pressed={isActive}
+                aria-label={`${tab.label}, ${tab.count} ${tab.count === 1 ? 'book' : 'books'}`}
+                className={`group focus-visible:focus-ring relative flex flex-shrink-0 items-center justify-center gap-2 rounded-lg px-2 py-2.5 text-xs md:px-3.5 md:py-2 transition-all duration-150 ${
+                  isActive
+                    ? 'bg-[#382315] text-wood-200 shadow-md ring-1 ring-wood-400/50'
+                    : 'bg-paper-100/90 text-paper-700 hover:bg-paper-200/90 hover:text-paper-900 border border-paper-300/70'
+                }`}
+              >
+                {isActive && <span className="h-1.5 w-1.5 rounded-full bg-wood-200 shadow-[0_0_6px_rgba(201,168,119,0.9)]" />}
+                <span className="font-display font-medium tracking-wide">{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-sans ${
+                    isActive ? 'bg-wood-900/80 text-wood-200' : 'bg-paper-200 text-paper-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => setArranging(true)}
+          aria-label="View and arrange"
+          className="focus-visible:focus-ring ml-auto flex h-11 w-11 items-center justify-center rounded-full border border-paper-300 text-paper-800 md:hidden"
+        >
+          <SlidersHorizontal aria-hidden="true" className="h-5 w-5" />
+        </button>
+        <div className="min-w-0 grow max-md:hidden">
+          <div className="flex flex-wrap items-center gap-2 xl:justify-end">{viewControls}</div>
         </div>
       </div>
+      {arranging && (
+        <Modal title="View and arrange" onClose={() => setArranging(false)}>
+          <div className="flex flex-col items-start gap-3">{viewControls}</div>
+        </Modal>
+      )}
 
       {error && <ErrorBanner message={error} />}
       {moved && (

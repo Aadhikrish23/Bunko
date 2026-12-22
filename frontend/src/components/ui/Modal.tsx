@@ -38,12 +38,13 @@ export function Modal({ title, onClose, children }: ModalProps) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 px-4" role="presentation">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 sm:items-center sm:px-4" role="presentation">
       <div
+        // A sheet from the bottom edge on a phone, a centred box on anything wider.
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-paper-200 bg-paper-50 shadow-card"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-paper-200 bg-paper-50 pb-[env(safe-area-inset-bottom)] shadow-card sm:max-h-[85vh] sm:rounded-xl sm:pb-0"
       >
         <div className="flex items-center justify-between border-b border-paper-200 px-5 py-4">
           <h2 className="font-display text-lg text-paper-900">{title}</h2>

@@ -148,6 +148,21 @@ export function LogSessionDialog({
             </select>
           </label>
         )}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick lengths">
+          {['15', '30', '45', '60'].map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setMinutes(value)}
+              aria-pressed={minutes === value}
+              className={`focus-visible:focus-ring rounded-full border px-3 py-1.5 text-sm ${
+                minutes === value ? 'border-moss-600 bg-moss-100 text-moss-800' : 'border-paper-300 text-paper-700'
+              }`}
+            >
+              {value} min
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <label className={label}>
             Day

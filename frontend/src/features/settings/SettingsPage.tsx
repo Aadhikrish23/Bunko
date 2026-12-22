@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ThemePicker } from '../../components/layout/ThemePicker';
@@ -24,6 +25,37 @@ const TABS = [
   { id: 'data', label: 'Your data' },
 ] as const;
 
+const LIST_ROW = 'focus-visible:focus-ring flex items-center justify-between gap-3 px-4 py-3.5 text-sm text-paper-900';
+const LIST_GROUPS = [
+  { title: 'Reading', rows: [['#reading', 'How books open'], ['/soundtracks', 'Soundtracks'], ['#ai', 'AI features']] },
+  { title: 'This account', rows: [['#you', 'Profile'], ['#data', 'Offline books'], ['#devices', 'Devices']] },
+] as const;
+
+/** The phone's settings: the theme, then grouped rows that each open a page. */
+function SettingsList() {
+  return (
+    <div className="flex flex-col gap-4 md:hidden">
+      <section>
+        <h2 className="mb-2 text-sm font-medium text-paper-600">Appearance</h2>
+        <ThemePicker />
+      </section>
+      {LIST_GROUPS.map((group) => (
+        <section key={group.title}>
+          <h2 className="mb-2 text-sm font-medium text-paper-600">{group.title}</h2>
+          <Card className="divide-y divide-paper-200">
+            {group.rows.map(([to, label]) => (
+              <Link key={to} to={to.startsWith('#') ? { hash: to } : to} className={LIST_ROW}>
+                {label}
+                <ChevronRight aria-hidden="true" className="h-4 w-4 text-paper-500" />
+              </Link>
+            ))}
+          </Card>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { user, updateUser } = useAuth();
   const queryClient = useQueryClient();
@@ -46,7 +78,10 @@ export function SettingsPage() {
 
   const location = useLocation();
   const navigate = useNavigate();
-  const tab = TABS.find(({ id }) => `#${id}` === location.hash)?.id ?? 'you';
+  const chosen = TABS.find(({ id }) => `#${id}` === location.hash)?.id;
+  const tab = chosen ?? 'you';
+  // A phone shows a list first and each row as its own page; a wider screen shows the tabs.
+  const onList = !chosen;
   const select = (id: string) => navigate({ hash: id }, { replace: true });
 
   // Arrow keys move along the tabs, as a tab list should.
@@ -62,10 +97,18 @@ export function SettingsPage() {
   return (
     <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <h1 className="sr-only">Settings</h1>
-      <ReaderCard name={user?.displayName ?? ''} email={user?.email ?? ''} />
+      <div className={onList ? '' : 'max-md:hidden'}>
+        <ReaderCard name={user?.displayName ?? ''} email={user?.email ?? ''} />
+      </div>
+      {onList && <SettingsList />}
 
-      <div className="flex min-w-0 flex-col gap-4">
-        <div role="tablist" aria-label="Settings" onKeyDown={onTabKey} className="grid grid-cols-5 border-b border-paper-200 sm:flex sm:gap-1">
+      <div className={`flex min-w-0 flex-col gap-4 ${onList ? 'max-md:hidden' : ''}`}>
+        {!onList && (
+          <Link to="/settings" className="focus-visible:focus-ring flex items-center gap-1.5 self-start rounded py-2 text-sm font-medium text-moss-700 md:hidden">
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" /> All settings
+          </Link>
+        )}
+        <div role="tablist" aria-label="Settings" onKeyDown={onTabKey} className="flex gap-1 border-b border-paper-200 max-md:hidden">
           {TABS.map(({ id, label }) => (
             <button
               key={id}
