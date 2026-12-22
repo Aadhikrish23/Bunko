@@ -22,10 +22,8 @@ interface ShelfRowProps {
   orderedWorkIds: string[];
   onOpen: (workId: string) => void;
   onRemove?: (workId: string) => void;
-  /** The label on the board's edge. */
-  plank?: ReactNode;
   /** Shown on an empty rack; defaults to the plain shelf wording. */
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
 }
 
 // One tier/rack of the bookcase: an optional label plaque,
@@ -48,7 +46,6 @@ export function ShelfRow({
   orderedWorkIds,
   onOpen,
   onRemove,
-  plank,
   emptyMessage = 'No books yet. Drag some here.',
 }: ShelfRowProps) {
   // Which book is pulled out, so that the others can lean aside for it.
@@ -78,7 +75,7 @@ export function ShelfRow({
         className={`bg-shelf-back relative flex h-[164px] items-end px-3 pb-1.5 ${viewMode === 'cover' ? 'gap-2' : 'gap-0.5'}`}
       >
         {works.length === 0 ? (
-          <div className="flex h-full w-full items-center justify-center text-center">
+          <div className="ornament-space flex h-full w-full items-center justify-center text-center">
             <p className="font-display italic text-xs text-wood-200/85">{emptyMessage}</p>
           </div>
         ) : (
@@ -164,7 +161,7 @@ export function ShelfRow({
           </div>
         )}
       </div>
-      <div className="bg-wood-plank relative z-[1] flex h-[26px] w-full items-center px-2 shadow-plank">{plank}</div>
+      <div className="bg-wood-plank relative z-[1] h-[26px] w-full shadow-plank" />
     </div>
   );
 }

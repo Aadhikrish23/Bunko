@@ -8,7 +8,8 @@ import { getShelfOrder, saveShelfOrder, sortWorksByOrder } from './shelf-order';
 import type { SortOption } from './shelf-sort';
 import { sortWorksForOption } from './shelf-sort';
 import { ShelfRow } from './ShelfRow';
-import { splitIntoLevels } from './bookcase-layout';
+import { splitIntoLevels, splitIntoRacks } from './bookcase-layout';
+import { Ornament } from './Ornament';
 import { shelfBook } from './rack-layout';
 import { slotWidth } from './book-geometry';
 
@@ -36,11 +37,13 @@ interface ShelfSectionProps {
   viewMode: 'cover' | 'spine';
   /** The width books have on one board. */
   levelWidth: number;
-  /** Which of this shelf's boards are on the page being shown: from, and up to but not including. */
+  /** How many boards tall a rack can be on this screen. */
+  maxBoards: number;
+  /** Which of this shelf's racks are on the page being shown: from, and up to but not including. */
   from: number;
   to: number;
-  /** How many boards this shelf fills, so the page can count its pages. */
-  onLevels: (shelfKey: string, count: number) => void;
+  /** How many racks this shelf fills, so the page can count its pages. */
+  onRacks: (shelfKey: string, count: number) => void;
   sortSignal: SortSignal | null;
   /** The arrangement the page says is active: a shelf with no order of its own yet starts in it. */
   initialSort?: { option: SortOption; descending: boolean } | null;
@@ -69,7 +72,8 @@ export function ShelfSection({
   levelWidth,
   from,
   to,
-  onLevels,
+  maxBoards,
+  onRacks,
   sortSignal,
   initialSort,
   drag,
@@ -165,8 +169,9 @@ export function ShelfSection({
     [rack, groupStarts, viewMode, levelWidth],
   );
   const shown = visibleWorks.length > 0 || (statusFilter === 'all' && lowerQuery === '');
-  const levelCount = shown ? levels.length : 0;
-  useLayoutEffect(() => onLevels(tabKey, levelCount), [onLevels, tabKey, levelCount]);
+  const racks = splitIntoRacks(levels, maxBoards);
+  const rackCount = shown ? racks.length : 0;
+  useLayoutEffect(() => onRacks(tabKey, rackCount), [onRacks, tabKey, rackCount]);
 
   const draggedWorkId = drag?.workId ?? null;
   // A book picked up from a different row: dropping it here moves it onto this shelf.
@@ -282,7 +287,7 @@ export function ShelfSection({
   const count = `${visibleWorks.length} ${visibleWorks.length === 1 ? 'book' : 'books'}`;
   return (
     <>
-      {levels.map((level, index) => (
+      {racks.map((boards, index) => (
         <section
           key={index}
           id={index ? undefined : shelfId ? `shelf-${shelfId}` : 'shelf-unshelved'}
@@ -300,36 +305,37 @@ export function ShelfSection({
             // Dropped on the label, not on a book or a board: still lands on this shelf.
             if (!drag || !isForeignDrag) return;
             e.preventDefault();
-            handleDropEndZone(index);
+            handleDropEndZone(index * maxBoards + boards.length - 1);
           }}
-          className={`bay shelf-settle min-w-0 flex-col ${index >= from && index < to ? 'flex' : 'hidden'} ${
-            isDropTarget ? 'ring-2 ring-inset ring-wood-200/80' : ''
+          className={`bookcase bg-wood-frame shelf-settle min-w-0 flex-col ${index >= from && index < to ? 'flex' : 'hidden'} ${
+            isDropTarget ? 'ring-2 ring-wood-200/80' : ''
           }`}
         >
+          {/* The rack's name board. */}
+          <div className="flex h-[30px] min-w-0 items-center justify-center gap-2 px-2">
+            {index === 0 ? (
+              <h2 className="bg-brass truncate rounded-[2px] px-3 font-display text-xs font-semibold leading-[20px] text-[#3b2417]">{name}</h2>
+            ) : (
+              <span aria-hidden="true" className="truncate font-display text-xs italic text-cream/85">
+                {name}, continued
+              </span>
+            )}
+            {index === 0 && <span className="shrink-0 text-[11px] text-cream/90">{count}</span>}
+            {index === 0 && onDeleteShelf && (
+              <button
+                type="button"
+                onClick={onDeleteShelf}
+                title="Delete shelf"
+                aria-label={`Delete ${name} shelf`}
+                className="focus-visible:focus-ring rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          {boards.map((level, board) => (
           <ShelfRow
-            plank={
-              <div className="flex min-w-0 items-center gap-1.5">
-                {index === 0 ? (
-                  <h2 className="bg-brass truncate rounded-[2px] px-2 font-display text-xs font-semibold leading-[18px] text-[#3b2417]">{name}</h2>
-                ) : (
-                  <span aria-hidden="true" className="truncate font-display text-[11px] italic text-cream/80">
-                    {name}, continued
-                  </span>
-                )}
-                {index === 0 && <span className="shrink-0 text-[11px] text-cream/85">{count}</span>}
-                {index === 0 && onDeleteShelf && (
-                  <button
-                    type="button"
-                    onClick={onDeleteShelf}
-                    title="Delete shelf"
-                    aria-label={`Delete ${name} shelf`}
-                    className="focus-visible:focus-ring rounded p-0.5 text-cream/60 hover:bg-black/30 hover:text-cream"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-            }
+            key={board}
             groupStarts={groupStarts}
             works={level}
             viewMode={viewMode}
@@ -339,7 +345,7 @@ export function ShelfSection({
             onDragOverBook={handleDragOverBook}
             onDragLeaveBook={handleDragLeaveBook}
             onDropBook={handleDropBook}
-            onDropEndZone={() => handleDropEndZone(index)}
+            onDropEndZone={() => handleDropEndZone(index * maxBoards + board)}
             onDragEndBook={() => {
               onDragEndWork();
               setDragOverTarget(null);
@@ -348,8 +354,9 @@ export function ShelfSection({
             orderedWorkIds={orderedWorks.map((w) => w.id)}
             onOpen={onOpen}
             onRemove={onRemove}
-            emptyMessage={emptyMessage}
+            emptyMessage={index === 0 && board === 0 ? emptyMessage : <Ornament seed={`${name}-${index}-${board}`} />}
           />
+          ))}
         </section>
       ))}
     </>

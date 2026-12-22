@@ -1434,3 +1434,10 @@ Owner feedback on T-137 with two reference photos, 2026-12-22.
 - [x] Honey-wood finish; unused boards stay standing, some with an ornament
 - [x] Spines view is the default (a saved choice still wins)
 
+### T-139 — One rack to a shelf
+Owner feedback on T-138, 2026-12-22.
+
+- [x] Each shelf is its own free-standing rack, as many boards tall as its books need (two at least, as the screen allows)
+- [x] Racks stand side by side and turn in pages; a shelf too tall for the screen takes a second rack
+- [x] New Shelf is an empty rack after the last one
+

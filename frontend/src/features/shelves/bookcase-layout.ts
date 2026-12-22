@@ -1,13 +1,16 @@
-/** One board of the bookcase: the room for books and the plank under them. */
+/** One board of a rack: the room for books and the plank under them. */
 export const LEVEL_HEIGHT = 190;
+/** The space between two racks. */
+export const RACK_GAP = 14;
 
-/** How many bays stand side by side, and how many boards fit a page without scrolling. */
+/** How many racks stand side by side, and how many boards tall one can be without scrolling. */
 export function bookcaseLayout(width: number, height: number) {
   const columns = width >= 1080 ? 3 : width >= 700 ? 2 : 1;
-  const levels = Math.max(1, Math.floor(height / LEVEL_HEIGHT));
-  // The width books have on one board: less the case's sides, the uprights and the board's padding.
-  const levelWidth = width ? Math.floor((width - 52) / columns) - 34 : 0;
-  return { columns, levels, levelWidth, perPage: columns * levels };
+  // A rack also has its name board and its base.
+  const maxBoards = Math.max(1, Math.floor((height - 30) / LEVEL_HEIGHT));
+  // The width books have on one board: less the rack's sides and the board's padding.
+  const levelWidth = width ? Math.floor((width - (columns - 1) * RACK_GAP) / columns) - 58 : 0;
+  return { columns, maxBoards, levelWidth };
 }
 
 /** Books fill a board left to right and carry on to the next. An unmeasured case keeps them on one. */
@@ -26,4 +29,15 @@ export function splitIntoLevels<T>(items: T[], widthOf: (item: T) => number, ava
     }
   }
   return levels;
+}
+
+/** A shelf's boards, stacked into racks. A rack has two boards at least, where the screen allows. */
+export function splitIntoRacks<T>(levels: T[][], maxBoards: number): T[][][] {
+  const racks: T[][][] = [];
+  for (let at = 0; at < levels.length; at += maxBoards) {
+    const rack = levels.slice(at, at + maxBoards);
+    while (rack.length < Math.min(2, maxBoards)) rack.push([]);
+    racks.push(rack);
+  }
+  return racks;
 }

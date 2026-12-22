@@ -22,15 +22,16 @@ test('many shelves stand side by side and turn in pages, without a long scroll',
     await expect(page.getByRole('region', { name: `Shelf ${n}`, exact: true })).toBeVisible();
   }
   await page.reload();
-  // Down a bay, then across to the next: two boards fit this height.
+  // One rack to a shelf, standing side by side on the same floor.
   const box = async (name: string) => (await page.getByRole('region', { name, exact: true }).boundingBox())!;
   const [first, second, third] = [await box('Shelf 1'), await box('Shelf 2'), await box('Shelf 3')];
-  expect(second.y).toBeGreaterThan(first.y);
-  expect(Math.abs(second.x - first.x)).toBeLessThan(4);
-  expect(third.x).toBeGreaterThan(first.x + first.width - 4);
+  expect(second.x).toBeGreaterThan(first.x + first.width - 4);
+  expect(third.x).toBeGreaterThan(second.x + second.width - 4);
+  expect(Math.abs(second.y + second.height - (first.y + first.height))).toBeLessThan(4);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
 
   await expect(page.getByRole('region', { name: 'Unshelved' })).toBeHidden();
+  await page.getByRole('button', { name: 'Next shelves' }).click();
   await page.getByRole('button', { name: 'Next shelves' }).click();
   await expect(page.getByRole('region', { name: 'Unshelved' })).toBeVisible();
 });
@@ -64,10 +65,10 @@ test('a book is moved by dragging, and its buttons wait for the keyboard', async
 
 test('a shelf with more books than a board holds carries on below, with nothing to scroll', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 390, height: 700 });
   await registerAndLogIn(page);
   for (let n = 1; n <= 11; n += 1) await addBook(page, `Volume ${n}`);
-  await expect(page.getByRole('region', { name: 'Unshelved, continued' }).first()).toBeAttached();
+  await expect(page.locator('section[aria-label="Unshelved, continued"]').first()).toBeAttached(); // may be on the next page
   const scrolls = await page.evaluate(() =>
     [...document.querySelectorAll('.bookcase *')].filter((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX)).length,
   );

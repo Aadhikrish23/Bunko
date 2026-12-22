@@ -31,7 +31,8 @@ export function NewShelfRow({
   const visibleError = error && name.trim() === submittedName ? error : null;
 
   return (
-    <section aria-label="New shelf" className="bay flex min-w-0 flex-col">
+    <section aria-label="New shelf" className="bookcase bg-wood-frame flex min-w-0 flex-col">
+      <div className="h-[30px]" />
       <form
         onSubmit={handleSubmit}
         className="bg-shelf-back flex h-[164px] flex-col justify-center gap-2 px-4"

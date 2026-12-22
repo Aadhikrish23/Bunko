@@ -95,11 +95,11 @@
   }
 
   /* The bookcase itself: two uprights, a moulded top that overhangs them and a plinth on feet. */
-  /* One piece of furniture, in honey-finish wood: sides, top, plinth, and an upright between bays. */
+  /* A free-standing rack in honey-finish wood: sides, top and plinth. */
   .bookcase {
     position: relative;
     margin: 18px 6px 16px;
-    padding: 0 14px;
+    padding: 0 8px;
     border-inline: 2px solid #4a200c;
     box-shadow:
       inset 6px 0 8px -4px rgba(255, 205, 150, 0.3),
@@ -110,7 +110,7 @@
   .bookcase::after {
     content: '';
     position: absolute;
-    inset-inline: -10px;
+    inset-inline: -6px;
     background: linear-gradient(180deg, #d38a4c 0 3px, #a85a26 4px, #7a3b17 70%, #4a200c 100%);
     border-radius: 3px;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
@@ -123,10 +123,6 @@
     bottom: -14px;
     height: 18px;
   }
-  .bay {
-    border-inline: 5px solid #8a461e;
-  }
-
   .bg-brass {
     background: linear-gradient(160deg, #ecd9a4, #bd9a56 55%, #d8bd7e);
     box-shadow:

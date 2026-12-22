@@ -33,7 +33,7 @@ const STACK = (
 const ORNAMENTS = [PLANT, MUG, STACK];
 
 export function Ornament({ seed }: { seed: string }) {
-  const pick = [...seed].reduce((sum, char) => sum + char.charCodeAt(0), 0) % ORNAMENTS.length;
+  const pick = [...seed].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7) % ORNAMENTS.length;
   return (
     <span aria-hidden="true" className="ornament pointer-events-none mr-4 shrink-0 drop-shadow-[0_3px_3px_rgba(0,0,0,0.5)]">
       {ORNAMENTS[pick]}

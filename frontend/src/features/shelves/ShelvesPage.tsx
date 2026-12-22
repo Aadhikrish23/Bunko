@@ -14,8 +14,8 @@ import { errorMessage } from '../../lib/error-message';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 import { SORT_DIRECTION_LABELS, SORT_OPTIONS, type SortOption } from './shelf-sort';
 import { NewShelfRow } from './NewShelfRow';
-import { EmptyBoard } from './EmptyBoard';
-import { bookcaseLayout } from './bookcase-layout';
+import { EmptyRack } from './EmptyRack';
+import { bookcaseLayout, RACK_GAP } from './bookcase-layout';
 import { filterShelfWorks } from './shelf-filter';
 import type { ShelvesIntent } from '../../components/layout/GlobalSearch';
 import { ShelfSection, type ShelfDrag, type SortSignal } from './ShelfSection';
@@ -145,7 +145,7 @@ export function ShelvesPage() {
     if (!cabinetEl || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
       // What is kept for the bookcase's top and plinth, the page arrows and the page's own padding.
-      const reserve = window.innerWidth < 768 ? 190 : 130;
+      const reserve = window.innerWidth < 768 ? 150 : 130;
       setRoom({
         width: cabinetEl.clientWidth,
         height: window.innerHeight - (cabinetEl.getBoundingClientRect().top + window.scrollY) - reserve,
@@ -163,10 +163,10 @@ export function ShelvesPage() {
   const [page, setPage] = useState(0);
   // A shelf just made, to turn the bookcase to once it has arrived.
   const [showShelf, setShowShelf] = useState<string | null>(null);
-  // How many boards each shelf fills; each one says so as it lays its books out.
-  const [levelCounts, setLevelCounts] = useState<Record<string, number>>({});
-  const onLevels = useCallback(
-    (key: string, count: number) => setLevelCounts((counts) => (counts[key] === count ? counts : { ...counts, [key]: count })),
+  // How many racks each shelf fills; each one says so as it lays its books out.
+  const [rackCounts, setRackCounts] = useState<Record<string, number>>({});
+  const onRacks = useCallback(
+    (key: string, count: number) => setRackCounts((counts) => (counts[key] === count ? counts : { ...counts, [key]: count })),
     [],
   );
 
@@ -262,35 +262,34 @@ export function ShelvesPage() {
 
   const openBook = (workId: string) => setQuickActionWorkId(workId);
 
-  // The case fills bay by bay, each bay top to bottom: every shelf's boards in turn, then Unshelved.
-  const { columns, levels, levelWidth, perPage } = bookcaseLayout(room.width, room.height);
+  // One rack per shelf, side by side: every shelf's racks in turn, then Unshelved.
+  const { columns, maxBoards, levelWidth } = bookcaseLayout(room.width, room.height);
   const keys = [...(shelves.data ?? []).map((s) => `shelf:${s.id}`), 'unshelved'];
-  const firstBoard = new Map<string, number>();
+  const firstRack = new Map<string, number>();
   let taken = 0;
   for (const key of keys) {
-    firstBoard.set(key, taken);
-    taken += levelCounts[key] ?? 0;
+    firstRack.set(key, taken);
+    taken += rackCounts[key] ?? 0;
   }
-  const pages = Math.max(1, Math.ceil((taken + (isCreating ? 1 : 0)) / perPage));
+  const pages = Math.max(1, Math.ceil((taken + (isCreating ? 1 : 0)) / columns));
   const current = Math.min(page, pages - 1);
   const windowOf = (key: string) => {
-    const from = current * perPage - (firstBoard.get(key) ?? 0);
-    return { from, to: from + perPage, levelWidth, onLevels };
+    const from = current * columns - (firstRack.get(key) ?? 0);
+    return { from, to: from + columns, levelWidth, maxBoards, onRacks };
   };
-  const onThisPage = Math.max(0, Math.min(perPage, taken - current * perPage));
+  const onThisPage = Math.max(0, Math.min(columns, taken - current * columns));
   const formOnPage = isCreating && current === pages - 1;
-  const free = perPage - onThisPage - (formOnPage ? 1 : 0);
-  // New Shelf stands on the first free board of the last page. With none free it sits beside the
-  // page arrows, and only its name form takes a board.
-  const newShelfInCase = !isCreating && current === pages - 1 && free > 0;
-  if (showShelf && levelCounts[`shelf:${showShelf}`]) {
+  // New Shelf is an empty rack after the last one. With no room there it sits beside the page
+  // arrows, and only its name form takes a rack.
+  const newShelfInCase = !isCreating && current === pages - 1 && onThisPage < columns;
+  if (showShelf && rackCounts[`shelf:${showShelf}`]) {
     setShowShelf(null);
-    setPage(Math.floor(firstBoard.get(`shelf:${showShelf}`)! / perPage));
+    setPage(Math.floor(firstRack.get(`shelf:${showShelf}`)! / columns));
   }
   function startShelf() {
     setIsCreating(true);
-    // The form lands after the last board.
-    setPage(Math.floor(taken / perPage));
+    // The form stands after the last rack.
+    setPage(Math.floor(taken / columns));
   }
   const turn = (step: number) => setPage(Math.min(pages - 1, Math.max(0, current + step)));
 
@@ -524,8 +523,8 @@ export function ShelvesPage() {
       {/* Every shelf, always, stacked as rows of one single bookcase (T-116) */}
       <div ref={setCabinetEl}>
       <div
-        className="bookcase bg-wood-frame grid grid-flow-col"
-        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${levels}, auto)` }}
+        className="grid items-end"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: RACK_GAP }}
       >
         {!anyRowVisible && (
           <div className="col-span-full flex flex-col items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-8 text-center">
@@ -592,21 +591,17 @@ export function ShelvesPage() {
             }}
           />
         )}
-        {Array.from({ length: anyRowVisible ? free : 0 }, (_, index) =>
-          index === 0 && newShelfInCase ? (
-            <EmptyBoard key={index}>
-              <button
-                type="button"
-                onClick={startShelf}
-                className="focus-visible:focus-ring group mb-12 flex items-center gap-2 rounded-full border border-dashed border-cream/40 px-4 py-2 font-display text-sm italic text-cream/80 hover:border-cream hover:text-cream"
-              >
-                <Plus aria-hidden="true" className="h-4 w-4 transition-transform motion-safe:group-hover:rotate-90" />
-                New Shelf
-              </button>
-            </EmptyBoard>
-          ) : (
-            <EmptyBoard key={index} seed={index % 2 ? `board-${current}-${index}` : undefined} />
-          ),
+        {anyRowVisible && newShelfInCase && (
+          <EmptyRack boards={Math.min(2, maxBoards)}>
+            <button
+              type="button"
+              onClick={startShelf}
+              className="focus-visible:focus-ring group flex items-center gap-2 rounded-full border border-dashed border-cream/40 px-4 py-2 font-display text-sm italic text-cream/80 hover:border-cream hover:text-cream"
+            >
+              <Plus aria-hidden="true" className="h-4 w-4 transition-transform motion-safe:group-hover:rotate-90" />
+              New Shelf
+            </button>
+          </EmptyRack>
         )}
       </div>
       </div>
