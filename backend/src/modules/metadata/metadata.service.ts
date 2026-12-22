@@ -422,7 +422,8 @@ async function searchHardcover(query: string, apiKey: string, targetLang?: strin
     if (!body.data?.books || !Array.isArray(body.data.books)) return [];
     const exact = body.data.books.slice(0, MAX_RESULTS).map((b) => toHardcoverCandidate(b, targetLang));
     // Few books have exactly this title (a series name, another spelling): ask the search that allows for that too.
-    if (exact.length >= 3) return exact;
+    // Counted in books, not records: four copies of one entry are not three answers.
+    if (tidyResults(query, exact).length >= 3) return exact;
     const loose = await searchHardcoverAnyway(query, apiKey, targetLang);
     return [...exact, ...loose.filter((c) => !exact.some((e) => e.externalId === c.externalId))];
   } catch (err) {

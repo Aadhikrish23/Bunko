@@ -354,3 +354,21 @@ test('a catalogue that cannot be reached is not reported as "no such book"', asy
     globalThis.fetch = real;
   }
 });
+
+test('copies of one entry do not stop the wider Hardcover search', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: unknown, init?: { body?: string }) => {
+    const hardcover = String(input).includes('hardcover');
+    const loose = hardcover && String(init?.body).includes('search(');
+    const books = [1, 2, 3, 4].map((id) => ({ id, title: 'Wardstone', users_count: 3, contributions: [] }));
+    const hits = ['The Spark', 'The Flame'].map((sub, i) => ({ document: { id: 9 + i, title: `Wardstone: ${sub}`, author_names: ['A. Writer'], users_count: 900 } }));
+    const body = loose ? { data: { search: { results: { hits } } } } : hardcover ? { data: { books } } : { docs: [], items: [] };
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const found = await searchBookMetadata('wardstone');
+    expect(found.map((r) => r.title)).toContain('Wardstone: The Spark');
+  } finally {
+    globalThis.fetch = real;
+  }
+});
