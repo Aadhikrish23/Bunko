@@ -79,6 +79,7 @@ import {
   type Mark,
   type PageFragment,
 } from './flow-layout';
+import { showsHeading } from './headings';
 import { PageTurner } from './PageTurner';
 import { inSlices } from './in-slices';
 import { unwrapLines } from './pdf-reflow';
@@ -499,11 +500,12 @@ export function FlowReaderPage() {
           h.className = HEADING_CLASS;
           Object.assign(h.style, headingStyle);
           h.textContent = chapter.label;
-          if (!chapter.translated) return [h];
+          const title = showsHeading(chapter.label) ? [h] : [];
+          if (!chapter.translated) return title;
           const label = document.createElement('p');
           label.className = TRANSLATION_LABEL_CLASS;
           label.textContent = translationLabelText;
-          return [h, label];
+          return [...title, label];
         };
         const chapterLayout = isCoverPlaceholder ? [{ fragments: [], start: 0 }] : measurer.layoutChapter(chapter.text, heading);
         chapterLayout.forEach((page, i) => {
@@ -1776,12 +1778,14 @@ export function FlowReaderPage() {
                     />
                   ) : (
                     <>
-                      <h2
-                        className="mb-6 font-display text-xl"
-                        style={{ color: theme.text, fontFamily: FONT_FAMILY_STACK[settings.fontFamily] }}
-                      >
-                        {chapter.label}
-                      </h2>
+                      {showsHeading(chapter.label) && (
+                        <h2
+                          className="mb-6 font-display text-xl"
+                          style={{ color: theme.text, fontFamily: FONT_FAMILY_STACK[settings.fontFamily] }}
+                        >
+                          {chapter.label}
+                        </h2>
+                      )}
                       {chapter.translated && <p className={TRANSLATION_LABEL_CLASS}>{translationLabelText}</p>}
                       <div
                         dir={chapter.translated && translationRtl ? 'rtl' : undefined}
