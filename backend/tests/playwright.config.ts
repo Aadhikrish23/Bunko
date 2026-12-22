@@ -4,6 +4,10 @@ import { defineConfig } from '@playwright/test';
 // is taken); the health check follows it.
 const baseURL = process.env.API_BASE_URL ?? 'http://localhost:3000';
 
+// The test process has to see the same provider as the server it starts: specs
+// ask isAssistantConfigured() what the API should report.
+process.env.AI_PROVIDER = 'mock';
+
 export default defineConfig({
   testDir: '.',
   fullyParallel: true,

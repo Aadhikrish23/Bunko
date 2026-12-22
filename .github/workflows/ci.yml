@@ -28,9 +28,31 @@ jobs:
       redis:
         image: redis:7
         ports: ["6379:6379"]
+      # MinIO no longer publishes minio/minio; this is a frozen copy of it that
+      # also creates the bucket itself (a service container cannot run `mc`).
+      minio:
+        image: bitnamilegacy/minio:latest
+        env:
+          MINIO_ROOT_USER: bunko-ci
+          MINIO_ROOT_PASSWORD: bunko-ci-secret
+          MINIO_DEFAULT_BUCKETS: bunko-ci:download
+        ports: ["9000:9000"]
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgresql://bunko:bunko@localhost:5432/bunko_test?schema=public
       REDIS_URL: redis://localhost:6379
+      # Throwaway values for the job's own containers, not real secrets.
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: bunko-ci
+      S3_ACCESS_KEY_ID: bunko-ci
+      S3_SECRET_ACCESS_KEY: bunko-ci-secret
+      JWT_ACCESS_SECRET: ci-access-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
