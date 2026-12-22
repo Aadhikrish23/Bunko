@@ -1457,3 +1457,12 @@ Owner feedback, 2026-12-22.
 - [x] Volumes are listed in order after the whole work
 - [x] Generated spine art (T-109) is off unless NVIDIA_IMAGE_MODEL names a working model
 
+### T-142 — Reader: page turning, long books and controls
+Owner feedback, 2026-12-22 (tried with an EPUB, an English PDF and a 4,000-page Tamil PDF).
+
+- [x] Own 3D page turner that builds only the pages in view; react-pageflip removed
+- [x] Long books are laid out in short turns and open at the reader's place
+- [x] PDF line breaks are rejoined without moving saved places or highlights
+- [x] Reader bars and panels follow the page theme; one panel at a time, toolbar kept in reach
+- [x] Switching between scroll and book view keeps the place
+

@@ -11,7 +11,9 @@
 
 @layer base {
   /* One set of class names, two sets of values: dark is the default. */
-  :root {
+  /* [data-theme] on an element too: the reader follows its own page colour. */
+  :root,
+  [data-theme='dark'] {
     color-scheme: dark;
     --paper-50: 15 18 20;
     --paper-100: 23 27 30;
@@ -40,7 +42,8 @@
     --chart-bar-hover: 124 194 154;
   }
 
-  :root[data-theme='light'] {
+  :root[data-theme='light'],
+  [data-theme='light'] {
     color-scheme: light;
     --paper-50: 251 248 243;
     --paper-100: 244 238 227;
@@ -407,4 +410,78 @@
       transform: translateY(-10px);
     }
   }
+}
+
+/* The reader's open book (PageTurner). A leaf swings on the spine; its two faces are the pages on its two sides. */
+.book-spread {
+  perspective: 2600px;
+}
+.page-stack {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  background: repeating-linear-gradient(to right, rgb(var(--paper-100)) 0 1px, rgb(var(--paper-300)) 1px 2px);
+}
+.turning-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  animation: 0.65s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+}
+.turning-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.turning-face-back {
+  transform: rotateY(180deg);
+}
+/* The page darkens as it stands up from the book. */
+.turning-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 60%);
+  opacity: 0;
+  animation: leaf-shade 0.65s ease-in-out both;
+}
+.turning-leaf-spread-forward {
+  transform-origin: left center;
+  animation-name: leaf-forward;
+}
+.turning-leaf-spread-back {
+  transform-origin: right center;
+  animation-name: leaf-back;
+}
+.turning-leaf-single-forward {
+  transform-origin: left center;
+  animation-name: leaf-away;
+}
+.turning-leaf-single-back {
+  transform-origin: left center;
+  animation-name: leaf-return;
+}
+@keyframes leaf-forward {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(-180deg); }
+}
+@keyframes leaf-back {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+@keyframes leaf-away {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(-100deg); }
+}
+@keyframes leaf-return {
+  from { transform: rotateY(-100deg); }
+  to { transform: rotateY(0deg); }
+}
+@keyframes leaf-shade {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }

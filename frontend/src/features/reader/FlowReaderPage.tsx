@@ -26,8 +26,6 @@ import {
   type TouchEvent,
 } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import HTMLFlipBookImport from 'react-pageflip';
-import 'page-flip/src/Style/stPageFlip.css';
 import { Button } from '../../components/ui/Button';
 import { AssistantDrawer } from '../assistant/AssistantDrawer';
 import { AssistantLauncher } from '../assistant/AssistantLauncher';
@@ -81,14 +79,12 @@ import {
   type Mark,
   type PageFragment,
 } from './flow-layout';
+import { PageTurner } from './PageTurner';
+import { inSlices } from './in-slices';
+import { unwrapLines } from './pdf-reflow';
 
 const PROGRESS_DEBOUNCE_MS = 4000;
 
-// See react-pageflip's IProps note in PdfReader.tsx — its typings require
-// every internal setting even though the library's own defaults cover
-// them; loosened here for the same reason.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const HTMLFlipBook = HTMLFlipBookImport as any;
 
 const FONT_FAMILY_STACK: Record<ReaderFontFamily, string> = {
   serif: "'Lora', Georgia, 'Times New Roman', serif",
@@ -182,13 +178,13 @@ export function FlowReaderPage() {
   const settingsInitial = useMemo(() => loadReaderSettings(), []);
   const [settings, setSettings] = useState<ReaderSettings>(settingsInitial);
   const theme = THEME_STYLES[settings.theme];
-  // The reader theme is the book's own paper and ink; the toolbar, desk and bars around it stay the
-  // app's usual light look so choosing Dark or Sepia changes the page, not the whole screen.
-  const chrome = THEME_STYLES.paper;
+  // The bars around the book follow its paper, and the app's colour names with them (data-theme on the root),
+  // so hover states and panels never mix a light reader with dark controls.
+  const chrome = theme;
   const isContinuous = settings.pageTurnMode === 'continuous';
   // SRS §31 — OS reduce-motion preference. Treated the same as Paginated
   // mode everywhere a page turn would otherwise animate: instant index
-  // jump instead of react-pageflip's curl.
+  // jump instead of an animated turn.
   const reducedMotion = usePrefersReducedMotion();
   const useInstantPageTurns = isContinuous ? false : settings.pageTurnMode === 'paginated' || reducedMotion;
 
@@ -216,14 +212,14 @@ export function FlowReaderPage() {
   const [showTranslatePanel, setShowTranslatePanel] = useState(false);
   const [showMore, setShowMore] = useState(false);
   // One panel at a time over the book: opening one closes the others (the one that just opened stays).
-  const panelFlags = [showSettingsDrawer, showSearchDrawer, showAnnotationsDrawer, showChapterList, showBookmarks, showTranslatePanel];
+  const panelFlags = [showSettingsDrawer, showSearchDrawer, showAnnotationsDrawer, showChapterList, showBookmarks, showTranslatePanel, showSoundtrack];
   const previousPanelFlags = useRef(panelFlags);
   useEffect(() => {
     const previous = previousPanelFlags.current;
     previousPanelFlags.current = panelFlags;
     const justOpened = panelFlags.findIndex((open, i) => open && !previous[i]);
     if (justOpened < 0) return;
-    const closers = [setShowSettingsDrawer, setShowSearchDrawer, setShowAnnotationsDrawer, setShowChapterList, setShowBookmarks, setShowTranslatePanel];
+    const closers = [setShowSettingsDrawer, setShowSearchDrawer, setShowAnnotationsDrawer, setShowChapterList, setShowBookmarks, setShowTranslatePanel, setShowSoundtrack];
     closers.forEach((close, i) => {
       if (i !== justOpened && panelFlags[i]) close(false);
     });
@@ -291,14 +287,7 @@ export function FlowReaderPage() {
   const sizeMeasuredRef = useRef(false);
   const [sizeMeasured, setSizeMeasured] = useState(false);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- react-pageflip's ref exposes an untyped pageFlip() instance
-  const flipBookRef = useRef<any>(null);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
-  // A non-adjacent jump (TOC, bookmark, search, scrubber, re-layout) forces
-  // a remount by bumping this: react-pageflip's flip()/turnToPage() proved
-  // unreliable for a non-adjacent target, so a remount with a fresh
-  // startPage is used instead.
-  const [jumpNonce, setJumpNonce] = useState(0);
 
   // The cover is shown as its own full-bleed "closed book" screen rather
   // than inside the flipbook's two-page spread; coverOpened flips true once
@@ -312,6 +301,9 @@ export function FlowReaderPage() {
   // A timer, not requestAnimationFrame: frames don't run in a background tab, which would
   // leave the throttle stuck and position tracking dead (R4-03).
   const scrollTimerRef = useRef<number | null>(null);
+  // False while the only scrolling is the app's own (opening at a place): reading the place back from those
+  // pixels would land a page or so earlier. A wheel, touch, click or key from the reader makes it theirs.
+  const readerScrolledRef = useRef(false);
   const [scrollProgressPercent, setScrollProgressPercent] = useState(0);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -353,18 +345,26 @@ export function FlowReaderPage() {
     resizeObserverRef.current?.disconnect();
     resizeObserverRef.current = null;
     if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const { width, height } = entry.contentRect;
-      const committed = committedSizeRef.current;
-      // The first real measurement is always taken, however close it is to the placeholder
-      // size, and is what lets the book render at all (R12-07).
-      if (sizeMeasuredRef.current && Math.abs(width - committed.width) < 24 && Math.abs(height - committed.height) < 24) return;
+    let settle: number | undefined;
+    const commit = (width: number, height: number) => {
       sizeMeasuredRef.current = true;
       setSizeMeasured(true);
       committedSizeRef.current = { width, height };
       setContainerSize({ width: Math.max(200, width), height: Math.max(200, height) });
+    };
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      // The first real measurement is taken at once, and is what lets the book render at all (R12-07).
+      if (!sizeMeasuredRef.current) return commit(width, height);
+      // Later ones once the window has stopped moving, and exactly: a size left a few pixels stale breaks the
+      // pages in other places, and the reader comes back to a different spread.
+      clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        const committed = committedSizeRef.current;
+        if (Math.abs(width - committed.width) >= 2 || Math.abs(height - committed.height) >= 2) commit(width, height);
+      }, 150);
     });
     observer.observe(el);
     resizeObserverRef.current = observer;
@@ -463,14 +463,17 @@ export function FlowReaderPage() {
   const displayChapters = useMemo(
     () =>
       applyTranslations(chapters.data?.chapters ?? [], usable, showTranslated && translationLanguage !== null)
-        .slice()
+        .map((ch) => (chapters.data?.format === 'PDF' && !ch.translated ? { ...ch, text: unwrapLines(ch.text) } : ch))
         .sort((a, b) => a.order - b.order),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chapters.data, usableKey, showTranslated, translationLanguage],
   );
 
-  const pages = useMemo<FlowPage[]>(() => {
-    if (displayChapters.length === 0) return [];
+  // Laid out in short turns: a book of thousands of pages opens at the reader's place while the rest follows.
+  const [pages, setPages] = useState<FlowPage[]>([]);
+  const [laidOut, setLaidOut] = useState(1);
+  useEffect(() => {
+    if (displayChapters.length === 0 || manifest.isLoading) return;
     const pad = bookWidth * MARGIN_SIZE_FRACTION[settings.marginSize];
     const measurer = createMeasurer({
       width: bookWidth - 2 * pad,
@@ -481,8 +484,12 @@ export function FlowReaderPage() {
       gap: PARAGRAPH_GAP,
     });
     const result: FlowPage[] = [];
-    try {
-      displayChapters.forEach((chapter, chapterIndex) => {
+    const wanted = currentPositionRef.current ?? (editionId ? readLocal(`bunko_flow_pos_${editionId}`) : null) ?? manifest.data?.startPosition;
+    const stop = inSlices({
+      count: displayChapters.length,
+      needed: displayChapters.findIndex((ch) => ch.structuralId === wanted),
+      step: (chapterIndex) => {
+        const chapter = displayChapters[chapterIndex]!;
         const isCoverPlaceholder = chapterIndex === 0 && chapter.text.trim().length === 0;
         const heading = () => {
           const h = document.createElement('h2');
@@ -495,8 +502,8 @@ export function FlowReaderPage() {
           label.textContent = translationLabelText;
           return [h, label];
         };
-        const laidOut = isCoverPlaceholder ? [{ fragments: [], start: 0 }] : measurer.layoutChapter(chapter.text, heading);
-        laidOut.forEach((page, i) => {
+        const chapterLayout = isCoverPlaceholder ? [{ fragments: [], start: 0 }] : measurer.layoutChapter(chapter.text, heading);
+        chapterLayout.forEach((page, i) => {
           result.push({
             chapterOrder: chapter.order,
             chapterLabel: chapter.label,
@@ -508,13 +515,18 @@ export function FlowReaderPage() {
             translated: chapter.translated,
           });
         });
-      });
-    } finally {
+      },
+      publish: (done) => {
+        setPages(result.slice());
+        setLaidOut(done / displayChapters.length);
+      },
+    });
+    return () => {
+      stop();
       measurer.dispose();
-    }
-    return result;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayChapters, bookWidth, bookHeight, settings.fontScale, settings.lineHeight, settings.marginSize, settings.fontFamily, fontsVersion, translationLabelText]);
+  }, [manifest.isLoading, displayChapters, bookWidth, bookHeight, settings.fontScale, settings.lineHeight, settings.marginSize, settings.fontFamily, fontsVersion, translationLabelText]);
 
   const pagesRef = useRef<FlowPage[]>([]);
   pagesRef.current = pages;
@@ -604,6 +616,7 @@ export function FlowReaderPage() {
       const fraction = length > 0 ? Math.min(1, offset / length) : 0;
       const top = sectionTop(container, section) + fraction * section.offsetHeight - 16;
       container.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+      readerScrolledRef.current = false;
     }
     handlePositionChange(structuralId, offset);
   }
@@ -611,7 +624,6 @@ export function FlowReaderPage() {
   function showPage(target: number) {
     if (target !== 0) setCoverOpened(true);
     setCurrentPageIndex(target);
-    setJumpNonce((n) => n + 1);
     const page = pagesRef.current[target];
     if (page) handlePositionChange(page.structuralId, page.start);
   }
@@ -626,7 +638,6 @@ export function FlowReaderPage() {
     if (target == null) return;
     if (target !== 0) setCoverOpened(true);
     setCurrentPageIndex(target);
-    setJumpNonce((n) => n + 1);
     // A jump never fires onFlip, so position tracking is updated here.
     handlePositionChange(structuralId, offset);
   }
@@ -662,7 +673,6 @@ export function FlowReaderPage() {
     const sid = currentPositionRef.current;
     const target = sid ? pageIndexFor(sid, currentOffsetRef.current) : null;
     setCurrentPageIndex((idx) => target ?? Math.min(idx, pages.length - 1));
-    setJumpNonce((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pages]);
 
@@ -680,40 +690,19 @@ export function FlowReaderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.pageTurnMode]);
 
-  // react-pageflip keeps the onFlip it was mounted with, so this must never close over a
-  // render's state: it goes through a ref to the latest handler (R4-02 -- a first-render
-  // closure saw no chapters and never updated the chapter name).
-  const positionChangeRef = useRef(handlePositionChange);
-  positionChangeRef.current = handlePositionChange;
-  const handleFlip = useCallback((e: { data?: unknown }) => {
-    const idx = Number(e?.data);
-    if (!Number.isFinite(idx)) return;
-    setCurrentPageIndex(idx);
-    if (idx > 0) setCoverOpened(true);
-    const page = pagesRef.current[idx];
-    if (page) positionChangeRef.current(page.structuralId, page.start);
-  }, []);
-
   const canGoBack = viewStart(currentPageIndex) > 0;
   const canGoForward = adjacentView(1) < pages.length;
 
-  // Paginated mode turns instantly (react-pageflip always animates
-  // flipPrev/flipNext, so this jumps to the target view instead).
   function handlePrevPage() {
-    if (!canGoBack) return;
-    if (useInstantPageTurns) showPage(Math.max(0, adjacentView(-1)));
-    else flipBookRef.current?.pageFlip()?.flipPrev();
+    if (canGoBack) showPage(Math.max(0, adjacentView(-1)));
   }
 
   function handleNextPage() {
-    if (!canGoForward) return;
-    if (useInstantPageTurns) showPage(adjacentView(1));
-    else flipBookRef.current?.pageFlip()?.flipNext();
+    if (canGoForward) showPage(adjacentView(1));
   }
 
-  // Dragging the page's own corner to turn it (T-114, R2-08 follow-up): react-pageflip's
-  // built-in mouse drag is off everywhere else so clicking and dragging through the text
-  // selects it instead of flipping — but a reader expects to still be able to grab the page
+  // Dragging the page's own corner to turn it (T-114, R2-08 follow-up): clicking and dragging
+  // through the text selects it instead of turning — but a reader expects to still be able to grab the page
   // corner itself and pull it over, so these two small hotzones (bottom-right next, bottom-left
   // prev) get their own pointer handling, independent of the library's useMouseEvents flag.
   const CORNER_DRAG_COMMIT_PX = 28;
@@ -764,6 +753,14 @@ export function FlowReaderPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Scrolling by keyboard is the reader's too.
+  useEffect(() => {
+    if (!isContinuous) return;
+    const mine = () => (readerScrolledRef.current = true);
+    window.addEventListener('keydown', mine);
+    return () => window.removeEventListener('keydown', mine);
+  }, [isContinuous]);
+
   const keysEnabled = !isContinuous && !showCoverSplash && !showNoteComposer && !endedSession && !activeSelection;
   useEffect(() => {
     if (!keysEnabled) return;
@@ -797,6 +794,7 @@ export function FlowReaderPage() {
       const { scrollTop, scrollHeight, clientHeight } = container;
       const percent = scrollHeight > clientHeight ? (scrollTop / (scrollHeight - clientHeight)) * 100 : 0;
       setScrollProgressPercent(Math.max(0, Math.min(100, percent)));
+      if (!readerScrolledRef.current) return;
 
       // "Current" section is whichever one's heading has scrolled past the
       // top edge most recently.
@@ -1157,8 +1155,8 @@ export function FlowReaderPage() {
   const view = viewStart(currentPageIndex);
   const pageCountLabel =
     pagesPerView === 2 && view + 1 < pages.length && !(hasCoverPage && view === 0)
-      ? `Pages ${view + 1}–${view + 2} of ${pages.length}`
-      : `Page ${view + 1} of ${pages.length}`;
+      ? `Pages ${view + 1}–${view + 2} of ${pages.length}${laidOut < 1 ? '+' : ''}`
+      : `Page ${view + 1} of ${pages.length}${laidOut < 1 ? '+' : ''}`;
 
   // The text of what's on screen, page by page, for translating it (null where there are no pages).
   const spread = isContinuous || showCoverSplash ? [] : [pages[view], pagesPerView === 2 && !(hasCoverPage && view === 0) ? pages[view + 1] : undefined];
@@ -1242,6 +1240,45 @@ export function FlowReaderPage() {
     };
   }
 
+  function renderPage(i: number) {
+    const page = pages[i];
+    if (!page) return null;
+    if (page.isCoverPlaceholder) {
+      return (
+        <div
+          style={{ backgroundColor: theme.paperBg, ...pageFilterStyle }}
+          className="flex h-full w-full items-center justify-center overflow-hidden p-6 text-center"
+        >
+          {coverImageUrl ? (
+            <img src={coverImageUrl} alt={page.chapterLabel} className="h-full w-full object-cover" />
+          ) : (
+            <span className="font-display text-lg" style={{ color: theme.text }}>
+              {page.chapterLabel}
+            </span>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div
+        style={{ backgroundColor: theme.paperBg, color: theme.text, ...pagePadding(i), ...pageFilterStyle }}
+        className="reader-pages relative flex h-full w-full select-text flex-col overflow-hidden"
+      >
+        {renderPageText(page)}
+        {pagesPerView === 2 && (
+          <div
+            aria-hidden="true"
+            style={{
+              [isLeftPage(i) ? 'right' : 'left']: 0,
+              background: `linear-gradient(to ${isLeftPage(i) ? 'left' : 'right'}, rgba(0, 0, 0, ${isDarkPage ? 0.45 : 0.13}), transparent)`,
+            }}
+            className="pointer-events-none absolute inset-y-0 w-8"
+          />
+        )}
+      </div>
+    );
+  }
+
   function renderPageText(page: FlowPage) {
     const marks = page.translated ? [] : withFlash(page.structuralId, marksByChapter.get(page.structuralId) ?? []);
     return (
@@ -1262,7 +1299,11 @@ export function FlowReaderPage() {
   }
 
   return (
-    <div style={{ backgroundColor: chrome.bg }} className="flex h-dvh select-none flex-col">
+    <div
+      data-theme={parseInt(theme.paperBg.slice(1, 3), 16) < 0x80 ? 'dark' : 'light'}
+      style={{ backgroundColor: chrome.bg }}
+      className="flex h-dvh select-none flex-col"
+    >
       {/* Selected text has to show on every reading theme, dark ones included. */}
       <style>{`.reader-pages ::selection { background: ${isDarkPage ? 'rgba(140, 170, 255, 0.5)' : 'rgba(70, 120, 200, 0.3)'}; color: ${theme.text}; }`}</style>
       <header
@@ -1630,7 +1671,9 @@ export function FlowReaderPage() {
         />
       )}
 
-      <AssistantLauncher compact open={assistantOpen} onToggle={() => setAssistantOpen((v) => !v)} />
+      {!(showSettingsDrawer || showSearchDrawer || showAnnotationsDrawer || showSoundtrack) && (
+        <AssistantLauncher compact open={assistantOpen} onToggle={() => setAssistantOpen((v) => !v)} />
+      )}
       {assistantOpen && <AssistantDrawer onClose={() => setAssistantOpen(false)} />}
 
       <ReaderSoundtrack
@@ -1700,6 +1743,9 @@ export function FlowReaderPage() {
         <div
           ref={scrollContainerRef}
           onScroll={handleScrollContainerScroll}
+          onWheel={() => (readerScrolledRef.current = true)}
+          onTouchStart={() => (readerScrolledRef.current = true)}
+          onPointerDown={() => (readerScrolledRef.current = true)}
           style={{ backgroundColor: theme.bg, ...pageFilterStyle }}
           className="reader-pages flex-1 select-text overflow-y-auto"
         >
@@ -1792,79 +1838,16 @@ export function FlowReaderPage() {
           {/* The drag-to-turn corners belong to the book itself, so they sit on its own corners, not
               the corners of the whole reading area. */}
           <div className="relative">
-          <HTMLFlipBook
-            key={`${pages.length}-${bookWidth}-${bookHeight}-${pagesPerView}-${jumpNonce}`}
-            ref={flipBookRef}
+          <PageTurner
+            index={viewStart(currentPageIndex)}
+            count={pages.length}
+            perView={pagesPerView}
+            hasCover={hasCoverPage}
             width={bookWidth}
             height={bookHeight}
-            size="fixed"
-            startPage={currentPageIndex}
-            showCover={hasCoverPage}
-            usePortrait={isSinglePage}
-            drawShadow
-            flippingTime={useInstantPageTurns ? 1 : 700}
-            maxShadowOpacity={0.5}
-            showPageCorners={false}
-            // Mouse and touch go to the text (selecting, highlighting) rather than flipping
-            // the page, which useMouseEvents={false} alone achieves (R2-08) — `disableFlipByClick`
-            // must stay off: page-flip's flipNext()/flipPrev() are implemented as a synthetic
-            // flip() at a computed corner point, and `disableFlipByClick: true` makes that same
-            // point-on-corner check gate flip() itself, not just real click/drag input. With it
-            // set, the Prev/Next buttons (and the corner-drag hotzones below) called a real
-            // flipNext()/flipPrev() that silently did nothing whenever that synthetic point
-            // missed the library's own corner hit-zone — this is what made page-turning appear
-            // to work once and then stop (T-114 follow-up).
-            useMouseEvents={false}
-            className="rounded-sm shadow-[0_25px_60px_rgba(0,0,0,0.35)]"
-            style={{}}
-            onFlip={handleFlip}
-          >
-            {/* react-pageflip rewrites the whole style attribute of each
-                page element it's given, so theme, padding and filter live on
-                an inner div it never touches. */}
-            {pages.map((page, i) =>
-              page.isCoverPlaceholder ? (
-                <div key={i} className="h-full w-full overflow-hidden [backface-visibility:hidden]">
-                  <div
-                    style={{ backgroundColor: theme.paperBg, ...pageFilterStyle }}
-                    className="flex h-full w-full items-center justify-center overflow-hidden p-6 text-center"
-                  >
-                    {coverImageUrl ? (
-                      <img src={coverImageUrl} alt={page.chapterLabel} className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="font-display text-lg" style={{ color: theme.text }}>
-                        {page.chapterLabel}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div key={i} className="h-full w-full overflow-hidden [backface-visibility:hidden]">
-                  <div
-                    style={{
-                      backgroundColor: theme.paperBg,
-                      color: theme.text,
-                      ...pagePadding(i),
-                      ...pageFilterStyle,
-                    }}
-                    className="reader-pages relative flex h-full w-full flex-col overflow-hidden select-text"
-                  >
-                    {renderPageText(page)}
-                    {pagesPerView === 2 && (
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          [isLeftPage(i) ? 'right' : 'left']: 0,
-                          background: `linear-gradient(to ${isLeftPage(i) ? 'left' : 'right'}, rgba(0, 0, 0, ${isDarkPage ? 0.45 : 0.13}), transparent)`,
-                        }}
-                        className="pointer-events-none absolute inset-y-0 w-8"
-                      />
-                    )}
-                  </div>
-                </div>
-              )
-            )}
-          </HTMLFlipBook>
+            instant={useInstantPageTurns}
+            renderPage={renderPage}
+          />
           {canGoForward && (
             <div
               role="button"
