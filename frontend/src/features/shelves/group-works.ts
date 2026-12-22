@@ -12,8 +12,8 @@ const MIN_ROW = 2;
 // bookcase: series stay together first, then by genre, with everything
 // else sharing a general row — rather than one long undifferentiated row,
 // or a row per book.
-export function groupWorksForShelf(works: Work[]): WorkGroup[] {
-  const bySeriesName = new Map<string, Work[]>();
+export function groupWorksForShelf<T extends Work>(works: T[]): { label: string; works: T[] }[] {
+  const bySeriesName = new Map<string, T[]>();
   for (const work of works) {
     if (!work.seriesName) continue;
     const group = bySeriesName.get(work.seriesName) ?? [];
@@ -25,7 +25,7 @@ export function groupWorksForShelf(works: Work[]): WorkGroup[] {
   const seriesRows = [...bySeriesName.entries()].filter(([, group]) => group.length >= MIN_ROW);
   const inSeriesRow = new Set(seriesRows.flatMap(([, group]) => group));
 
-  const byGenre = new Map<string, Work[]>();
+  const byGenre = new Map<string, T[]>();
   for (const work of works) {
     if (inSeriesRow.has(work) || !work.genres[0]) continue;
     const group = byGenre.get(work.genres[0]) ?? [];
@@ -35,8 +35,8 @@ export function groupWorksForShelf(works: Work[]): WorkGroup[] {
   const genreRows = [...byGenre.entries()].filter(([, group]) => group.length >= MIN_ROW);
   const inGenreRow = new Set(genreRows.flatMap(([, group]) => group));
 
-  const byLabel = ([a]: [string, Work[]], [b]: [string, Work[]]) => a.localeCompare(b);
-  const groups: WorkGroup[] = [...seriesRows.sort(byLabel), ...genreRows.sort(byLabel)].map(([label, group]) => ({
+  const byLabel = ([a]: [string, T[]], [b]: [string, T[]]) => a.localeCompare(b);
+  const groups: { label: string; works: T[] }[] = [...seriesRows.sort(byLabel), ...genreRows.sort(byLabel)].map(([label, group]) => ({
     label,
     works: group,
   }));

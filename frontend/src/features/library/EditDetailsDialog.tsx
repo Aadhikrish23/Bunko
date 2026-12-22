@@ -56,6 +56,7 @@ export function EditDetailsDialog({ work, onClose }: { work: Work; onClose: () =
           <input type="checkbox" checked={form.volumeSet} onChange={(e) => setForm((f) => ({ ...f, volumeSet: e.target.checked }))} />
           This series is one book printed in volumes
         </label>
+        {form.volumeSet && !form.seriesName.trim() && <p className="text-xs text-ember-600">Type the series name, the same on every volume.</p>}
         <label className="flex flex-col gap-1 text-xs font-medium text-paper-700">
           Description
           <textarea
@@ -70,7 +71,7 @@ export function EditDetailsDialog({ work, onClose }: { work: Work; onClose: () =
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" isLoading={update.isPending} disabled={!form.title.trim()}>
+          <Button type="submit" isLoading={update.isPending} disabled={!form.title.trim() || (form.volumeSet && !form.seriesName.trim())}>
             Save
           </Button>
         </div>

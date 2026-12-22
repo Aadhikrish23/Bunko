@@ -8,6 +8,8 @@ import { languageCode } from '../../lib/language-code';
 
 interface BookSpineProps {
   workId: string;
+  /** How many volumes stand here as one book. */
+  volumes?: number;
   title: string;
   coverImageUrl?: string | null;
   /** Uploaded or NVIDIA-generated spine art (T-109); shown in spine mode in place of the generated placeholder. */
@@ -95,6 +97,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 // mode spine out. Pointing at it or focusing it tips it toward the reader; opening it slides it out.
 export function BookSpine({
   workId,
+  volumes,
   title,
   coverImageUrl,
   spineImageUrl,
@@ -133,9 +136,10 @@ export function BookSpine({
   const angle = opening ? 0 : active ? (viewMode === 'cover' ? book.angle - 18 : 60) : book.angle;
   const lift = opening ? 'translateY(-16px) scale(1.06)' : active ? 'translateY(-8px)' : 'none';
   const label =
-    viewMode === 'cover'
+    (volumes ? `${volumes} volumes: ` : '') +
+    (viewMode === 'cover'
       ? `${title}${authors?.length ? ` by ${authors.join(', ')}` : ''}${originalLanguage ? ` (Original: ${originalLanguage})` : ''}`
-      : `${title}${displayAuthor ? ` by ${displayAuthor}` : ''}${originalLanguage ? ` · Orig: ${originalLanguage}` : ''}`;
+      : `${title}${displayAuthor ? ` by ${displayAuthor}` : ''}${originalLanguage ? ` · Orig: ${originalLanguage}` : ''}`);
 
   function activate(on: boolean) {
     setActive(on);
@@ -224,6 +228,12 @@ export function BookSpine({
             }
           />
         </span>
+        {/* The brass band that holds a set together. */}
+        {volumes && (
+          <span className="pointer-events-none absolute inset-x-0 bottom-3 z-10 whitespace-nowrap border-y border-wood-900/60 bg-wood-200 py-0.5 text-center text-[9px] font-bold uppercase text-wood-900 shadow">
+            {volumes} vols
+          </span>
+        )}
       </button>
 
       {/* Move/Remove come AFTER the open button in DOM order so forward Tab reaches "open" first:

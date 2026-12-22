@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, FileText, ImagePlus, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Clock, FileText, ImagePlus, Layers, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAssistantPageBook } from '../assistant/AssistantPageContext';
@@ -21,6 +21,7 @@ import { Toast } from '../../components/ui/Toast';
 import { LogSessionDialog } from '../journal/LogSessionDialog';
 import { AddEditionDialog } from './AddEditionDialog';
 import { BookCover } from './BookCover';
+import { CombineVolumesDialog } from './CombineVolumesDialog';
 import { ContinueReadingButton } from './ContinueReadingButton';
 import { EditDetailsDialog } from './EditDetailsDialog';
 import { VolumesPanel } from './VolumesPanel';
@@ -103,6 +104,7 @@ export function BookDetailPage() {
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [isEditingCover, setIsEditingCover] = useState(false);
   const [isEditingDetails, setIsEditingDetails] = useState(false);
+  const [isCombining, setIsCombining] = useState(false);
 
   if (work.isLoading) return <PageSpinner />;
   if (work.isError || !work.data) {
@@ -159,6 +161,13 @@ export function BookDetailPage() {
               className="focus-visible:focus-ring mt-1 flex items-center gap-1.5 text-sm font-medium text-moss-700 hover:underline max-sm:py-2"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit details
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsCombining(true)}
+              className="focus-visible:focus-ring mt-1 flex items-center gap-1.5 text-sm font-medium text-moss-700 hover:underline max-sm:py-2"
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" /> Combine into volumes
             </button>
           </div>
 
@@ -230,6 +239,8 @@ export function BookDetailPage() {
           </button>
         </div>
       </div>
+
+      {isCombining && <CombineVolumesDialog work={data} onClose={() => setIsCombining(false)} />}
 
       {isEditingDetails && <EditDetailsDialog work={data} onClose={() => setIsEditingDetails(false)} />}
 

@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import type { Work } from '../../lib/api/types';
+import type { ShelfEntry } from '../library/volumes';
 import { BookSpine } from './BookSpine';
 import { leanFor, partFor } from './lean';
 import { useSettle } from './use-settle';
@@ -8,7 +9,7 @@ import { Ornament } from './Ornament';
 interface ShelfRowProps {
   /** Series or genre names, keyed by the first book of each run. */
   groupStarts?: Record<string, string>;
-  works: Work[];
+  works: ShelfEntry<Work>[];
   viewMode?: 'cover' | 'spine';
   draggedWorkId?: string | null;
   dragOverTarget?: { workId: string; position: 'before' | 'after' } | null;
@@ -88,6 +89,7 @@ export function ShelfRow({
               )}
             <BookSpine
               workId={work.id}
+              volumes={work.volumeIds?.length}
               title={work.title}
               coverImageUrl={work.coverImageUrl}
               spineImageUrl={work.spineImageUrl}

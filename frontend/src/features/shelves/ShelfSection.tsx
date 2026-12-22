@@ -2,6 +2,10 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
+import { Modal } from '../../components/ui/Modal';
+import { BookCover } from '../library/BookCover';
+import { StatusBadge } from '../library/StatusBadge';
+import { foldVolumes, volumesOf, type ShelfEntry } from '../library/volumes';
 import { RackName } from './RackName';
 import { groupWorksForShelf } from './group-works';
 import { filterShelfWorks } from './shelf-filter';
@@ -25,6 +29,8 @@ export interface SortSignal {
 export interface ShelfDrag {
   workId: string;
   fromShelfId: string | null;
+  /** Set when a whole set of volumes is being dragged. */
+  volumeIds?: string[];
 }
 
 interface ShelfSectionProps {
@@ -140,6 +146,8 @@ export function ShelfSection({
   }, [noOrderYet, settled, savedOnServer, works.length]);
 
   const orderedWorks = useMemo(() => sortWorksByOrder(works, order), [works, order]);
+  // The set whose volumes are being picked from.
+  const [openSet, setOpenSet] = useState<ShelfEntry<Work> | null>(null);
 
   const lowerQuery = query.trim().toLowerCase();
   const visibleWorks = useMemo(
@@ -149,14 +157,16 @@ export function ShelfSection({
 
   // One rack per shelf. With an arrangement picked the books stand in that order; with none they are
   // grouped by series and genre, each run named beside its first book.
+  // A work in volumes stands as one book.
+  const entries = useMemo(() => foldVolumes(visibleWorks), [visibleWorks]);
   const { rack, groupStarts } = useMemo(() => {
-    const groups = initialSort ? [] : groupWorksForShelf(visibleWorks);
-    if (groups.length <= 1) return { rack: visibleWorks, groupStarts: {} as Record<string, string> };
+    const groups = initialSort ? [] : groupWorksForShelf(entries);
+    if (groups.length <= 1) return { rack: entries, groupStarts: {} as Record<string, string> };
     return {
       rack: groups.flatMap((group) => group.works),
       groupStarts: Object.fromEntries(groups.map((group) => [group.works[0]!.id, group.label])),
     };
-  }, [visibleWorks, initialSort]);
+  }, [entries, initialSort]);
 
   // Books that do not fit one board carry on to the next. A spine photo can make a book as thick
   // as they come, so those are given the most room.
@@ -208,6 +218,10 @@ export function ShelfSection({
   async function moveIn(foreign: ShelfDrag, index: number) {
     const moved = await onMoveWork(foreign, shelfId);
     if (!moved) return;
+    // The other volumes of a set go with the one that was dragged.
+    for (const id of foreign.volumeIds ?? []) {
+      if (id !== foreign.workId) await onMoveWork({ ...foreign, workId: id }, shelfId);
+    }
     const currentOrder = orderedWorks.map((w) => w.id).filter((id) => id !== foreign.workId);
     currentOrder.splice(Math.min(index, currentOrder.length), 0, foreign.workId);
     persistOrder(currentOrder);
@@ -348,7 +362,7 @@ export function ShelfSection({
             viewMode={viewMode}
             draggedWorkId={draggedWorkId}
             dragOverTarget={dragOverTarget}
-            onDragStartBook={(workId) => onDragStartWork({ workId, fromShelfId: shelfId })}
+            onDragStartBook={(workId) => onDragStartWork({ workId, fromShelfId: shelfId, volumeIds: rack.find((w) => w.id === workId)?.volumeIds })}
             onDragOverBook={handleDragOverBook}
             onDragLeaveBook={handleDragLeaveBook}
             onDropBook={handleDropBook}
@@ -359,13 +373,41 @@ export function ShelfSection({
             }}
             onMoveBook={handleMoveBook}
             orderedWorkIds={orderedWorks.map((w) => w.id)}
-            onOpen={onOpen}
+            onOpen={(workId) => {
+              const set = rack.find((w) => w.id === workId && w.volumeIds);
+              if (set) setOpenSet(set);
+              else onOpen(workId);
+            }}
             onRemove={onRemove}
             emptyMessage={index === 0 && board === 0 ? emptyMessage : <Ornament seed={`${name}-${index}-${board}`} />}
           />
           ))}
         </section>
       ))}
+      {openSet && (
+        <Modal title={openSet.title} onClose={() => setOpenSet(null)}>
+          <ul className="flex flex-col divide-y divide-paper-200">
+            {volumesOf(works, openSet.title).map((volume) => (
+              <li key={volume.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenSet(null);
+                    onOpen(volume.id);
+                  }}
+                  className="focus-visible:focus-ring flex w-full items-center gap-3 py-2 text-left"
+                >
+                  <span className="w-10 flex-shrink-0">
+                    <BookCover title={volume.title} coverImageUrl={volume.coverImageUrl} workId={volume.id} />
+                  </span>
+                  <span className="flex-1 text-sm text-paper-900">Volume {volume.seriesPosition ?? '?'}</span>
+                  <StatusBadge status={volume.status} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
     </>
   );
 }

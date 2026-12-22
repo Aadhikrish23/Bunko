@@ -46,3 +46,32 @@ export function detailsChange(before: DetailsForm, after: DetailsForm): BookDeta
   if (changed('volumeSet')) patch.volumeSet = after.volumeSet || null;
   return patch;
 }
+
+const NUMBERED = /^(.*?)[\s,:–—-]*[([]?\s*(?:part|vol(?:ume)?\.?|book|பாகம்)\s*[-–—.]?\s*(\d{1,2})\s*[)\]]?\s*$/i;
+
+/** "Ponniyin Selvan - Part 2" is volume 2 of "Ponniyin Selvan"; a title with no number is its own name. */
+export function parseVolume(title: string): { base: string; number: number | null } {
+  const found = NUMBERED.exec(title.trim());
+  return found?.[1] ? { base: found[1].trim(), number: Number(found[2]) } : { base: title.trim(), number: null };
+}
+
+/** A shelf entry: one book, or a whole set of volumes standing as one. */
+export type ShelfEntry<T> = T & { volumeIds?: string[] };
+
+/** Volumes of one set (two or more here) become one entry named after the set, in the first volume's place. */
+export function foldVolumes<T extends Numbered & { id: string; title: string }>(works: T[]): ShelfEntry<T>[] {
+  const sets = new Map<string, T[]>();
+  const keyOf = (w: T) => (w.volumeSet && w.seriesName ? w.seriesName.trim().toLowerCase() : null);
+  for (const work of works) {
+    const key = keyOf(work);
+    if (key) sets.set(key, [...(sets.get(key) ?? []), work]);
+  }
+  return works.flatMap((work) => {
+    const key = keyOf(work);
+    const set = key ? sets.get(key)! : [];
+    if (set.length < 2) return [work];
+    const volumes = volumesOf(set, set[0]!.seriesName!);
+    if (volumes[0]!.id !== work.id) return [];
+    return [{ ...work, title: work.seriesName!, volumeIds: volumes.map((v) => v.id) }];
+  });
+}
