@@ -14,7 +14,7 @@ test.describe('GET /metadata/search (T-013a)', () => {
     const body = await response.json();
     expect(Array.isArray(body.data)).toBe(true);
     if (body.data.length > 0) {
-      expect(['open-library', 'inventaire', 'google-books']).toContain(body.data[0].externalSource);
+      expect(['open-library', 'inventaire', 'google-books', 'hardcover', 'wikipedia']).toContain(body.data[0].externalSource);
       expect(body.data[0]).toHaveProperty('externalId');
       expect(body.data[0]).toHaveProperty('title');
     }
