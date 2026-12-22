@@ -6,7 +6,8 @@ function renderTextToJpeg(lines: string[], width: number, height: number): Buffe
   ctx.fillStyle = 'white';
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = 'black';
-  ctx.font = '24px sans-serif';
+  // Name a real font: on Linux CI bare `sans-serif` can resolve to Unifont, which OCR reads as nothing.
+  ctx.font = '24px Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
   lines.forEach((line, i) => {
     ctx.fillText(line, 30, 50 + i * 36);
   });
