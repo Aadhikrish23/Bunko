@@ -72,9 +72,6 @@ jobs:
         run: npx playwright install --with-deps
       - name: API tests (Playwright)
         run: npm run test
-      - name: OCR diagnostic (temporary)
-        if: always()
-        run: NODE_ENV=development npx ts-node --transpile-only tests/ocr-diag.ts
 
   frontend:
     runs-on: ubuntu-latest
