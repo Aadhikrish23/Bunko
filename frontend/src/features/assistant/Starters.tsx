@@ -30,7 +30,7 @@ export function Starters({ onPick, sample }: { onPick: (text: string) => void; s
           rate it, notes, shelves. Or ask me anything about your books.
         </p>
       </div>
-      <dl className="grid gap-6 sm:grid-cols-3 sm:gap-5">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-5">
         {groups.map((group) => (
           <div key={group.label} className="flex flex-col gap-2.5 border-t border-paper-200 pt-4">
             <dt className="flex items-center gap-2 text-sm font-medium text-paper-800">

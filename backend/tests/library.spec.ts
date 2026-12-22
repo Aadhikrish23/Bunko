@@ -167,6 +167,24 @@ test.describe('search and filter (T-017)', () => {
 });
 
 test.describe('shelves (T-016)', () => {
+  test('renames a shelf, refusing a name another shelf has', async ({ authedRequest }) => {
+    const create = async (name: string) =>
+      (await (await authedRequest.post('/api/v1/shelves', { data: { name } })).json()).data.id as string;
+    const first = `Before ${randomUUID()}`;
+    const other = `Taken ${randomUUID()}`;
+    const id = await create(first);
+    await create(other);
+
+    const renamed = await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: `  After ${first}  ` } });
+    expect(renamed.status()).toBe(200);
+    expect((await renamed.json()).data).toEqual({ id, name: `After ${first}` });
+    // Its own name in another case is fine; another shelf's is not, nor is a blank one.
+    expect((await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: `AFTER ${first}` } })).status()).toBe(200);
+    expect((await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: other.toLowerCase() } })).status()).toBe(409);
+    expect((await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: '   ' } })).status()).toBe(400);
+    expect((await authedRequest.patch(`/api/v1/shelves/${randomUUID()}`, { data: { name: 'x' } })).status()).toBe(404);
+  });
+
   test('shelf name is unique per user', async ({ authedRequest }) => {
     const name = `My Shelf ${randomUUID()}`;
     const first = await authedRequest.post('/api/v1/shelves', { data: { name } });

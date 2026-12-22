@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PageSpinner } from '../../components/ui/Spinner';
-import { useAssignWorkToShelf, useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useShelves } from '../../lib/api/shelves';
+import { useAssignWorkToShelf, useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useRenameShelf, useShelves } from '../../lib/api/shelves';
 import { useWorks } from '../../lib/api/works';
 import type { MetadataCandidate, ReadingStatus, Work } from '../../lib/api/types';
 import { NetworkError } from '../../lib/api/client';
@@ -39,6 +39,7 @@ export function ShelvesPage() {
   const shelves = useShelves();
   const createShelf = useCreateShelf();
   const deleteShelf = useDeleteShelf();
+  const renameShelf = useRenameShelf();
   const removeFromShelf = useRemoveWorkFromShelf();
   const assignToShelf = useAssignWorkToShelf();
 
@@ -557,6 +558,7 @@ export function ShelvesPage() {
             onOpen={openBook}
             onRemove={(workId) => void moveWork({ workId, fromShelfId: shelf.id }, null)}
             onDeleteShelf={() => setDeleteShelfTarget({ id: shelf.id, name: shelf.name })}
+            onRenameShelf={(name) => renameShelf.mutateAsync({ shelfId: shelf.id, name })}
           />
         ))}
 

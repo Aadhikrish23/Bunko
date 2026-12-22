@@ -313,6 +313,30 @@ paths:
           description: A shelf with this name already exists for this user
 
   /shelves/{shelfId}:
+    patch:
+      summary: Rename a shelf
+      parameters:
+        - $ref: "#/components/parameters/ShelfId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        "200":
+          description: The renamed shelf
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/ShelfResponse" }
+        "404": { description: Not found or not owned by caller }
+        "409": { description: Another of the caller's shelves has that name }
     delete:
       summary: Delete a shelf (does not delete the works on it)
       parameters:

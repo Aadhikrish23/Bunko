@@ -1466,3 +1466,16 @@ Owner feedback, 2026-12-22 (tried with an EPUB, an English PDF and a 4,000-page 
 - [x] Reader bars and panels follow the page theme; one panel at a time, toolbar kept in reach
 - [x] Switching between scroll and book view keeps the place
 
+### T-143 — Assistant: books you don't own, and "that book"
+Owner feedback, 2026-12-22.
+
+- [x] "X books" / "X series" questions look X up
+- [x] "That book" means the book last asked about, owned or not
+- [x] The answer describes the book instead of leading with the library
+
+### T-144 — Rename shelves
+Owner request, 2026-12-22.
+
+- [x] PATCH /shelves/{shelfId}; duplicate and blank names refused
+- [x] Pencil on the rack's name plate; Enter saves, Escape cancels
+

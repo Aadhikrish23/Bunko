@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
+import { RackName } from './RackName';
 import { groupWorksForShelf } from './group-works';
 import { filterShelfWorks } from './shelf-filter';
 import { getShelfOrder, saveShelfOrder, sortWorksByOrder } from './shelf-order';
@@ -55,6 +56,7 @@ interface ShelfSectionProps {
   onOpen: (workId: string) => void;
   onRemove?: (workId: string) => void;
   onDeleteShelf?: () => void;
+  onRenameShelf?: (name: string) => Promise<unknown>;
   emptyMessage?: string;
 }
 
@@ -83,6 +85,7 @@ export function ShelfSection({
   onOpen,
   onRemove,
   onDeleteShelf,
+  onRenameShelf,
   emptyMessage,
 }: ShelfSectionProps) {
   const tabKey = shelfId ? `shelf:${shelfId}` : 'unshelved';
@@ -314,7 +317,7 @@ export function ShelfSection({
           {/* The rack's name board. */}
           <div className="flex h-[30px] min-w-0 items-center justify-center gap-2 px-2">
             {index === 0 ? (
-              <h2 className="bg-brass truncate rounded-[2px] px-3 font-display text-xs font-semibold leading-[20px] text-[#3b2417]">{name}</h2>
+              <RackName name={name} onRename={onRenameShelf} />
             ) : (
               <span aria-hidden="true" className="truncate font-display text-xs italic text-cream/85">
                 {name}, continued

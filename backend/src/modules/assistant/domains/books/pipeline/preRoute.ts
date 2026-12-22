@@ -13,6 +13,7 @@ import { DISCOVERY_ASK, EXPLICIT_ACTION, LOOKS_LIKE_QUESTION, MENTIONS_POINTER, 
 import { IntentTargetType } from '../../../intent/IntentTargetType';
 import { matchShelf, namedTitles, norm } from '../text/match';
 import { externalFactsFor, titlesAsked } from '../conversation/externalFacts';
+import { discussedBook } from '../conversation/discussed';
 import {
   asksToLogSession,
   chapterSummaryAsk,
@@ -65,6 +66,8 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // On a book's page, "it" and "this one" are that book, before whatever was discussed last.
   const currentTitle = pageTitle ?? lastUserOwned ?? lastNamedTitle(lastReply, titles) ?? session.references.currentBook?.displayName ?? null;
   const shelfNames = shelves.map((s) => s.name);
+  // For a question, "that book" is the one they last asked about, even one they don't own.
+  const talkedAbout = pageTitle ?? discussedBook(recent, titles) ?? currentTitle;
   const reply = (text: string): PreRouteOutcome => ({ kind: 'reply', response: { success: true, message: text } });
   const plan = (intents: AIIntent[]): PreRouteOutcome => ({ kind: 'plan', plan: { id: requestId, requestId, intents } });
 
@@ -180,7 +183,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   if ((isBookTalk(message) || asksAuthorOfOther) && !RECOMMEND_ASK.test(message)) {
     const named = namedTitles(message, titles);
     // "it" / "this one" means the book on the page, or the one just discussed.
-    const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? (pageTitle ?? currentTitle) : null;
+    const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? talkedAbout : null;
     const answer = await answerAbout(pointer ? [pointer] : named, pointer ? `${message} (the book in question: ${pointer})` : withPageBook(message, pageTitle));
     if (answer) return reply(answer);
   }
@@ -196,7 +199,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // the model, with what is known about the book, instead of the planner (which only searches the library).
   if (isQuestion && !RECOMMEND_ASK.test(message) && !EXPLICIT_ACTION.test(message)) {
     const named = namedTitles(message, titles);
-    const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? currentTitle : null;
+    const pointer = named.length === 0 && MENTIONS_POINTER.test(message) ? talkedAbout : null;
     const subject = pointer ? [pointer] : named;
     if (subject.length > 0) {
       const answer = await answerAbout(subject, pointer ? `${message} (the book in question: ${pointer})` : message);
