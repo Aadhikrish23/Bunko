@@ -15,7 +15,8 @@ export function validate(schema: ZodSchema, target: ValidationTarget = 'body') {
       } else if (target === 'params') {
         req.params = parsed as typeof req.params;
       } else {
-        req.query = parsed as typeof req.query;
+        // Defined, not assigned: under a host running Express 5, `query` is a read-only getter.
+        Object.defineProperty(req, 'query', { value: parsed, writable: true, enumerable: true, configurable: true });
       }
       next();
     } catch (err) {

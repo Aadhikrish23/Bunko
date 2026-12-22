@@ -1,0 +1,29 @@
+{
+  "readTool": {
+    "tool": "bunko.search_books",
+    "input": {},
+    "listKey": "books"
+  },
+  "writeTool": {
+    "tool": "bunko.add_to_shelf",
+    "input": {
+      "title": "Conformance probe"
+    },
+    "undoable": true
+  },
+  "listRoute": {
+    "path": "/api/v1/shelves",
+    "listKey": "data"
+  },
+  "writeRoute": {
+    "method": "POST",
+    "path": "/api/v1/shelves",
+    "body": {
+      "name": "route-probe"
+    }
+  },
+  "errorRoute": "/api/v1/works/00000000-0000-4000-8000-000000000000",
+  "config": {
+    "BUNKO_CATALOG_LOOKUP": "off"
+  }
+}

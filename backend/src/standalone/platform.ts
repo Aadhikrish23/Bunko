@@ -42,6 +42,8 @@ export const standalonePlatform: Platform = {
       return getSignedUrl(s3Client, new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }), { expiresIn });
     },
     publicUrl: (key) => s3().publicUrlFor(key),
+    // Standalone addresses are full URLs, which pass URL validation by themselves.
+    isPublicUrl: () => false,
   },
   cache: {
     get: (key) => redis().get(key),
@@ -68,7 +70,6 @@ export const standalonePlatform: Platform = {
       throw new AppError('UNAUTHENTICATED', 'Invalid or expired access token');
     }
   },
-  newProfile: () => null,
   catalogue: true,
   ocrOptions: {},
 };

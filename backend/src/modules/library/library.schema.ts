@@ -1,7 +1,11 @@
 import { z } from 'zod';
+import { platform } from '../../platform';
 import { bookDetailsShape, detailsPatchSchema } from './book-details';
 
 const readingStatusEnum = z.enum(['WANT_TO_READ', 'READING', 'FINISHED', 'DID_NOT_FINISH']);
+
+// A web address, or the address of a picture this Bunko stores itself.
+const imageUrl = z.string().refine((value) => z.string().url().safeParse(value).success || platform().files.isPublicUrl(value), 'Invalid url');
 
 // Two shapes: add an existing Work by id (used for "add this sibling
 // from the series" — reusing the row rather than creating a duplicate
@@ -27,16 +31,16 @@ const newWorkSchema = z
     authors: z.array(z.string().min(1)).default([]),
     seriesName: z.string().min(1).nullable().optional(),
     genres: z.array(z.string().min(1)).default([]),
-    coverImageUrl: z.string().url().nullable().optional(),
+    coverImageUrl: imageUrl.nullable().optional(),
     // Whether coverImageUrl came from a metadata-provider search result
     // (default) or the reader's own upload (T-109) -- never "generated",
     // which only the server's own background job sets.
     coverImageSource: z.enum(['metadata', 'upload']).optional(),
     // The reader's own spine photo (T-109); omit to let generation fill it
     // in later. Never sourced from metadata (no provider supplies one).
-    spineImageUrl: z.string().url().nullable().optional(),
+    spineImageUrl: imageUrl.nullable().optional(),
     // The reader's own back cover (T-134).
-    backImageUrl: z.string().url().nullable().optional(),
+    backImageUrl: imageUrl.nullable().optional(),
     externalSource: z.string().min(1).nullable().optional(),
     externalId: z.string().min(1).nullable().optional(),
     description: z.string().nullable().optional(),
@@ -66,9 +70,9 @@ export const updateWorkSchema = z
     // A reader's own cover/spine photo, added or replaced after the book
     // is already in their library (T-109) -- not just at creation time.
     // Null clears it back to automatic (metadata lookup / generation).
-    coverImageUrl: z.string().url().nullable().optional(),
-    spineImageUrl: z.string().url().nullable().optional(),
-    backImageUrl: z.string().url().nullable().optional(),
+    coverImageUrl: imageUrl.nullable().optional(),
+    spineImageUrl: imageUrl.nullable().optional(),
+    backImageUrl: imageUrl.nullable().optional(),
     details: detailsPatchSchema.optional(),
   })
   .strict();

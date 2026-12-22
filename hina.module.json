@@ -1,0 +1,340 @@
+{
+  "contract": "1",
+  "id": "bunko",
+  "name": "Bunko",
+  "description": "Your bookshelves: what you own, where you are in each book, and your notes.",
+  "version": "0.1.0",
+  "kind": "module",
+  "engines": {
+    "hina": ">=0.1.0 <1.0.0"
+  },
+  "server": {
+    "entry": "backend/dist-hina/hina/index.js"
+  },
+  "database": {
+    "schema": "bunko",
+    "migrations": "backend/hina/migrations",
+    "sharedTables": [
+      "Author",
+      "Series",
+      "Work",
+      "WorkAuthor"
+    ]
+  },
+  "import": {
+    "entry": "backend/dist-hina/hina/import.js"
+  },
+  "requires": [
+    "jobs",
+    "files"
+  ],
+  "config": [
+    {
+      "key": "GOOGLE_BOOKS_API_KEY",
+      "required": false,
+      "secret": true,
+      "description": "Google Books key, for better search results."
+    },
+    {
+      "key": "HARDCOVER_API_KEY",
+      "required": false,
+      "secret": true,
+      "description": "Hardcover key, for better search results."
+    },
+    {
+      "key": "BUNKO_CATALOG_LOOKUP",
+      "required": false,
+      "description": "Set to off to stop Bunko asking online book catalogues."
+    }
+  ],
+  "tools": [
+    {
+      "name": "bunko.search_books",
+      "description": "Find books in the user's library by title or author, or list them by reading status.",
+      "effect": "read",
+      "risk": "auto",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "want_to_read",
+              "reading",
+              "finished",
+              "did_not_finish"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "examples": [
+        "show my books",
+        "do I have anything by Ursula Le Guin",
+        "which books am I reading",
+        "what is on my want to read list"
+      ]
+    },
+    {
+      "name": "bunko.recent_activity",
+      "description": "What the user read, added, finished, noted and rated lately.",
+      "effect": "read",
+      "risk": "auto",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        }
+      },
+      "examples": [
+        "what did I read lately",
+        "what have I been reading this week",
+        "which books did I finish this month"
+      ]
+    },
+    {
+      "name": "bunko.suggest_next",
+      "description": "Suggest what to read next from the user's own shelves.",
+      "effect": "read",
+      "risk": "auto",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        }
+      },
+      "examples": [
+        "what should I read next",
+        "suggest a book from my shelves",
+        "pick my next read"
+      ]
+    },
+    {
+      "name": "bunko.add_to_shelf",
+      "description": "Add a book to the user's library, or put a book they have on a named shelf.",
+      "effect": "write",
+      "risk": "confirm",
+      "undoable": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "want_to_read",
+              "reading",
+              "finished",
+              "did_not_finish"
+            ]
+          },
+          "shelf": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "examples": [
+        "add Dune to my shelf",
+        "I bought The Hobbit",
+        "put Emma on my favourites shelf",
+        "add Piranesi by Susanna Clarke to want to read"
+      ]
+    },
+    {
+      "name": "bunko.set_progress",
+      "description": "Record how far the user has read in a book they have: a page, a chapter, or that they finished it.",
+      "effect": "write",
+      "risk": "confirm",
+      "undoable": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "chapter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "finished": {
+            "type": "boolean"
+          }
+        }
+      },
+      "examples": [
+        "I'm on page 120 of Dune",
+        "I reached chapter 5 of Emma",
+        "I finished The Hobbit",
+        "mark Dune at page 300"
+      ]
+    },
+    {
+      "name": "bunko.add_note",
+      "description": "Save a note about a book the user has.",
+      "effect": "write",
+      "risk": "confirm",
+      "undoable": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "note"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        }
+      },
+      "examples": [
+        "add a note to Dune: the spice is the point",
+        "note on Emma that the ending surprised me",
+        "remember about The Hobbit: lend it to Sam"
+      ]
+    },
+    {
+      "name": "bunko.set_rating",
+      "description": "Give a book the user has a rating from 1 to 5 stars.",
+      "effect": "write",
+      "risk": "confirm",
+      "undoable": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "rating"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        }
+      },
+      "examples": [
+        "rate Dune 5 stars",
+        "I give Emma a 4",
+        "set the rating of The Hobbit to 3"
+      ]
+    },
+    {
+      "name": "bunko.remove_book",
+      "description": "Remove a book from the user's library and shelves. Reading history and notes are kept.",
+      "effect": "write",
+      "risk": "secure",
+      "undoable": false,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "examples": [
+        "remove Dune from my library",
+        "take Emma off my shelves",
+        "delete The Hobbit from my books"
+      ]
+    }
+  ],
+  "web": {
+    "entry": "frontend/dist-hina/plugin.js",
+    "layout": "full",
+    "basePath": "/bunko",
+    "nav": [
+      {
+        "label": "Shelves",
+        "path": "/shelves"
+      },
+      {
+        "label": "Journal",
+        "path": "/journal"
+      },
+      {
+        "label": "Statistics",
+        "path": "/statistics"
+      },
+      {
+        "label": "Settings",
+        "path": "/settings"
+      }
+    ]
+  },
+  "standalone": {
+    "supported": true,
+    "port": 3000
+  }
+}

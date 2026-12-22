@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist-hina", "sourceMap": false, "isolatedModules": true },
+  "include": ["src/hina/index.ts", "src/hina/import.ts", "src/types"]
+}

@@ -15,7 +15,9 @@
     "test:e2e": "playwright test --config=tests/playwright.config.ts",
     "prisma:generate": "dotenv -e ../.env -- prisma generate",
     "prisma:migrate": "dotenv -e ../.env -- prisma migrate dev",
-    "prisma:migrate:deploy": "prisma migrate deploy"
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "build:hina": "tsc -p tsconfig.hina.json",
+    "export:files": "ts-node --transpile-only src/standalone/export-files.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.658.1",

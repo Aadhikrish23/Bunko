@@ -1162,6 +1162,7 @@ export async function discoverRelatedBooks(
   title: string,
   author?: string,
 ): Promise<RelatedDiscoveryResult | null> {
+  if (!platform().catalogue) return null;
   const cleanTitle = title.replace(/[^\p{L}\p{N}\s'-]/gu, '').trim();
   if (!cleanTitle) return null;
   const lang = detectScriptLanguage(cleanTitle);
@@ -1691,6 +1692,7 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
 const SEARCH_CACHE_SECONDS = 3600;
 
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  if (!platform().catalogue) return [];
   const trimmed = query.trim();
   if (!trimmed) return [];
   const cacheKey = `metadata:search:v6:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
@@ -2070,6 +2072,7 @@ export async function fetchWorkDescription(
   sourceOrExternalId: string,
   maybeExternalId?: string,
 ): Promise<string | null> {
+  if (!platform().catalogue) return null;
   const source = maybeExternalId ? sourceOrExternalId : 'open-library';
   const externalId = maybeExternalId ?? sourceOrExternalId;
 

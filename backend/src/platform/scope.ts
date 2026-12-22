@@ -5,6 +5,8 @@ export interface Scope {
   /** Empty in a job that sweeps a whole workspace. */
   userId: string;
   workspaceId: string;
+  /** The name the host knows the person by, when there is a host. */
+  displayName?: string;
 }
 
 export const scope = new AsyncLocalStorage<Scope>();

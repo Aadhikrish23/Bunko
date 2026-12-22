@@ -13,9 +13,7 @@ export interface Platform {
   cache: ShortStore;
   jobs: { ocrBackfill(editionId: string): Promise<void> };
   /** Who is calling; throws a 401 when nobody is signed in. */
-  authenticate(req: Request): { userId: string; workspaceId: string; email: string };
-  /** A first profile for a signed-in person who has none here yet, or null when accounts come with one. */
-  newProfile(): { displayName: string } | null;
+  authenticate(req: Request): { userId: string; workspaceId: string; email: string; displayName?: string };
   /** Whether outside book catalogues may be asked. */
   catalogue: boolean;
   /** Extra options for the OCR engine. */
@@ -27,6 +25,8 @@ export interface ObjectStore {
   get(key: string): Promise<Buffer | null>;
   /** A short-lived address the browser can PUT the file to. */
   uploadUrl(key: string, contentType: string, expiresInSeconds: number, maxBytes: number): Promise<string>;
+  /** Whether this is an address this store itself hands out from publicUrl. */
+  isPublicUrl(value: string): boolean;
   /** A short-lived address the browser can GET the file from. */
   downloadUrl(key: string, contentType: string, expiresInSeconds: number): Promise<string>;
   /** The stable address of a file under the public covers/ prefix. */

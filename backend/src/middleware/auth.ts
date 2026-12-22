@@ -14,5 +14,5 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
     return;
   }
   req.user = { id: caller.userId, email: caller.email };
-  scope.run({ userId: caller.userId, workspaceId: caller.workspaceId }, next);
+  scope.run({ userId: caller.userId, workspaceId: caller.workspaceId, displayName: caller.displayName }, next);
 }
