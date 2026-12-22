@@ -90,6 +90,7 @@ export interface Work {
 }
 
 export interface MetadataCandidate {
+  seriesPosition?: number | null;
   externalSource: string;
   externalId: string;
   title: string;

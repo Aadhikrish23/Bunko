@@ -244,8 +244,6 @@ paths:
                     publisher: { type: string, nullable: true }
                     firstPublishYear: { type: integer, nullable: true }
                     seriesName: { type: string, nullable: true }
-            seriesPosition: { type: integer, description: "Volume or book number (T-147)" }
-            volumeSet: { type: boolean, description: "seriesName is one work printed in volumes (T-147)" }
                     seriesPosition: { type: integer, nullable: true }
                     volumeSet: { type: boolean, nullable: true }
       responses:
@@ -2314,6 +2312,8 @@ components:
               type: array
               items: { type: string }
             seriesName: { type: string, nullable: true }
+            seriesPosition: { type: integer, description: "Volume or book number (T-147)" }
+            volumeSet: { type: boolean, description: "seriesName is one work printed in volumes (T-147)" }
             genres:
               type: array
               items: { type: string }

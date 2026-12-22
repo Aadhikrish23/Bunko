@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authorsOwnBooksFirst, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
+import { authorsOwnBooksFirst, hardcoverHitsToCandidates, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
 import { redisConnection } from '../src/lib/queue';
 
 // Black-box rounds 15-16: catalogue results full of other editions, box sets, study guides and books
@@ -16,6 +16,28 @@ const c = (over: Partial<MetadataCandidate>): MetadataCandidate => ({
 });
 
 test.describe('tidyResults', () => {
+  test('books of a series that share the name before a colon stay apart', () => {
+    const results = tidyResults('mistborn', [
+      c({ title: 'Mistborn: The Final Empire', authors: ['Brandon Sanderson'] }),
+      c({ title: 'Mistborn: The Well of Ascension', authors: ['Brandon Sanderson'] }),
+      c({ title: 'Mistborn: The Well of Ascension', authors: ['Brandon Sanderson'] }),
+    ]);
+    expect(results.map((r) => r.title)).toEqual(['Mistborn: The Final Empire', 'Mistborn: The Well of Ascension']);
+  });
+
+  test('a series name finds its books, whose titles do not contain it', () => {
+    const results = tidyResults('mistborn', [
+      c({ title: 'The Final Empire', authors: ['Brandon Sanderson'], seriesName: 'Mistborn' }),
+      c({ title: 'The Well of Ascension', authors: ['Brandon Sanderson'], seriesName: 'Mistborn' }),
+    ]);
+    expect(results).toHaveLength(2);
+  });
+
+  test('a subtitle that only says what kind of book it is does not split it', () => {
+    const results = tidyResults('circe', [c({ title: 'Circe', authors: ['Madeline Miller'] }), c({ title: 'Circe: A Novel', authors: ['Madeline Miller'] })]);
+    expect(results).toHaveLength(1);
+  });
+
   test('one entry per book: the edition credited to fewest people, then the richest', () => {
     const results = tidyResults('the hobbit', [
       c({ title: 'The Hobbit', authors: ['Charles Dixon', 'Sean Deming', 'J.R.R. Tolkien'], coverImageUrl: 'x' }),
@@ -299,4 +321,14 @@ test.describe('order and leftovers', () => {
     ]);
     expect(results.map((r) => r.title)).not.toContain('Harry Potter in Calcutta');
   });
+});
+
+test('Hardcover search hits keep the volumes and their numbers, and drop fuzzy noise', () => {
+  const series = { position: 2, series: { name: 'Veerayuga Nayagan Velpaari' } };
+  const found = hardcoverHitsToCandidates('velpari', [
+    { document: { id: '3054289', title: 'Veerayuga Nayagan Velpaari, Volume 2', author_names: ['Su. Venkatesan'], release_year: 2016, pages: 800, users_count: 2, featured_series: series } },
+    { document: { id: '569089', title: 'The Roll-Away Pumpkin', author_names: ['Daniela Volpari'], pages: 38 } },
+  ]);
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatchObject({ externalSource: 'hardcover', externalId: '3054289', pageCount: 800, seriesName: 'Veerayuga Nayagan Velpaari', seriesPosition: 2 });
 });

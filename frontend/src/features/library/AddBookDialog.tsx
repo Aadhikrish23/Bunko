@@ -119,6 +119,10 @@ export function AddBookDialog({
         partsCount: candidate.partsCount ?? null,
         chaptersCount: candidate.chaptersCount ?? null,
         seriesName: candidate.seriesName || null,
+        ...(candidate.seriesPosition
+          ? // "Velpaari, Volume 2" is one work in volumes; a numbered book of a series is not.
+            { seriesPosition: candidate.seriesPosition, volumeSet: /\bvol(ume)?\.?\s*\d/i.test(candidate.title) }
+          : {}),
         genres: candidate.genres ?? [],
         firstPublishYear: candidate.firstPublishYear ?? null,
         pageCount: candidate.pageCount ?? null,

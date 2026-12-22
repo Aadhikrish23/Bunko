@@ -11,6 +11,7 @@ export interface MetadataCandidate {
   firstPublishYear: number | null;
   description?: string | null;
   seriesName?: string | null;
+  seriesPosition?: number | null;
   originalLanguage?: string | null;
   language?: string | null;
   partsCount?: number | null;
@@ -307,6 +308,71 @@ function generateTitleVariants(str: string): string[] {
   return Array.from(new Set([trimmed, lower, titleCase1, titleCase2, trimmed.toUpperCase()]));
 }
 
+interface HardcoverHit {
+  document?: {
+    id?: string | number;
+    title?: string;
+    author_names?: string[];
+    release_year?: number;
+    pages?: number;
+    users_count?: number;
+    description?: string;
+    image?: { url?: string };
+    featured_series?: { position?: number; series?: { name?: string } };
+  };
+}
+
+/**
+ * Hardcover's own search tolerates spellings ("Velpari" finds "Velpaari") and states each volume's number.
+ * It is fuzzy enough to return anything, so a hit must have a title or series word close to one typed.
+ */
+export function hardcoverHitsToCandidates(query: string, hits: HardcoverHit[], targetLang?: string): MetadataCandidate[] {
+  const userLang = targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : null;
+  return hits.flatMap(({ document: d }) => {
+    if (!d?.id || !d.title) return [];
+    const series = d.featured_series?.series?.name ?? null;
+    if (queryCoverage(query, `${d.title} ${series ?? ''}`, []) === 0) return [];
+    const position = d.featured_series?.position;
+    return [
+      {
+        ...(d.users_count ? { readers: d.users_count } : {}),
+        externalSource: 'hardcover',
+        externalId: String(d.id),
+        title: d.title,
+        authors: d.author_names ?? [],
+        coverImageUrl: d.image?.url ?? null,
+        firstPublishYear: d.release_year ?? null,
+        pageCount: d.pages ?? null,
+        description: d.description ? cleanDescription(d.description) : null,
+        seriesName: series,
+        seriesPosition: position && Number.isInteger(position) && position > 0 ? position : null,
+        originalLanguage: null,
+        language: userLang || 'English',
+      },
+    ];
+  });
+}
+
+async function searchHardcoverAnyway(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  try {
+    const response = await fetch('https://api.hardcover.app/v1/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`, 'User-Agent': APP_USER_AGENT },
+      body: JSON.stringify({
+        query: 'query Find($q: String!) { search(query: $q, query_type: "Book", per_page: 8) { results } }',
+        variables: { q: query },
+      }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { data?: { search?: { results?: { hits?: HardcoverHit[] } } } };
+    return hardcoverHitsToCandidates(query, body.data?.search?.results?.hits ?? [], targetLang);
+  } catch (err) {
+    logger.warn({ err }, 'Hardcover loose search failed');
+    return [];
+  }
+}
+
 async function searchHardcover(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const variants = generateTitleVariants(query);
 
@@ -352,7 +418,11 @@ async function searchHardcover(query: string, apiKey: string, targetLang?: strin
 
     const body = (await response.json()) as HardcoverGraphQLResponse;
     if (!body.data?.books || !Array.isArray(body.data.books)) return [];
-    return body.data.books.slice(0, MAX_RESULTS).map((b) => toHardcoverCandidate(b, targetLang));
+    const exact = body.data.books.slice(0, MAX_RESULTS).map((b) => toHardcoverCandidate(b, targetLang));
+    // Few books have exactly this title (a series name, another spelling): ask the search that allows for that too.
+    if (exact.length >= 3) return exact;
+    const loose = await searchHardcoverAnyway(query, apiKey, targetLang);
+    return [...exact, ...loose.filter((c) => !exact.some((e) => e.externalId === c.externalId))];
   } catch (err) {
     logger.warn({ err }, 'Hardcover API search request failed');
     return [];
@@ -1795,6 +1865,15 @@ function editionKey(c: { title: string; authors: string[] }): string {
   return title;
 }
 
+/** What follows a colon or bracket, without the words that only say what kind of edition or book it is. */
+function subtitleKey(title: string): string {
+  const tail = /[:(\[](.*)$/.exec(title.replace(LANGUAGE_SUFFIX, ''))?.[1] ?? '';
+  return titleKey(tail)
+    .replace(/\b(?:a|an|the|novel|novella|memoir|story|stories|book|edition|ed|series|annotated|illustrated|deluxe|abridged|unabridged|reprint|revised|anniversary|paperback|hardcover|classics?)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const LANGUAGE_SUFFIX = /\s*[-–(]\s*(?:english|tamil|hindi|telugu|malayalam|kannada|french|german|spanish)(?: edition)?\)?\s*$/i;
 const PART = /\b(?:part|vol(?:ume)?|book)\.?\s*(\d{1,2}|[ivx]{1,5})\b/i;
 const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
@@ -1839,7 +1918,7 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       return !(parts.length > 1 && new Set(parts).size === 1);
     }),
   }));
-  const asked = named.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
+  const asked = named.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, `${c.title} ${c.seriesName ?? ''}`, c.authors) >= 0.6);
   // A long title that holds another result's whole title and is by someone else is writing about that book
   // ("Blood, Genes and Gender in Octavia Butler's Kindred and Dawn"), not another edition of it.
   const wordsOf = (t: string) => titleKey(t).split(' ').filter(Boolean);
@@ -1863,6 +1942,9 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
     const key = editionKey(c);
     const twin = kept.findIndex((k) => {
       if (editionKey(k) !== key) return false;
+      // "Mistborn: The Final Empire" and "Mistborn: The Well of Ascension" are two books.
+      const [a, b] = [subtitleKey(c.title), subtitleKey(k.title)];
+      if (a && b && !a.includes(b) && !b.includes(a)) return false;
       // An entry that names nobody is the same title with a gap in its record.
       if (k.authors.length === 0 || c.authors.length === 0) return true;
       // The same book: a person credited on one is the first author of the other.
