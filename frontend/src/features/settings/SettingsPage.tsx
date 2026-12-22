@@ -1,5 +1,8 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, type KeyboardEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ThemePicker } from '../../components/layout/ThemePicker';
+import { ReaderCard } from './ReaderCard';
+import { ReadingDefaults } from './ReadingDefaults';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
@@ -12,6 +15,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AiSettingsCard } from '../ai/AiSettingsCard';
 import { DevicesList } from '../sync/DevicesList';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
+
+const TABS = [
+  { id: 'you', label: 'You' },
+  { id: 'reading', label: 'Reading' },
+  { id: 'devices', label: 'Devices' },
+  { id: 'ai', label: 'AI' },
+  { id: 'data', label: 'Your data' },
+] as const;
 
 export function SettingsPage() {
   const { user, updateUser } = useAuth();
@@ -33,57 +44,116 @@ export function SettingsPage() {
     onError: (err) => setError(errorMessage(err, 'Could not update your profile.')),
   });
 
+  const location = useLocation();
+  const navigate = useNavigate();
+  const tab = TABS.find(({ id }) => `#${id}` === location.hash)?.id ?? 'you';
+  const select = (id: string) => navigate({ hash: id }, { replace: true });
+
+  // Arrow keys move along the tabs, as a tab list should.
+  function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = TABS[(TABS.findIndex(({ id }) => id === tab) + step + TABS.length) % TABS.length]!;
+    select(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
+
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-display text-2xl text-paper-900">Settings</h1>
-        <p className="mt-1 text-sm text-paper-600">Manage your account.</p>
-      </div>
+    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <h1 className="sr-only">Settings</h1>
+      <ReaderCard name={user?.displayName ?? ''} email={user?.email ?? ''} />
 
-      <Card className="max-w-md p-5">
-        <h2 className="mb-4 font-display text-lg text-paper-900">Profile</h2>
-        <div className="flex flex-col gap-3">
-          {error && <ErrorBanner message={error} />}
-          <Input label="Email" value={profile.data?.email ?? ''} disabled />
-          <Input label="Name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-          <Button
-            className="self-start"
-            onClick={() => {
-              setError(null);
-              updateProfile.mutate(displayName);
-            }}
-            isLoading={updateProfile.isPending}
-          >
-            {saved ? 'Saved' : 'Save changes'}
-          </Button>
+      <div className="flex min-w-0 flex-col gap-4">
+        <div role="tablist" aria-label="Settings" onKeyDown={onTabKey} className="flex gap-1 overflow-x-auto border-b border-paper-200">
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls="settings-panel"
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => select(id)}
+              className={`focus-visible:focus-ring -mb-px shrink-0 rounded-t-md border-b-2 px-4 py-2.5 text-sm font-medium ${
+                tab === id ? 'border-moss-600 text-paper-900' : 'border-transparent text-paper-600 hover:text-paper-900'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      </Card>
 
-      <Card className="max-w-md p-5">
-        <h2 className="mb-1 font-display text-lg text-paper-900">Offline books</h2>
-        <p className="mb-3 text-sm text-paper-600">
-          Downloaded to this device only. Reading, highlights, notes, and bookmarks made offline sync when you
-          reconnect.
-        </p>
-        <OfflineBooksList showStorage />
-      </Card>
+        <div id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
+          {tab === 'you' && (
+            <>
+              <Card className="p-5">
+                <h2 className="mb-4 font-display text-lg text-paper-900">Profile</h2>
+                <div className="flex flex-col gap-3">
+                  {error && <ErrorBanner message={error} />}
+                  <Input label="Email" value={profile.data?.email ?? ''} disabled />
+                  <Input label="Name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                  <Button
+                    className="self-start"
+                    onClick={() => {
+                      setError(null);
+                      updateProfile.mutate(displayName);
+                    }}
+                    isLoading={updateProfile.isPending}
+                  >
+                    {saved ? 'Saved' : 'Save changes'}
+                  </Button>
+                </div>
+              </Card>
+              <Card className="p-5">
+                <h2 className="mb-1 font-display text-lg text-paper-900">Appearance</h2>
+                <p className="mb-3 text-sm text-paper-600">“Device” follows your system’s light or dark setting.</p>
+                <ThemePicker />
+              </Card>
+            </>
+          )}
 
-      <Card className="max-w-md p-5">
-        <h2 className="mb-3 font-display text-lg text-paper-900">Your devices</h2>
-        <DevicesList />
-      </Card>
+          {tab === 'reading' && (
+            <>
+              <Card className="p-5">
+                <h2 className="mb-1 font-display text-lg text-paper-900">How books open</h2>
+                <p className="mb-4 text-sm text-paper-600">You can still change these while reading.</p>
+                <ReadingDefaults />
+              </Card>
+              <Card className="p-5">
+                <h2 className="mb-2 font-display text-lg text-paper-900">Reading soundtrack</h2>
+                <p className="text-sm text-paper-600">
+                  Optional music while you read, from your own Spotify, YouTube, Apple Music, or SoundCloud playlists.
+                </p>
+                <Link to="/soundtracks" className="focus-visible:focus-ring mt-3 inline-block rounded text-sm font-medium text-moss-700 underline">
+                  Manage playlists
+                </Link>
+              </Card>
+            </>
+          )}
 
-      <AiSettingsCard />
+          {tab === 'devices' && (
+            <Card className="p-5">
+              <h2 className="mb-3 font-display text-lg text-paper-900">Your devices</h2>
+              <DevicesList />
+            </Card>
+          )}
 
-      <Card className="max-w-md p-5">
-        <h2 className="mb-2 font-display text-lg text-paper-900">Reading soundtrack</h2>
-        <p className="text-sm text-paper-600">
-          Optional music while you read, from your own Spotify, YouTube, Apple Music, or SoundCloud playlists.
-        </p>
-        <Link to="/soundtracks" className="focus-visible:focus-ring mt-3 inline-block rounded text-sm font-medium text-moss-700 underline">
-          Manage playlists
-        </Link>
-      </Card>
+          {tab === 'ai' && <AiSettingsCard />}
+
+          {tab === 'data' && (
+            <Card className="p-5">
+              <h2 className="mb-1 font-display text-lg text-paper-900">Offline books</h2>
+              <p className="mb-3 text-sm text-paper-600">
+                Downloaded to this device only. Reading, highlights, notes, and bookmarks made offline sync when you
+                reconnect.
+              </p>
+              <OfflineBooksList showStorage />
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

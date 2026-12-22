@@ -70,7 +70,7 @@ export function AiSettingsCard() {
   }
 
   return (
-    <Card className="max-w-md p-5">
+    <Card className="p-5">
       <h2 className="mb-1 font-display text-lg text-paper-900">AI features</h2>
       <p className="mb-4 text-sm text-paper-600">Off unless you turn them on. Each works only with your own data.</p>
       {status.isError && <ErrorBanner message={errorMessage(status.error, 'Could not load AI settings.')} />}

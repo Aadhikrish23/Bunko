@@ -1106,7 +1106,7 @@ export function FlowReaderPage() {
     const isConflict = manifest.error instanceof ApiError && manifest.error.status === 409;
 
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-paper-900 p-6 text-center">
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-black p-6 text-center">
         <div className="w-full max-w-md">
           <ErrorBanner message={errorMsg} />
           {isConflict ? (
@@ -1121,13 +1121,13 @@ export function FlowReaderPage() {
               >
                 Pause that session and read here
               </Button>
-              <button type="button" onClick={() => navigate(-1)} className="text-sm text-paper-300 hover:text-paper-100 underline">
+              <button type="button" onClick={() => navigate(-1)} className="text-sm text-paper-300 hover:text-cream-dim underline">
                 Go back
               </button>
             </div>
           ) : (
             <div className="mt-4">
-              <button type="button" onClick={() => navigate(-1)} className="text-sm text-paper-200 hover:text-paper-50 underline">
+              <button type="button" onClick={() => navigate(-1)} className="text-sm text-paper-200 hover:text-cream underline">
                 Go back
               </button>
             </div>
@@ -1143,7 +1143,7 @@ export function FlowReaderPage() {
 
   if (pages.length === 0) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-paper-900 p-6 text-center text-paper-100">
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-black p-6 text-center text-cream-dim">
         <p>No extractable text was found for this edition yet.</p>
         <button type="button" onClick={() => navigate(-1)} className="underline">
           Go back

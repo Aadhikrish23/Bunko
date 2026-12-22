@@ -1373,6 +1373,13 @@ Spec: `docs/superpowers/specs/2026-12-22-3d-shelf-and-book-photos-design.md`
 - [x] Four-corner photo editor
 - [x] 3D books on the shelf
 
+
+### T-135 — Top bar, settings tabs and themes
+The layout Akiba and RoninArc use, in place of the sidebar (owner request, 2026-12-22).
+
+- [x] Top bar with book search on every page; bottom tabs on a phone; account menu
+- [x] Settings: reader card beside You / Reading / Devices / AI / Your data
+- [x] Dark by default, with light and follow-the-device
 ---
 
 ## Ticket Count Summary

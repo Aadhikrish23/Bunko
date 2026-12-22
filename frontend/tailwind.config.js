@@ -16,53 +16,43 @@ export default {
         sans: ['Inter', 'system-ui', 'sans-serif'],
       },
       colors: {
-        // "paper" — the warm, calm neutral scale everything sits on
-        // (SRS §29.1: book-centric, clean, calm) instead of stark
-        // white/gray.
+        // The values live in index.css, one set for dark and one for light. "paper" is the neutral
+        // scale (50 is the page, 900 the text), "moss" the accent, "ember" a warm second accent.
         paper: {
-          50: '#FBF8F3',
-          100: '#F4EEE3',
-          200: '#E8DFCF',
-          300: '#D8CBAF',
-          400: '#B7A98A',
-          500: '#93855F',
-          // Used across the app for secondary text but missing until T-105 R3, so those
-          // classes rendered nothing. About 5:1 on paper-50.
-          600: '#716654',
-          700: '#5B5347',
-          800: '#3D3830',
-          900: '#26221D',
+          50: 'rgb(var(--paper-50) / <alpha-value>)',
+          100: 'rgb(var(--paper-100) / <alpha-value>)',
+          200: 'rgb(var(--paper-200) / <alpha-value>)',
+          300: 'rgb(var(--paper-300) / <alpha-value>)',
+          400: 'rgb(var(--paper-400) / <alpha-value>)',
+          500: 'rgb(var(--paper-500) / <alpha-value>)',
+          600: 'rgb(var(--paper-600) / <alpha-value>)',
+          700: 'rgb(var(--paper-700) / <alpha-value>)',
+          800: 'rgb(var(--paper-800) / <alpha-value>)',
+          900: 'rgb(var(--paper-900) / <alpha-value>)',
         },
-        // "moss" — the primary accent: a muted forest green standing in
-        // for the default Tailwind indigo/blue.
         moss: {
-          50: '#EEF3EE',
-          100: '#D6E4D8',
-          200: '#B3CBB5',
-          300: '#8FB08F',
-          400: '#6F9575',
-          500: '#4F7A5C',
-          600: '#3E6249',
-          700: '#2F4B38',
-          800: '#253B2C',
-          900: '#1B2B20',
+          50: 'rgb(var(--moss-50) / <alpha-value>)',
+          100: 'rgb(var(--moss-100) / <alpha-value>)',
+          200: 'rgb(var(--moss-200) / <alpha-value>)',
+          300: 'rgb(var(--moss-300) / <alpha-value>)',
+          400: 'rgb(var(--moss-400) / <alpha-value>)',
+          500: 'rgb(var(--moss-500) / <alpha-value>)',
+          600: 'rgb(var(--moss-600) / <alpha-value>)',
+          700: 'rgb(var(--moss-700) / <alpha-value>)',
+          800: 'rgb(var(--moss-800) / <alpha-value>)',
+          900: 'rgb(var(--moss-900) / <alpha-value>)',
         },
-        // "ember" — a warm secondary accent used sparingly (streaks,
-        // ratings, saved quotes).
         ember: {
-          400: '#C97B4A',
-          500: '#B35F2E',
-          600: '#93481F',
+          400: 'rgb(var(--ember-400) / <alpha-value>)',
+          500: 'rgb(var(--ember-500) / <alpha-value>)',
+          600: 'rgb(var(--ember-600) / <alpha-value>)',
         },
-        // "chart" — data marks on the Statistics dashboard (T-057). Same
-        // lightness and hue as moss-500 with chroma raised to 0.105
-        // (OKLCH): moss-500 itself sits at 0.067, below the 0.10 floor at
-        // which a single-series mark stops reading as recessive gray chrome.
-        // Both steps validated >= 3:1 against paper-50.
         chart: {
-          bar: '#358051',
-          'bar-hover': '#4E9867',
+          'bar': 'rgb(var(--chart-bar) / <alpha-value>)',
+          'bar-hover': 'rgb(var(--chart-bar-hover) / <alpha-value>)',
         },
+        // Text printed on book art and wood, the same in both themes.
+        cream: { DEFAULT: '#FBF8F3', dim: '#F4EEE3' },
         // "wood" — the bookcase chrome for the Shelves view (T-016 UI):
         // frame/plank tones, not used anywhere else in the app.
         wood: {
@@ -74,7 +64,7 @@ export default {
         },
       },
       boxShadow: {
-        card: '0 1px 2px rgba(38, 34, 29, 0.06), 0 4px 12px rgba(38, 34, 29, 0.05)',
+        card: '0 1px 2px rgba(0, 0, 0, 0.18), 0 6px 16px rgba(0, 0, 0, 0.12)',
         plank: '0 3px 6px rgba(59, 36, 23, 0.35)',
       },
     },

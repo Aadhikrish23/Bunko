@@ -56,7 +56,7 @@ export function ShelfRow({
               type="button"
               onClick={onDeleteShelf}
               aria-label={`Delete ${label} shelf`}
-              className="focus-visible:focus-ring rounded p-1 text-wood-200 hover:bg-black/20 hover:text-paper-50"
+              className="focus-visible:focus-ring rounded p-1 text-wood-200 hover:bg-black/20 hover:text-cream"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>

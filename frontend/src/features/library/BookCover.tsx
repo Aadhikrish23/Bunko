@@ -43,8 +43,8 @@ export function BookCover({ title, coverImageUrl, className = '', workId, author
         className={`flex aspect-[2/3] w-full flex-col items-center justify-between overflow-hidden rounded-md p-2 text-center shadow-card ${className}`}
         style={{ backgroundColor: getSpineStyle(workId).color }}
       >
-        <span className="line-clamp-5 font-display text-sm font-medium leading-snug tracking-wide text-paper-50/95">{title}</span>
-        {authors?.[0] && <span className="line-clamp-1 font-serif text-xs italic text-paper-100/75">{authors[0]}</span>}
+        <span className="line-clamp-5 font-display text-sm font-medium leading-snug tracking-wide text-cream/95">{title}</span>
+        {authors?.[0] && <span className="line-clamp-1 font-serif text-xs italic text-cream-dim/75">{authors[0]}</span>}
       </div>
     );
   }
@@ -53,7 +53,7 @@ export function BookCover({ title, coverImageUrl, className = '', workId, author
     <div
       className={`flex aspect-[2/3] w-full items-center justify-center rounded-md shadow-card ${PLACEHOLDER_PALETTE[paletteIndex(title)]} ${className}`}
     >
-      <span className="font-display text-3xl text-paper-50/90">{title.charAt(0).toUpperCase()}</span>
+      <span className="font-display text-3xl text-cream/90">{title.charAt(0).toUpperCase()}</span>
     </div>
   );
 }

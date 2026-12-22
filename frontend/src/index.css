@@ -10,8 +10,63 @@
 @tailwind utilities;
 
 @layer base {
-  html {
+  /* One set of class names, two sets of values: dark is the default. */
+  :root {
+    color-scheme: dark;
+    --paper-50: 15 18 20;
+    --paper-100: 23 27 30;
+    --paper-200: 39 45 49;
+    --paper-300: 56 64 69;
+    --paper-400: 86 96 104;
+    --paper-500: 127 138 146;
+    --paper-600: 154 164 171;
+    --paper-700: 186 193 198;
+    --paper-800: 218 221 224;
+    --paper-900: 242 239 233;
+    --moss-50: 18 32 26;
+    --moss-100: 26 46 35;
+    --moss-200: 37 68 53;
+    --moss-300: 49 92 69;
+    --moss-400: 76 135 102;
+    --moss-500: 99 167 128;
+    --moss-600: 124 194 154;
+    --moss-700: 155 213 180;
+    --moss-800: 186 230 205;
+    --moss-900: 216 243 227;
+    --ember-400: 232 161 115;
+    --ember-500: 226 143 91;
+    --ember-600: 240 172 128;
+    --chart-bar: 99 167 128;
+    --chart-bar-hover: 124 194 154;
+  }
+
+  :root[data-theme='light'] {
     color-scheme: light;
+    --paper-50: 251 248 243;
+    --paper-100: 244 238 227;
+    --paper-200: 232 223 207;
+    --paper-300: 216 203 175;
+    --paper-400: 183 169 138;
+    --paper-500: 147 133 95;
+    --paper-600: 113 102 84;
+    --paper-700: 91 83 71;
+    --paper-800: 61 56 48;
+    --paper-900: 38 34 29;
+    --moss-50: 238 243 238;
+    --moss-100: 214 228 216;
+    --moss-200: 179 203 181;
+    --moss-300: 143 176 143;
+    --moss-400: 111 149 117;
+    --moss-500: 79 122 92;
+    --moss-600: 62 98 73;
+    --moss-700: 47 75 56;
+    --moss-800: 37 59 44;
+    --moss-900: 27 43 32;
+    --ember-400: 201 123 74;
+    --ember-500: 179 95 46;
+    --ember-600: 147 72 31;
+    --chart-bar: 53 128 81;
+    --chart-bar-hover: 78 152 103;
   }
 
   body {

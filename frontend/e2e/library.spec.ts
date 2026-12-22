@@ -20,22 +20,22 @@ test('register -> add a book manually -> appears on Shelves -> filter and status
   // Adding opens the book's quick-action modal, not the detail page
   // directly; a manually-added book has no edition yet, so "View book
   // details" is its only navigating action.
-  await page.getByRole('button', { name: 'View book details' }).click();
+  await page.getByRole('button', { name: 'View details' }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
   await page.getByRole('button', { name: 'Back to shelves' }).click();
   await expect(page.getByRole('button', { name: new RegExp(title) })).toBeVisible();
 
   // The active shelf's own filter narrows to the match.
-  await page.getByPlaceholder('Filter this rack…').fill('Silent Orchard');
+  await page.getByPlaceholder('Filter every shelf…').fill('Silent Orchard');
   await expect(page.getByRole('button', { name: new RegExp(title) })).toBeVisible();
 
-  await page.getByPlaceholder('Filter this rack…').fill('Something Completely Unrelated');
-  await expect(page.getByText('No books on this shelf match your search.')).toBeVisible();
+  await page.getByPlaceholder('Filter every shelf…').fill('Something Completely Unrelated');
+  await expect(page.getByText('No books match')).toBeVisible();
 
   // Clear the filter, then the status tab should hide a Want-to-Read book
   // once switched to Currently Reading, and show it again under All books.
-  await page.getByPlaceholder('Filter this rack…').fill('');
+  await page.getByPlaceholder('Filter every shelf…').fill('');
   await page.getByRole('button', { name: /^Currently Reading,/ }).click();
   await expect(page.getByRole('button', { name: new RegExp(title) })).toHaveCount(0);
 

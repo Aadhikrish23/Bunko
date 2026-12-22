@@ -70,12 +70,12 @@ export function Book3D({
           {frontImage.src ? (
             <img src={frontImage.src} onError={frontImage.onError} alt={`Cover of ${title}`} loading="lazy" className={PHOTO} />
           ) : (
-            <div className="m-[5%] flex h-[90%] flex-col items-center justify-between border border-paper-50/25 p-[6%] text-center">
-              <span className="line-clamp-4 font-display font-medium leading-snug text-paper-50/95" style={{ fontSize: width * 0.11 }}>
+            <div className="m-[5%] flex h-[90%] flex-col items-center justify-between border border-cream/25 p-[6%] text-center">
+              <span className="line-clamp-4 font-display font-medium leading-snug text-cream/95" style={{ fontSize: width * 0.11 }}>
                 {title}
               </span>
               {author && (
-                <span className="line-clamp-2 font-serif italic text-paper-100/75" style={{ fontSize: width * 0.095 }}>
+                <span className="line-clamp-2 font-serif italic text-cream-dim/75" style={{ fontSize: width * 0.095 }}>
                   {author}
                 </span>
               )}
@@ -90,9 +90,9 @@ export function Book3D({
           {backImage.src ? (
             <img src={backImage.src} onError={backImage.onError} alt={`Back of ${title}`} loading="lazy" className={PHOTO} />
           ) : (
-            <div className="flex h-full flex-col gap-[4%] p-[9%] text-paper-50/90" style={{ fontSize: width * 0.08 }}>
+            <div className="flex h-full flex-col gap-[4%] p-[9%] text-cream/90" style={{ fontSize: width * 0.08 }}>
               <span className="font-display font-medium">{title}</span>
-              {backText && <span className="line-clamp-[9] leading-snug text-paper-100/75">{backText.slice(0, 200)}</span>}
+              {backText && <span className="line-clamp-[9] leading-snug text-cream-dim/75">{backText.slice(0, 200)}</span>}
             </div>
           )}
         </div>

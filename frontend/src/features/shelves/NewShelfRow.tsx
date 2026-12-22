@@ -46,7 +46,7 @@ export function NewShelfRow({
             aria-label="New shelf name"
             aria-invalid={visibleError ? true : undefined}
             disabled={isCreating}
-            className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-paper-50 placeholder:text-wood-200/80 placeholder:not-italic"
+            className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-cream placeholder:text-wood-200/80 placeholder:not-italic"
           />
           {visibleError && (
             <p role="alert" className="text-xs font-medium text-ember-400">
@@ -66,7 +66,7 @@ export function NewShelfRow({
           <button
             type="submit"
             disabled={isCreating || !name.trim()}
-            className="focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md border border-wood-400/60 px-2.5 py-1 text-xs font-medium text-paper-100 hover:bg-white/10 disabled:opacity-50"
+            className="focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md border border-wood-400/60 px-2.5 py-1 text-xs font-medium text-cream-dim hover:bg-white/10 disabled:opacity-50"
           >
             {isCreating ? 'Creating…' : 'Create'}
           </button>

@@ -1,6 +1,6 @@
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useSearchParams, useLocation } from 'react-router-dom';
 import type { AppShellContext } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -15,7 +15,7 @@ import { OfflineBooksList } from '../sync/OfflineBooksList';
 import { SORT_DIRECTION_LABELS, SORT_OPTIONS, type SortOption } from './shelf-sort';
 import { NewShelfRow } from './NewShelfRow';
 import { filterShelfWorks } from './shelf-filter';
-import { LibrarySearchBox } from './LibrarySearchBox';
+import type { ShelvesIntent } from '../../components/layout/GlobalSearch';
 import { ShelfSection, type ShelfDrag, type SortSignal } from './ShelfSection';
 
 import { AddBookDialog } from '../library/AddBookDialog';
@@ -59,6 +59,15 @@ export function ShelvesPage() {
     setAddStart({ candidate: null, manual: false });
     if (addQuery) setSearchParams({}, { replace: true });
   }
+  // What the top bar's search asked for, taken once and then dropped from the history entry.
+  const location = useLocation();
+  useEffect(() => {
+    const intent = location.state as ShelvesIntent | null;
+    if (!intent?.openWork && !intent?.add) return;
+    if (intent.openWork) setQuickActionWorkId(intent.openWork);
+    if (intent.add) openAddBook(intent.add);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location, navigate]);
   // A book being dragged between rows, and the "moved" line (with Undo) once it lands.
   const [drag, setDrag] = useState<ShelfDrag | null>(null);
   const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
@@ -303,7 +312,10 @@ export function ShelvesPage() {
 
         {isAddBookOpen && (
           <AddBookDialog
-            initialQuery={addQuery}
+            initialQuery={addQuery || addStart.query || ''}
+            initialCandidate={addStart.candidate}
+            startManual={addStart.manual}
+            initialManualTitle={addStart.title}
             onClose={closeAddBook}
             onAdded={(workId, title) => {
               closeAddBook();
@@ -336,18 +348,9 @@ export function ShelvesPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Page Title */}
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
-          <p className="mt-1 text-sm text-paper-600">Your personal bookcase, arranged however you like.</p>
-        </div>
-
-        <LibrarySearchBox
-          works={allItems}
-          onOpenWork={openBook}
-          onPickCandidate={(candidate, query) => openAddBook({ candidate, manual: false, query })}
-          onAddManually={(title) => openAddBook({ candidate: null, manual: true, title })}
-        />
+      <div>
+        <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
+        <p className="mt-1 text-sm text-paper-600">Your personal bookcase, arranged however you like.</p>
       </div>
 
       {/* Status filter — cross-cutting across every shelf row below, not a view to switch to (T-116) */}
@@ -459,7 +462,7 @@ export function ShelvesPage() {
             onClick={() => setViewMode('cover')}
             aria-pressed={viewMode === 'cover'}
             className={`rounded-md px-2.5 py-1 transition-colors ${
-              viewMode === 'cover' ? 'bg-wood-700 text-paper-50 shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
+              viewMode === 'cover' ? 'bg-wood-700 text-cream shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
             }`}
           >
             Covers
@@ -469,7 +472,7 @@ export function ShelvesPage() {
             onClick={() => setViewMode('spine')}
             aria-pressed={viewMode === 'spine'}
             className={`rounded-md px-2.5 py-1 transition-colors ${
-              viewMode === 'spine' ? 'bg-wood-700 text-paper-50 shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
+              viewMode === 'spine' ? 'bg-wood-700 text-cream shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
             }`}
           >
             Spines
