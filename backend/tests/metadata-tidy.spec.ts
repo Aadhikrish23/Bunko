@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authorsOwnBooksFirst, hardcoverHitsToCandidates, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
+import { authorsOwnBooksFirst, hardcoverHitsToCandidates, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, searchForReader, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
 import { redisConnection } from '../src/lib/queue';
 
 // Black-box rounds 15-16: catalogue results full of other editions, box sets, study guides and books
@@ -331,4 +331,26 @@ test('Hardcover search hits keep the volumes and their numbers, and drop fuzzy n
   ]);
   expect(found).toHaveLength(1);
   expect(found[0]).toMatchObject({ externalSource: 'hardcover', externalId: '3054289', pageCount: 800, seriesName: 'Veerayuga Nayagan Velpaari', seriesPosition: 2 });
+});
+
+test('a bare series entry does not swallow the books of the series', () => {
+  const by = ['Brandon Sanderson'];
+  const results = tidyResults('mistborn', [
+    c({ title: 'Mistborn', authors: by, readers: 3 }),
+    c({ title: 'Mistborn: The Final Empire', authors: by, readers: 14020 }),
+    c({ title: 'Mistborn: Secret History', authors: by, readers: 2868 }),
+  ]);
+  expect(results.map((r) => r.title)).toEqual(expect.arrayContaining(['Mistborn: The Final Empire', 'Mistborn: Secret History']));
+});
+
+test('a catalogue that cannot be reached is not reported as "no such book"', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new TypeError('fetch failed');
+  }) as typeof fetch;
+  try {
+    await expect(searchForReader(`unreachable ${Date.now()}`)).rejects.toMatchObject({ statusCode: 503 });
+  } finally {
+    globalThis.fetch = real;
+  }
 });

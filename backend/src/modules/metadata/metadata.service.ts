@@ -1,6 +1,8 @@
 import { env } from '../../config/env';
 import { logger } from '../../lib/logger';
 import { redisConnection } from '../../lib/queue';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { AppError } from '../../lib/app-error';
 
 export interface MetadataCandidate {
   externalSource: string;
@@ -621,7 +623,10 @@ async function searchOpenLibraryBy(param: 'q' | 'title' | 'author', query: strin
       if (err instanceof Error && err.name === 'TimeoutError') break;
     }
   }
-  if (!response?.ok) return [];
+  if (!response?.ok) {
+    noteUnreachable();
+    return [];
+  }
 
   try {
     const body = (await response.json()) as OpenLibrarySearchResponse;
@@ -1690,10 +1695,27 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
 // again within the hour -- retyping, going back, adding the book -- comes from Redis.
 const SEARCH_CACHE_SECONDS = 3600;
 
+/** Notes, for one search, that the main catalogue did not answer: finding nothing then proves nothing. */
+const reach = new AsyncLocalStorage<{ failed: boolean }>();
+function noteUnreachable(): void {
+  const current = reach.getStore();
+  if (current) current.failed = true;
+}
+
+/** The search box's version: an empty answer from catalogues that could not be reached is an error, not "no matches". */
+export async function searchForReader(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  const state = { failed: false };
+  const results = await reach.run(state, () => searchBookMetadata(query, targetLang));
+  if (results.length === 0 && state.failed) {
+    throw new AppError('CATALOGUE_UNAVAILABLE', 'The book catalogues are not answering. Try again in a minute, or add the book by hand.');
+  }
+  return results;
+}
+
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v6:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v7:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1714,7 +1736,13 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
     return results;
   });
   work.catch((err) => logger.warn({ err }, 'Catalogue search failed'));
-  return withinMs(work, SEARCH_DEADLINE_MS, []);
+  const late = new Promise<MetadataCandidate[]>((resolve) =>
+    setTimeout(() => {
+      noteUnreachable();
+      resolve([]);
+    }, SEARCH_DEADLINE_MS).unref(),
+  );
+  return Promise.race([work, late]);
 }
 
 const SEARCH_DEADLINE_MS = 12_000;
@@ -1936,6 +1964,13 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       );
     });
   });
+  // An entry titled with a series name alone is not one of its books: it must not absorb them.
+  const widelyRead = new Map<string, Set<string>>();
+  for (const c of relevant) {
+    const sub = subtitleKey(c.title);
+    if (sub && (c.readers ?? 0) >= 100) widelyRead.set(editionKey(c), (widelyRead.get(editionKey(c)) ?? new Set()).add(sub));
+  }
+  const namesSeveral = (key: string) => (widelyRead.get(key)?.size ?? 0) > 1;
   const richness = (c: T) => (c.coverImageUrl ? 2 : 0) + (c.firstPublishYear ? 1 : 0) + (c.pageCount ? 1 : 0) + (c.description ? 1 : 0) + ((c.genres?.length ?? 0) > 0 ? 1 : 0);
   const kept: T[] = [];
   for (const c of relevant) {
@@ -1945,6 +1980,7 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       // "Mistborn: The Final Empire" and "Mistborn: The Well of Ascension" are two books.
       const [a, b] = [subtitleKey(c.title), subtitleKey(k.title)];
       if (a && b && !a.includes(b) && !b.includes(a)) return false;
+      if (!a !== !b && namesSeveral(key)) return false;
       // An entry that names nobody is the same title with a gap in its record.
       if (k.authors.length === 0 || c.authors.length === 0) return true;
       // The same book: a person credited on one is the first author of the other.

@@ -286,6 +286,9 @@ export function AddBookDialog({
                   <Spinner />
                 </div>
               )}
+              {!search.isFetching && search.isError && (
+                <p className="py-6 text-center text-sm text-paper-700">{errorMessage(search.error, 'The book catalogues are not answering.')}</p>
+              )}
               {!search.isFetching && debouncedQuery && search.data?.length === 0 && (
                 <p className="py-6 text-center text-sm text-paper-700">No matches found. Try selecting another language or adding manually.</p>
               )}
