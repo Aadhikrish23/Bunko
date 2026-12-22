@@ -78,8 +78,8 @@ export function ShelfRow({
             onDropEndZone();
           }
         }}
-        className={`bg-shelf-back relative flex items-end overflow-x-auto overflow-y-hidden rounded-t-sm pb-0 [scrollbar-color:theme(colors.wood.700)_transparent] [scrollbar-width:thin] ${
-          works.length === 0 ? 'min-h-[88px] px-4 pt-3' : viewMode === 'cover' ? 'min-h-[164px] gap-3.5 px-4 pt-5' : 'min-h-[240px] gap-2 px-3 pt-5'
+        className={`bg-shelf-back relative flex items-end pb-1.5 overflow-x-auto overflow-y-hidden rounded-t-sm [scrollbar-color:theme(colors.wood.700)_transparent] [scrollbar-width:thin] ${
+          works.length === 0 ? 'min-h-[88px] px-4 pt-3' : viewMode === 'cover' ? 'min-h-[190px] gap-3.5 px-4 pt-10' : 'min-h-[276px] gap-2 px-10 pt-10'
         }`}
       >
         {works.length === 0 ? (
@@ -94,6 +94,9 @@ export function ShelfRow({
               title={work.title}
               coverImageUrl={work.coverImageUrl}
               spineImageUrl={work.spineImageUrl}
+              backImageUrl={work.backImageUrl}
+              description={work.description}
+              pageCount={work.pageCount}
               authors={work.authors}
               originalLanguage={work.originalLanguage}
               language={work.language}

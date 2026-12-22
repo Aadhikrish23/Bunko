@@ -52,6 +52,8 @@ export interface WorkSummaryDto {
   // (the shelf falls back to its deterministic placeholder spine).
   spineImageUrl: string | null;
   backImageUrl: string | null;
+  /** Which of the three are this reader's own photos, and so theirs to remove. */
+  ownPhotos: ('cover' | 'spine' | 'back')[];
   // Synopsis — stored on Work (DATA_MODEL.md §2), fetched best-effort
   // from Open Library at add time (see fetchWorkDescription).
   description: string | null;
@@ -112,6 +114,7 @@ function toWorkDto(
     coverImageUrl: userWork.coverImageUrl ?? userWork.work.coverImageUrl,
     spineImageUrl: userWork.spineImageUrl ?? userWork.work.spineImageUrl,
     backImageUrl: userWork.backImageUrl,
+    ownPhotos: (['cover', 'spine', 'back'] as const).filter((slot) => userWork[`${slot}ImageUrl`]),
     description: userWork.work.description,
     originalLanguage: userWork.work.originalLanguage,
     language: userWork.work.language,

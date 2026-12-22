@@ -54,6 +54,8 @@ export interface Work {
   spineImageUrl: string | null;
   /** The reader's own back cover photo; null draws one. */
   backImageUrl?: string | null;
+  /** Which photos are this reader's own; the rest is shared art. */
+  ownPhotos?: ('cover' | 'spine' | 'back')[];
   description: string | null;
   originalLanguage?: string | null;
   language?: string | null;

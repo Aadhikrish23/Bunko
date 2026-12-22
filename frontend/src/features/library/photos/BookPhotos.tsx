@@ -25,11 +25,13 @@ interface BookPhotosProps {
   description?: string | null;
   workId?: string;
   urls: Record<PhotoSlot, string | null>;
+  /** The slots holding the reader's own photo; all of them when not given. */
+  removable?: PhotoSlot[];
   onChange: (slot: PhotoSlot, url: string | null) => void;
 }
 
 /** Front, spine and back photos of one book, with the book they make, turnable. */
-export function BookPhotos({ title, author, pageCount, description, workId, urls, onChange }: BookPhotosProps) {
+export function BookPhotos({ title, author, pageCount, description, workId, urls, removable, onChange }: BookPhotosProps) {
   const [editing, setEditing] = useState<{ slot: PhotoSlot; file: File } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [angle, setAngle] = useState(35);
@@ -79,7 +81,7 @@ export function BookPhotos({ title, author, pageCount, description, workId, urls
                     }}
                   />
                 </label>
-                {urls[slot] && (
+                {urls[slot] && (removable?.includes(slot) ?? true) && (
                   <button
                     type="button"
                     onClick={() => onChange(slot, null)}

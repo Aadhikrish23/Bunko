@@ -1,5 +1,8 @@
 import { X } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
+
+// The dialogs that are open, the one on top last: Escape closes only that one.
+const openDialogs: object[] = [];
 
 interface ModalProps {
   title: string;
@@ -17,9 +20,18 @@ export function Modal({ title, onClose, children }: ModalProps) {
     };
   }, []);
 
+  const self = useRef({});
+  useEffect(() => {
+    const dialog = self.current;
+    openDialogs.push(dialog);
+    return () => {
+      openDialogs.splice(openDialogs.indexOf(dialog), 1);
+    };
+  }, []);
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape' && openDialogs[openDialogs.length - 1] === self.current) onClose();
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);

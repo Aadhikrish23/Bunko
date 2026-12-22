@@ -193,6 +193,7 @@ export function BookDetailPage() {
           description={data.description}
           workId={data.id}
           urls={{ cover: data.coverImageUrl, spine: data.spineImageUrl, back: data.backImageUrl ?? null }}
+          removable={data.ownPhotos}
           onChange={(slot, url) => updateCover.mutate({ workId: data.id, [`${slot}ImageUrl`]: url })}
         />
       )}

@@ -139,14 +139,6 @@ export function ShelvesPage() {
     return () => observer.disconnect();
   }, [cabinetEl]);
   // BookSpine's cover width steps up at the `sm` breakpoint (88px -> 96px).
-  const [isWideViewport, setIsWideViewport] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 640 : true));
-  useEffect(() => {
-    function onResize() {
-      setIsWideViewport(window.innerWidth >= 640);
-    }
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
 
   // The new shelf appears as its own new rack at the bottom of the bookcase (T-117), not a form
   // at the top of the page — on success it just becomes a normal row once the shelves list
@@ -519,7 +511,6 @@ export function ShelvesPage() {
             statusFilter={statusFilter}
             query={query}
             viewMode={viewMode}
-            isWideViewport={isWideViewport}
             cabinetWidth={cabinetWidth}
             sortSignal={sortSignal}
             initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}
@@ -542,7 +533,6 @@ export function ShelvesPage() {
           statusFilter={statusFilter}
           query={query}
           viewMode={viewMode}
-          isWideViewport={isWideViewport}
           cabinetWidth={cabinetWidth}
           sortSignal={sortSignal}
           initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}

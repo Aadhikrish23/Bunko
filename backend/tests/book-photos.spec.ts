@@ -31,7 +31,10 @@ test.describe('book photos belong to the reader who added them', () => {
     expect(patched.status()).toBe(200);
     expect((await patched.json()).data).toMatchObject({ coverImageUrl: MINE.cover, spineImageUrl: MINE.spine, backImageUrl: MINE.back });
 
+    expect((await (await authedRequest.get(`/api/v1/works/${workId}`)).json()).data.ownPhotos).toEqual(['cover', 'spine', 'back']);
     const theirs = (await (await request.get(`/api/v1/works/${workId}`, other)).json()).data;
+    // Shared catalogue art is not theirs to remove.
+    expect(theirs.ownPhotos).toEqual([]);
     expect(theirs.coverImageUrl).toBe(SHARED);
     expect(theirs.spineImageUrl).not.toBe(MINE.spine);
     expect(theirs.backImageUrl).toBeNull();

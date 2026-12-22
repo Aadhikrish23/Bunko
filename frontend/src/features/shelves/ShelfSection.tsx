@@ -4,7 +4,7 @@ import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
 import { groupWorksForShelf } from './group-works';
 import { filterShelfWorks } from './shelf-filter';
-import { chunkWorks, computeBooksPerRack } from './rack-layout';
+import { rackWorks as toRacks } from './rack-layout';
 import { getShelfOrder, saveShelfOrder, sortWorksByOrder } from './shelf-order';
 import type { SortOption } from './shelf-sort';
 import { sortWorksForOption } from './shelf-sort';
@@ -32,7 +32,6 @@ interface ShelfSectionProps {
   statusFilter: ReadingStatus | 'all';
   query: string;
   viewMode: 'cover' | 'spine';
-  isWideViewport: boolean;
   cabinetWidth: number;
   sortSignal: SortSignal | null;
   /** The arrangement the page says is active: a shelf with no order of its own yet starts in it. */
@@ -59,7 +58,6 @@ export function ShelfSection({
   statusFilter,
   query,
   viewMode,
-  isWideViewport,
   cabinetWidth,
   sortSignal,
   initialSort,
@@ -128,24 +126,20 @@ export function ShelfSection({
     [orderedWorks, name, statusFilter, query],
   );
 
-  const booksPerRack = useMemo(
-    () => computeBooksPerRack(cabinetWidth, viewMode, isWideViewport),
-    [cabinetWidth, viewMode, isWideViewport],
-  );
   const racks = useMemo(() => {
     // With an arrangement picked (Title, Date added...) the books stand in that order on every rack; with none, they
     // are grouped by series and genre the way a physical bookcase would be.
     const groups = initialSort ? [] : groupWorksForShelf(visibleWorks);
     if (groups.length <= 1) {
-      return chunkWorks(visibleWorks, booksPerRack).map((rackWorks) => ({ label: null as string | null, works: rackWorks }));
+      return toRacks(visibleWorks, viewMode, cabinetWidth).map((rackWorks) => ({ label: null as string | null, works: rackWorks }));
     }
     return groups.flatMap((group) =>
-      chunkWorks(group.works, booksPerRack).map((rackWorks, i) => ({
+      toRacks(group.works, viewMode, cabinetWidth).map((rackWorks, i) => ({
         label: i === 0 ? group.label : null,
         works: rackWorks,
       })),
     );
-  }, [visibleWorks, booksPerRack, initialSort]);
+  }, [visibleWorks, viewMode, cabinetWidth, initialSort]);
 
   const draggedWorkId = drag?.workId ?? null;
   // A book picked up from a different row: dropping it here moves it onto this shelf.
@@ -277,7 +271,7 @@ export function ShelfSection({
         e.preventDefault();
         handleDropEndZone(Math.max(0, racks.length - 1));
       }}
-      className={`flex flex-col gap-3 rounded-lg transition-shadow ${
+      className={`shelf-settle flex flex-col gap-3 rounded-lg transition-shadow ${
         isForeignDrag && dragActive ? 'ring-1 ring-wood-400/40' : ''
       } ${isDropTarget ? 'ring-2 ring-wood-200/80 bg-white/5' : ''}`}
     >

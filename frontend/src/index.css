@@ -60,7 +60,10 @@
 
   .bg-shelf-back {
     background-color: #3f2a19;
-    background-image: radial-gradient(ellipse at top, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 100%);
+    /* The bottom band is the top of the plank the books stand on. */
+    background-image:
+      linear-gradient(to top, #b98a57 0, #8a5f36 7px, rgba(0, 0, 0, 0.35) 12px, transparent 13px),
+      radial-gradient(ellipse at top, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 100%);
   }
 }
 
@@ -294,3 +297,16 @@
 
 
 
+
+/* A shelf's books settle into place once, when the shelf first appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-settle {
+    animation: shelf-settle 450ms ease-out both;
+  }
+  @keyframes shelf-settle {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+}

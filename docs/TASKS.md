@@ -1371,7 +1371,7 @@ Spec: `docs/superpowers/specs/2026-12-22-3d-shelf-and-book-photos-design.md`
 - [x] Reader photos (front, spine, back) stored per reader
 - [x] Spine and back processing
 - [x] Four-corner photo editor
-- [ ] 3D books on the shelf
+- [x] 3D books on the shelf
 
 ---
 

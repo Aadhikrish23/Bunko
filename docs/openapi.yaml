@@ -2375,6 +2375,7 @@ components:
             coverImageUrl: { type: string, nullable: true }
             spineImageUrl: { type: string, nullable: true, description: "Uploaded or NVIDIA-generated spine art (T-109); null falls back to the shelf's deterministic placeholder spine" }
             backImageUrl: { type: string, nullable: true, description: "This reader's own back cover photo (T-134); coverImageUrl and spineImageUrl are also theirs when set, else the shared art" }
+            ownPhotos: { type: array, items: { type: string, enum: [cover, spine, back] }, description: "Which photos are this reader's own" }
             description:
               type: string
               nullable: true

@@ -36,3 +36,19 @@ test('a reader adds a spine photo', async ({ page }) => {
   await page.getByRole('button', { name: 'Book photos' }).click();
   await expect(page.getByRole('button', { name: 'Remove spine photo' })).toBeVisible();
 });
+
+test('escape closes only the photo editor, not the book being added', async ({ page }) => {
+  await registerAndLogIn(page);
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a book' });
+  await dialog.getByText('Can’t find your book? Add custom book manually').click();
+  await dialog.getByLabel('Book Title').fill('Kept Title');
+  await dialog.getByLabel('Spine photo file').setInputFiles(await spinePhoto(page));
+  const editor = page.getByRole('dialog', { name: 'Straighten the spine' });
+  await expect(editor.getByRole('button', { name: 'Use this photo' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+
+  await expect(editor).toBeHidden();
+  await expect(dialog.getByLabel('Book Title')).toHaveValue('Kept Title');
+});
