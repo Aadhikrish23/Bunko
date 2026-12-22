@@ -327,10 +327,27 @@ export function ShelvesPage() {
     return <ErrorBanner message={errorMessage(works.error ?? shelves.error, 'Could not load your shelves.')} />;
   }
 
+  // One dialog, at the same place in the tree whether the library is empty or not: otherwise the first
+  // book added would swap it for a fresh one, losing whatever else was being added.
+  const addDialog = isAddBookOpen && (
+    <AddBookDialog
+      initialQuery={addQuery || addStart.query || ''}
+      initialCandidate={addStart.candidate}
+      startManual={addStart.manual}
+      initialManualTitle={addStart.title}
+      onClose={closeAddBook}
+      onAdded={(workId, title) => {
+        closeAddBook();
+        setAddedBook({ workId, title });
+      }}
+    />
+  );
+
   // A reader with no books at all gets the first-run welcome, in place of
   // the bookcase chrome entirely (absorbed from the old Library page).
   if (allItems.length === 0) {
     return (
+      <>
       <div className="flex flex-col gap-6">
         <section className="max-w-2xl py-6" aria-labelledby="welcome-heading">
           <h1 id="welcome-heading" className="font-display text-2xl text-paper-900">
@@ -376,19 +393,6 @@ export function ShelvesPage() {
           </ol>
         </section>
 
-        {isAddBookOpen && (
-          <AddBookDialog
-            initialQuery={addQuery || addStart.query || ''}
-            initialCandidate={addStart.candidate}
-            startManual={addStart.manual}
-            initialManualTitle={addStart.title}
-            onClose={closeAddBook}
-            onAdded={(workId, title) => {
-              closeAddBook();
-              setAddedBook({ workId, title });
-            }}
-          />
-        )}
         {quickActionWorkId && <BookQuickActionModal workId={quickActionWorkId} onClose={() => setQuickActionWorkId(null)} />}
         {addedBook && (
           <AddedBookToast
@@ -408,6 +412,8 @@ export function ShelvesPage() {
           <AddEditionDialog workId={addingCopyTo} onClose={() => setAddingCopyTo(null)} onAdded={() => setAddingCopyTo(null)} />
         )}
       </div>
+      {addDialog}
+      </>
     );
   }
 
@@ -480,6 +486,7 @@ export function ShelvesPage() {
   );
 
   return (
+    <>
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
@@ -673,20 +680,6 @@ export function ShelvesPage() {
         </nav>
       )}
 
-      {isAddBookOpen && (
-        <AddBookDialog
-          initialQuery={addQuery || addStart.query || ''}
-          initialCandidate={addStart.candidate}
-          startManual={addStart.manual}
-          initialManualTitle={addStart.title}
-          onClose={closeAddBook}
-          onAdded={(workId, title) => {
-            closeAddBook();
-            setAddedBook({ workId, title });
-          }}
-        />
-      )}
-
       {quickActionWorkId && (
         <BookQuickActionModal
           workId={quickActionWorkId}
@@ -723,5 +716,7 @@ export function ShelvesPage() {
         />
       )}
     </div>
+    {addDialog}
+    </>
   );
 }

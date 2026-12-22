@@ -20,13 +20,15 @@ test('a shelf is renamed from its name plate, and a taken name is explained', as
     await expect(page.getByRole('heading', { name })).toBeAttached();
   }
 
-  await page.getByRole('button', { name: 'Rename Weekend shelf' }).click();
+  await page.getByRole('button', { name: 'Weekend shelf options' }).click();
+  await page.getByRole('button', { name: 'Rename shelf' }).click();
   await page.getByLabel('New name for Weekend').fill('classics');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toContainText('already have a shelf called "Classics"');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Rename Weekend shelf' }).click();
+  await page.getByRole('button', { name: 'Weekend shelf options' }).click();
+  await page.getByRole('button', { name: 'Rename shelf' }).click();
   await page.getByLabel('New name for Weekend').fill('Holiday');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Holiday' })).toBeVisible();

@@ -1,4 +1,3 @@
-import { Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
@@ -336,23 +335,13 @@ export function ShelfSection({
           {/* The rack's name board. */}
           <div className="flex h-[30px] min-w-0 items-center justify-center gap-2 px-2">
             {index === 0 ? (
-              <RackName name={name} onRename={onRenameShelf} />
+              <RackName name={name} onRename={onRenameShelf} onDelete={onDeleteShelf}>
+                <span className="shrink-0 text-[11px] text-cream/90">{count}</span>
+              </RackName>
             ) : (
               <span aria-hidden="true" className="truncate font-display text-xs italic text-cream/85">
                 {name}, continued
               </span>
-            )}
-            {index === 0 && <span className="shrink-0 text-[11px] text-cream/90">{count}</span>}
-            {index === 0 && onDeleteShelf && (
-              <button
-                type="button"
-                onClick={onDeleteShelf}
-                title="Delete shelf"
-                aria-label={`Delete ${name} shelf`}
-                className="focus-visible:focus-ring rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream max-md:p-2"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
             )}
           </div>
           {boards.map((level, board) => (

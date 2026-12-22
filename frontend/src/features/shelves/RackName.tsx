@@ -1,8 +1,39 @@
-import { useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
-/** The brass plate on a rack. With onRename, the pencil turns it into a field: Enter saves, Escape cancels. */
-export function RackName({ name, onRename }: { name: string; onRename?: (name: string) => Promise<unknown> }) {
+/**
+ * The brass plate on a rack, and the shelf's "⋯" menu. Renaming turns the plate into a field: Enter saves,
+ * Escape cancels.
+ */
+export function RackName({
+  name,
+  onRename,
+  onDelete,
+  children,
+}: {
+  name: string;
+  onRename?: (name: string) => Promise<unknown>;
+  onDelete?: () => void;
+  /** Shown between the plate and the menu. */
+  children?: ReactNode;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const outside = (event: Event) => {
+      if (!menu.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === 'Escape' && setMenuOpen(false);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [menuOpen]);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -57,19 +88,51 @@ export function RackName({ name, onRename }: { name: string; onRename?: (name: s
     );
   }
 
+  const item = 'focus-visible:focus-ring flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-sm text-paper-800 hover:bg-paper-200';
   return (
     <>
       <h2 className="bg-brass truncate rounded-[2px] px-3 font-display text-xs font-semibold leading-[20px] text-[#3b2417]">{name}</h2>
-      {onRename && (
-        <button
-          type="button"
-          onClick={() => setDraft(name)}
-          title="Rename shelf"
-          aria-label={`Rename ${name} shelf`}
-          className="focus-visible:focus-ring shrink-0 rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream max-md:p-2"
-        >
-          <Pencil className="h-3 w-3" />
-        </button>
+      {children}
+      {(onRename || onDelete) && (
+        <div ref={menu} className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={`${name} shelf options`}
+            aria-expanded={menuOpen}
+            className="focus-visible:focus-ring rounded p-0.5 text-cream/80 hover:bg-black/30 hover:text-cream max-md:p-2"
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          </button>
+          {menuOpen && (
+            <div className="absolute right-0 top-full z-30 flex w-44 flex-col rounded-lg border border-paper-300 bg-paper-100 p-1 shadow-card">
+              {onRename && (
+                <button
+                  type="button"
+                  className={item}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDraft(name);
+                  }}
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" /> Rename shelf
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  className={item}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onDelete();
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete shelf
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </>
   );
