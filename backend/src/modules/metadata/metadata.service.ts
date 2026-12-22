@@ -182,13 +182,23 @@ function toGoogleCandidate(item: GoogleBooksItem, targetLang?: string): Metadata
   };
 }
 
-async function searchGoogleBooks(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
+// The free quota is daily: once Google says it is gone, asking again only adds a second to every search.
+const GOOGLE_REST_MS = 60 * 60 * 1000;
+let googleRestingUntil = 0;
+
+export function googleBooksResting(): boolean {
+  return Date.now() < googleRestingUntil;
+}
+
+export async function searchGoogleBooks(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  if (googleBooksResting()) return [];
   let url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=${MAX_RESULTS}&key=${encodeURIComponent(apiKey)}`;
   if (targetLang && targetLang !== 'all') {
     url += `&langRestrict=${encodeURIComponent(targetLang)}`;
   }
   const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   if (!response.ok) {
+    if (response.status === 429) googleRestingUntil = Date.now() + GOOGLE_REST_MS;
     logger.warn({ status: response.status }, 'Google Books search returned non-2xx response');
     return [];
   }
@@ -1426,6 +1436,14 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
     (err: unknown) => ({ err }),
   );
 
+  // Hardcover too: asked after the others had answered, it added its own second or two on top.
+  const hardcoverEarly = env.HARDCOVER_API_KEY
+    ? searchHardcover(trimmed, env.HARDCOVER_API_KEY, targetLang).catch((err) => {
+        logger.warn({ err }, 'Hardcover search failed; falling back to Open Library');
+        return [] as MetadataCandidate[];
+      })
+    : null;
+
   // Tier 0: Universe / franchise check (e.g. "grishaverse", "camp half-blood", etc.)
   try {
     // The franchise check gets a moment past Open Library's answer, not a wait of its own on top of it.
@@ -1453,7 +1471,7 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
   const ENOUGH = 3;
 
   // Tier 1: Google Books if an API key is configured
-  if (env.GOOGLE_BOOKS_API_KEY) {
+  if (env.GOOGLE_BOOKS_API_KEY && !googleBooksResting()) {
     try {
       // Google ranks long common-word titles poorly; Open Library's title search, run alongside,
       // usually has the exact book, and searchBookMetadata ranks the merged list by title.
@@ -1472,15 +1490,11 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
   }
 
   // Tier 2: Hardcover API if an API key is configured
-  if (env.HARDCOVER_API_KEY) {
-    try {
-      const hardcoverCandidates = await searchHardcover(trimmed, env.HARDCOVER_API_KEY, targetLang);
-      if (hardcoverCandidates.length > 0) {
-        keyed = [...keyed, ...hardcoverCandidates];
-        if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
-      }
-    } catch (err) {
-      logger.warn({ err }, 'Hardcover search failed; falling back to Open Library');
+  if (hardcoverEarly) {
+    const hardcoverCandidates = await hardcoverEarly;
+    if (hardcoverCandidates.length > 0) {
+      keyed = [...keyed, ...hardcoverCandidates];
+      if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
     }
   }
 
@@ -1568,7 +1582,7 @@ const SEARCH_CACHE_SECONDS = 3600;
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v4:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v5:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1660,7 +1674,7 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
 // Summaries, study guides, box sets and the like are other books about the book, not the book (and a
 // reader who searches "dune summary" or "complete collection" does want them).
 const NOT_THE_BOOK =
-  /\b(summary of|summary:|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|books? \d+\s*[-–]\s*\d+)\b/i;
+  /\b(summary of|summary:|summary(?=\s*[-–])|conversations on|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|books? \d+\s*[-–]\s*\d+)\b/i;
 
 export function isNotTheBook(title: string, query: string): boolean {
   if (!NOT_THE_BOOK.test(title)) return false;
@@ -1716,6 +1730,23 @@ function editionKey(c: { title: string; authors: string[] }): string {
 
 const surname = (author: string | undefined) => titleKey(author ?? '').split(' ').pop() ?? '';
 
+/** The people in a credit list: some catalogues join a translator and a narrator to the author in one string. */
+const people = (authors: string[]) => authors.flatMap((a) => a.split(/\s*(?:&|;|\/|\band\b)\s*/i)).filter(Boolean);
+
+/** The same name, allowing for how it gets spelled from another script ("Dostoyevsky", "Kirushnamoorthy"). */
+function samePerson(a: string, b: string): boolean {
+  const [x, y] = [surname(a), surname(b)];
+  if (x === y) return true;
+  // A lone pen name ("Kalki") against the fuller credit ("Kalki R. Krishnamurthy").
+  const [first, second] = [titleKey(a).split(' '), titleKey(b).split(' ')];
+  if ((first.length === 1 && second.includes(x)) || (second.length === 1 && first.includes(y))) return true;
+  if (Math.min(x.length, y.length) < 6) return false;
+  const slips = levenshtein(x, y);
+  if (slips <= 2) return true;
+  const sameGivenName = titleKey(a).split(' ')[0] === titleKey(b).split(' ')[0];
+  return sameGivenName && slips <= Math.floor(Math.max(x.length, y.length) / 3);
+}
+
 /**
  * What a reader should see for a search: no summaries or box sets, nothing that doesn't hold most of what
  * was typed, and one entry per book (not one per edition: the richest, and the one credited to fewest
@@ -1758,17 +1789,16 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       if (editionKey(k) !== key) return false;
       // An entry that names nobody is the same title with a gap in its record.
       if (k.authors.length === 0 || c.authors.length === 0) return true;
-      const a = surname(k.authors[0]);
-      const b = surname(c.authors[0]);
-      // The same book: the same first author, or one credit list contains the other's author.
-      return a === b || k.authors.some((x) => surname(x) === b) || c.authors.some((x) => surname(x) === a);
+      // The same book: a person credited on one is the first author of the other.
+      const [mine, theirs] = [people(c.authors), people(k.authors)];
+      return theirs.some((x) => samePerson(x, mine[0]!)) || mine.some((x) => samePerson(x, theirs[0]!));
     });
     if (twin === -1) {
       kept.push(c);
     } else {
       const k = kept[twin]!;
       // Fewest credited people wins (an adaptation lists its adapters), but "no author" is a gap, not a short list.
-      const credits = (x: T) => (x.authors.length === 0 ? 99 : x.authors.length);
+      const credits = (x: T) => (x.authors.length === 0 ? 99 : people(x.authors).length);
       const winner = credits(c) < credits(k) || (credits(c) === credits(k) && richness(c) > richness(k)) ? c : k;
       // The year a book was first published is the earliest any entry gives (a film tie-in edition says 2021 for a 1965 novel).
       const years = [c.firstPublishYear, k.firstPublishYear].filter((y): y is number => typeof y === 'number' && y > 0);
@@ -1787,7 +1817,10 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
     const [top, count] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
     if (count >= 2) dominant.set(key, top);
   }
+  // A bare record (no cover, no year) under a title that has a real one is a catalogue's stray.
+  const withCover = new Set(kept.filter((c) => c.coverImageUrl).map(editionKey));
   return kept
+    .filter((c) => c.coverImageUrl || c.firstPublishYear || !withCover.has(editionKey(c)))
     .filter((c) => {
       const top = dominant.get(editionKey(c));
       return top === undefined || surname(c.authors[0]) === top || c.authors.some((a) => surname(a) === top);

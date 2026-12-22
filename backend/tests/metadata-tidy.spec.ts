@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authorsOwnBooksFirst, isNotTheBook, queryCoverage, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
+import { authorsOwnBooksFirst, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
 
 // Black-box rounds 15-16: catalogue results full of other editions, box sets, study guides and books
 // that have nothing to do with what was typed.
@@ -139,4 +139,73 @@ test.describe('round 24: edition labels do not make another book', () => {
     ]);
     expect(results).toHaveLength(1);
   });
+});
+
+// Owner report, 2026-12-22: one book listed several times, and searches taking seconds.
+test.describe('the same book under different credits', () => {
+  test('spellings of a name, and translators or narrators joined to it, are one book', () => {
+    const results = tidyResults('crime and punishment', [
+      c({ title: 'Crime and Punishment', authors: ['Dostoyevsky'] }),
+      c({ title: 'Crime and Punishment', authors: ['Fyodor Dostoevsky & Priscilla Meyer'] }),
+      c({ title: 'Crime And Punishment', authors: ['Fyodor Dostoevsky'], coverImageUrl: 'x', firstPublishYear: 1866 }),
+      c({ title: 'Crime and Punishment', authors: ['Constance Garnett & Fyodor Dostoevsky & George Guidall'] }),
+    ]);
+    expect(results.map((r) => r.authors)).toEqual([['Fyodor Dostoevsky']]);
+  });
+
+  test('an author spelled two ways with the same given name is one book', () => {
+    const results = tidyResults('ponniyin selvan', [
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki R. Krishnamurthy'], coverImageUrl: 'x' }),
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki Kirushnamoorthy'], coverImageUrl: 'y' }),
+    ]);
+    expect(results).toHaveLength(1);
+  });
+
+  test('a one-word pen name is the same person as the fuller credit', () => {
+    const results = tidyResults('ponniyin selvan', [
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki R. Krishnamurthy'], coverImageUrl: 'x' }),
+      c({ title: 'Ponniyin selvan', authors: ['Kalki'], coverImageUrl: 'y' }),
+    ]);
+    expect(results).toHaveLength(1);
+  });
+
+  test('summary and discussion booklets are not the book', () => {
+    expect(isNotTheBook('Summary - a Man Called Ove', 'a man called ove')).toBe(true);
+    expect(isNotTheBook('Conversations on a Man Called Ove', 'a man called ove')).toBe(true);
+    expect(isNotTheBook('Conversations with Friends', 'conversations with friends')).toBe(false);
+  });
+
+  test('a bare entry with no cover or year goes when a real one has the same title', () => {
+    const results = tidyResults('crime and punishment', [
+      c({ title: 'Crime and Punishment', authors: ['Leo Tolstoy'] }),
+      c({ title: 'Crime and Punishment', authors: ['Fyodor Dostoevsky'], coverImageUrl: 'x' }),
+    ]);
+    expect(results.map((r) => r.authors[0])).toEqual(['Fyodor Dostoevsky']);
+  });
+
+  test('different books that share a title all stay', () => {
+    const results = tidyResults('white nights', [
+      c({ title: 'White Nights', authors: ['Ann Cleeves'], coverImageUrl: 'a' }),
+      c({ title: 'White Nights', authors: ['Fyodor Dostoevsky'], coverImageUrl: 'b' }),
+      c({ title: 'White Nights', authors: ['Menachem Begin'], coverImageUrl: 'c' }),
+    ]);
+    expect(results).toHaveLength(3);
+  });
+});
+
+test('Google Books is left alone for a while once it says the quota is gone', async () => {
+  const real = global.fetch;
+  let asked = 0;
+  global.fetch = (async () => {
+    asked += 1;
+    return new Response('{}', { status: 429 });
+  }) as typeof fetch;
+  try {
+    expect(await searchGoogleBooks('dune', 'key')).toEqual([]);
+    expect(googleBooksResting()).toBe(true);
+    expect(await searchGoogleBooks('emma', 'key')).toEqual([]);
+    expect(asked).toBe(1);
+  } finally {
+    global.fetch = real;
+  }
 });

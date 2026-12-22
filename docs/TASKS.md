@@ -1441,3 +1441,11 @@ Owner feedback on T-138, 2026-12-22.
 - [x] Racks stand side by side and turn in pages; a shelf too tall for the screen takes a second rack
 - [x] New Shelf is an empty rack after the last one
 
+### T-140 — Faster book search, one entry per book
+Owner feedback, 2026-12-22.
+
+- [x] Hardcover is asked alongside Open Library, not after it
+- [x] Google Books is skipped for an hour once it answers 429
+- [x] Spellings of a name, pen names and joined translator credits count as one author
+- [x] Bare records without cover or year, and summary booklets, are hidden
+
