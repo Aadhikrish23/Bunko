@@ -357,17 +357,21 @@ test('a catalogue that cannot be reached is not reported as "no such book"', asy
 
 test('copies of one entry do not stop the wider Hardcover search', async () => {
   const real = globalThis.fetch;
+  const books4 = (title: string) => [1, 2, 3, 4].map((id) => ({ id, title, users_count: 3, contributions: [] }));
   globalThis.fetch = (async (input: unknown, init?: { body?: string }) => {
     const hardcover = String(input).includes('hardcover');
     const loose = hardcover && String(init?.body).includes('search(');
-    const books = [1, 2, 3, 4].map((id) => ({ id, title: 'Wardstone', users_count: 3, contributions: [] }));
-    const hits = ['The Spark', 'The Flame'].map((sub, i) => ({ document: { id: 9 + i, title: `Wardstone: ${sub}`, author_names: ['A. Writer'], users_count: 900 } }));
+    const word = /wardstone\d+/i.exec(String(init?.body) + decodeURIComponent(String(input)))?.[0] ?? '';
+    const books = books4(word);
+    const hits = ['The Spark', 'The Flame'].map((sub, i) => ({ document: { id: 9 + i, title: `${word}: ${sub}`, author_names: ['A. Writer'], users_count: 900 } }));
     const body = loose ? { data: { search: { results: { hits } } } } : hardcover ? { data: { books } } : { docs: [], items: [] };
     return new Response(JSON.stringify(body), { status: 200 });
   }) as typeof fetch;
   try {
-    const found = await searchBookMetadata('wardstone');
-    expect(found.map((r) => r.title)).toContain('Wardstone: The Spark');
+    // A new word each run, so a cached answer can't stand in for the search.
+    const name = `wardstone${Date.now()}`;
+    const found = await searchBookMetadata(name);
+    expect(found.map((r) => r.title)).toContain(`${name}: The Spark`);
   } finally {
     globalThis.fetch = real;
   }
