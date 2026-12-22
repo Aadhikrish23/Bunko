@@ -7,7 +7,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
 import type { MetadataCandidate } from '../../lib/api/types';
-import { useCreateWork } from '../../lib/api/works';
+import { useCreateWork, type CreateWorkInput } from '../../lib/api/works';
 import type { ReadingStatus } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
@@ -16,6 +16,7 @@ import { BookCover } from './BookCover';
 import { CandidateRow } from './CandidateRow';
 import { BookPhotos } from './photos/BookPhotos';
 import { ShelfPicker } from './ShelfPicker';
+import { MAX_VOLUMES, volumeTitle } from './volumes';
 
 const LANGUAGES = [
   { code: 'all', label: 'All Languages' },
@@ -55,7 +56,8 @@ export function AddBookDialog({
   const [manualAuthor, setManualAuthor] = useState('');
   const [manualOriginalLang, setManualOriginalLang] = useState('English');
   const [manualReadingLang, setManualReadingLang] = useState('English');
-  const [manualPartsCount, setManualPartsCount] = useState('');
+  const [volumeCount, setVolumeCount] = useState('');
+  const [skippedVolumes, setSkippedVolumes] = useState<number[]>([]);
   const [manualPages, setManualPages] = useState('');
   const [manualYear, setManualYear] = useState('');
   const [manualChaptersCount, setManualChaptersCount] = useState('');
@@ -75,13 +77,37 @@ export function AddBookDialog({
   // Status and shelf are both decided before this single submit (T-119) — createWork sets both
   // at creation server-side, collapsing what used to be this call plus a follow-up
   // PATCH /works/:id and a separate POST /shelves/:shelfId/works into one request.
+  /** One book, or one per volume held: "X, Volume 2", grouped as a set. */
+  async function createBook(input: Extract<CreateWorkInput, { title: string }>) {
+    const total = parseInt(volumeCount, 10) || 1;
+    if (total < 2) return createWork.mutateAsync(input);
+    let first: Awaited<ReturnType<typeof createWork.mutateAsync>> | null = null;
+    for (let n = 1; n <= total; n++) {
+      if (skippedVolumes.includes(n)) continue;
+      const made = await createWork.mutateAsync({
+        ...input,
+        title: volumeTitle(input.title, n),
+        // A catalogue entry for the whole work: each volume is its own book under it.
+        externalId: input.externalId ? `${input.externalId}#v${n}` : input.externalId,
+        seriesName: input.title,
+        seriesPosition: n,
+        volumeSet: true,
+        partsCount: null,
+        pageCount: null,
+      });
+      first ??= made;
+    }
+    if (!first) throw new Error('Pick at least one volume.');
+    return first;
+  }
+
   async function addFromCandidate(candidate: MetadataCandidate) {
     setError(null);
     try {
       const selectedLangObj = LANGUAGES.find((l) => l.code === selectedLang);
       const readingLang = selectedLangObj && selectedLangObj.code !== 'all' ? selectedLangObj.label : (candidate.language || 'English');
 
-      const work = await createWork.mutateAsync({
+      const work = await createBook({
         title: candidate.title,
         authors: candidate.authors,
         coverImageUrl: candidate.coverImageUrl,
@@ -110,7 +136,7 @@ export function AddBookDialog({
     if (!manualTitle.trim()) return;
     setError(null);
     try {
-      const work = await createWork.mutateAsync({
+      const work = await createBook({
         title: manualTitle.trim(),
         authors: manualAuthor.trim() ? [manualAuthor.trim()] : [],
         description: manualDescription.trim() || null,
@@ -118,7 +144,6 @@ export function AddBookDialog({
         language: manualReadingLang.trim() || 'English',
         pageCount: manualPages && parseInt(manualPages, 10) > 0 ? parseInt(manualPages, 10) : null,
         firstPublishYear: manualYear && parseInt(manualYear, 10) > 0 ? parseInt(manualYear, 10) : null,
-        partsCount: manualPartsCount ? parseInt(manualPartsCount, 10) : null,
         chaptersCount: manualChaptersCount ? parseInt(manualChaptersCount, 10) : null,
         coverImageUrl: manualCoverUrl,
         coverImageSource: manualCoverUrl ? 'upload' : undefined,
@@ -173,6 +198,7 @@ export function AddBookDialog({
               </div>
             </div>
 
+            <VolumeChooser count={volumeCount} onCount={setVolumeCount} skipped={skippedVolumes} onSkipped={setSkippedVolumes} />
             <AddAsChooser value={addAs} onChange={setAddAs} />
             <ShelfPicker value={shelfId} onChange={setShelfId} />
 
@@ -313,14 +339,8 @@ export function AddBookDialog({
                 placeholder="e.g. 1999"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                label="Parts (optional)"
-                type="number"
-                value={manualPartsCount}
-                onChange={(e) => setManualPartsCount(e.target.value)}
-                placeholder="e.g. 2"
-              />
+            <VolumeChooser count={volumeCount} onCount={setVolumeCount} skipped={skippedVolumes} onSkipped={setSkippedVolumes} />
+            <div>
               <Input
                 label="Chapters (optional)"
                 type="number"
@@ -353,6 +373,49 @@ export function AddBookDialog({
         )}
       </div>
     </Modal>
+  );
+}
+
+/** For a work printed in volumes: how many there are, and which the reader has. */
+function VolumeChooser({
+  count,
+  onCount,
+  skipped,
+  onSkipped,
+}: {
+  count: string;
+  onCount: (value: string) => void;
+  skipped: number[];
+  onSkipped: (value: number[]) => void;
+}) {
+  const total = Math.min(parseInt(count, 10) || 1, MAX_VOLUMES);
+  return (
+    <div className="flex flex-col gap-2">
+      <Input
+        label="Number of volumes (leave empty for a single book)"
+        type="number"
+        min={1}
+        max={MAX_VOLUMES}
+        value={count}
+        onChange={(e) => onCount(e.target.value && String(Math.min(Number(e.target.value), MAX_VOLUMES)))}
+        placeholder="e.g. 2"
+      />
+      {total > 1 && (
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="mb-1 text-xs font-medium text-paper-700">Which volumes do you have?</legend>
+          {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+            <label key={n} className="flex items-center gap-1.5 rounded-full border border-paper-300 px-3 py-1.5 text-sm text-paper-800">
+              <input
+                type="checkbox"
+                checked={!skipped.includes(n)}
+                onChange={(e) => onSkipped(e.target.checked ? skipped.filter((s) => s !== n) : [...skipped, n])}
+              />
+              Volume {n}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </div>
   );
 }
 

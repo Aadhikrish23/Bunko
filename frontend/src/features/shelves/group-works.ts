@@ -20,6 +20,8 @@ export function groupWorksForShelf(works: Work[]): WorkGroup[] {
     group.push(work);
     bySeriesName.set(work.seriesName, group);
   }
+  // Volumes and numbered books stand in order; the rest keep the order they came in.
+  for (const group of bySeriesName.values()) group.sort((a, b) => (a.seriesPosition ?? 0) - (b.seriesPosition ?? 0));
   const seriesRows = [...bySeriesName.entries()].filter(([, group]) => group.length >= MIN_ROW);
   const inSeriesRow = new Set(seriesRows.flatMap(([, group]) => group));
 

@@ -37,6 +37,19 @@ export interface SeriesSibling {
   inLibrary: boolean;
 }
 
+/** A reader's own corrections to a book; null goes back to the original. */
+export interface BookDetailsPatch {
+  title?: string | null;
+  authors?: string[] | null;
+  description?: string | null;
+  pageCount?: number | null;
+  publisher?: string | null;
+  firstPublishYear?: number | null;
+  seriesName?: string | null;
+  seriesPosition?: number | null;
+  volumeSet?: boolean | null;
+}
+
 export interface Work {
   id: string;
   title: string;
@@ -48,6 +61,9 @@ export interface Work {
   journeyId: string | null;
   genres: string[];
   seriesName: string | null;
+  seriesPosition?: number | null;
+  /** seriesName is one work printed in volumes. */
+  volumeSet?: boolean;
   shelfIds: string[];
   coverImageUrl: string | null;
   /** Uploaded or NVIDIA-generated spine art; null falls back to the shelf's placeholder spine. */

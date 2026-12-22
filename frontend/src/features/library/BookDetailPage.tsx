@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, FileText, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Clock, FileText, ImagePlus, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAssistantPageBook } from '../assistant/AssistantPageContext';
@@ -22,6 +22,8 @@ import { LogSessionDialog } from '../journal/LogSessionDialog';
 import { AddEditionDialog } from './AddEditionDialog';
 import { BookCover } from './BookCover';
 import { ContinueReadingButton } from './ContinueReadingButton';
+import { EditDetailsDialog } from './EditDetailsDialog';
+import { VolumesPanel } from './VolumesPanel';
 import { BookPhotos } from './photos/BookPhotos';
 import { PhysicalSessionPanel } from './PhysicalSessionPanel';
 import { SeriesPanel } from './SeriesPanel';
@@ -100,6 +102,7 @@ export function BookDetailPage() {
   const [logging, setLogging] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [isEditingCover, setIsEditingCover] = useState(false);
+  const [isEditingDetails, setIsEditingDetails] = useState(false);
 
   if (work.isLoading) return <PageSpinner />;
   if (work.isError || !work.data) {
@@ -134,7 +137,19 @@ export function BookDetailPage() {
           <div>
             <h1 className="font-display text-2xl text-paper-900">{data.title}</h1>
             <p className="mt-1 text-paper-600">{data.authors.join(', ') || 'Unknown author'}</p>
-            {data.seriesName && <p className="text-sm italic text-paper-700">{data.seriesName}</p>}
+            {data.seriesName && (
+              <p className="text-sm italic text-paper-700">
+                {data.seriesName}
+                {data.seriesPosition ? `, ${data.volumeSet ? 'volume' : 'book'} ${data.seriesPosition}` : ''}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsEditingDetails(true)}
+              className="focus-visible:focus-ring mt-1 flex items-center gap-1.5 text-sm font-medium text-moss-700 hover:underline max-sm:py-2"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit details
+            </button>
           </div>
 
           {data.description && <Synopsis text={cleanSynopsis(data.description)} />}
@@ -185,6 +200,8 @@ export function BookDetailPage() {
           </button>
         </div>
       </div>
+
+      {isEditingDetails && <EditDetailsDialog work={data} onClose={() => setIsEditingDetails(false)} />}
 
       {isEditingCover && (
         <Modal title="Book photos" onClose={() => setIsEditingCover(false)}>
@@ -280,7 +297,9 @@ export function BookDetailPage() {
         <BookSoundtrackPanel workId={data.id} />
       </Card>
 
-      {data.seriesName && <SeriesPanel seriesName={data.seriesName} currentTitle={data.title} siblings={data.seriesWorks} />}
+      {data.seriesName && data.volumeSet && <VolumesPanel work={{ ...data, seriesName: data.seriesName }} />}
+
+      {data.seriesName && !data.volumeSet && <SeriesPanel seriesName={data.seriesName} currentTitle={data.title} siblings={data.seriesWorks} />}
 
       {logging && <LogSessionDialog workId={data.id} onSaved={setSavedNote} onClose={() => setLogging(false)} />}
       {savedNote && <Toast message={savedNote} onDismiss={() => setSavedNote(null)} />}

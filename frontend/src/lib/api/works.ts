@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type PaginatedResult } from './client';
-import type { ReadingStatus, Work } from './types';
+import type { BookDetailsPatch, ReadingStatus, Work } from './types';
 
 export interface WorksFilter {
   status?: ReadingStatus;
@@ -54,6 +54,8 @@ export type CreateWorkInput =
       status?: ReadingStatus;
       /** Only meaningful with status: 'FINISHED'; null means "don't know when" (SRS §18.2). */
       finishedAt?: string | null;
+      seriesPosition?: number;
+      volumeSet?: boolean;
       /** Puts the book straight on this shelf at creation (T-119/T-115); exclusive — one shelf. */
       shelfId?: string;
     };
@@ -114,6 +116,14 @@ export function useUpdateWorkCover() {
       queryClient.invalidateQueries({ queryKey: ['works'] });
       queryClient.invalidateQueries({ queryKey: ['works', variables.workId] });
     },
+  });
+}
+
+export function useUpdateDetails() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ workId, details }: { workId: string; details: BookDetailsPatch }) => api.patch<Work>(`/works/${workId}`, { details }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['works'] }),
   });
 }
 
