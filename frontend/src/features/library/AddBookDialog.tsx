@@ -82,8 +82,9 @@ export function AddBookDialog({
     const total = parseInt(volumeCount, 10) || 1;
     if (total < 2) return createWork.mutateAsync(input);
     let first: Awaited<ReturnType<typeof createWork.mutateAsync>> | null = null;
-    for (let n = 1; n <= total; n++) {
-      if (skippedVolumes.includes(n)) continue;
+    // Volume 1 must end up first: a shelf keeps the order added, the unshelved list shows the newest first.
+    const numbers = Array.from({ length: total }, (_, i) => (input.shelfId ? i + 1 : total - i)).filter((n) => !skippedVolumes.includes(n));
+    for (const n of numbers) {
       const made = await createWork.mutateAsync({
         ...input,
         title: volumeTitle(input.title, n),
@@ -95,7 +96,7 @@ export function AddBookDialog({
         partsCount: null,
         pageCount: null,
       });
-      first ??= made;
+      if (!first || n === Math.min(...numbers)) first = made;
     }
     if (!first) throw new Error('Pick at least one volume.');
     return first;

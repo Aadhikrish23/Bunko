@@ -53,5 +53,11 @@ test('the reader fits the phone', async ({ page }) => {
   for (const name of ['Search in book', 'Reader appearance & settings', 'Close the book']) {
     await expect(page.getByRole('button', { name })).toBeInViewport();
   }
+  // The reading tools sit along the bottom, under the thumb.
+  for (const name of ['Chapters', 'Highlights & Quotes', 'Search in book', 'Reader appearance & settings', 'Open the assistant']) {
+    const box = (await page.getByRole('button', { name }).boundingBox())!;
+    expect(box.y).toBeGreaterThan(page.viewportSize()!.height - 70);
+  }
+  await page.screenshot({ path: 'test-results/zz-reader-phone.png' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

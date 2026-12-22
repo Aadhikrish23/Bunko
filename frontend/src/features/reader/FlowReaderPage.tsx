@@ -159,6 +159,9 @@ function writeLocal(key: string, value: string): void {
 // Position is a chapter (structuralId, what the server and the continuity
 // engine key on) plus a character offset inside it (kept on this device),
 // so a change of font size or window lands on the same passage.
+/** A toolbar button's place in the phone's bottom row. */
+const DOCKED = 'max-sm:fixed max-sm:bottom-0 max-sm:z-20 max-sm:flex max-sm:h-14 max-sm:w-1/5 max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-0.5 max-sm:text-[10px]';
+
 export function FlowReaderPage() {
   const { editionId } = useParams<{ editionId: string }>();
   const navigate = useNavigate();
@@ -1302,10 +1305,12 @@ export function FlowReaderPage() {
     <div
       data-theme={parseInt(theme.paperBg.slice(1, 3), 16) < 0x80 ? 'dark' : 'light'}
       style={{ backgroundColor: chrome.bg }}
-      className="flex h-dvh select-none flex-col"
+      className="flex h-dvh select-none flex-col max-sm:pb-14"
     >
       {/* Selected text has to show on every reading theme, dark ones included. */}
       <style>{`.reader-pages ::selection { background: ${isDarkPage ? 'rgba(140, 170, 255, 0.5)' : 'rgba(70, 120, 200, 0.3)'}; color: ${theme.text}; }`}</style>
+      {/* On a phone the reading tools sit in a row under the thumb, on this strip. */}
+      <div aria-hidden="true" style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border }} className="fixed inset-x-0 bottom-0 h-14 border-t sm:hidden" />
       <header
         style={{ backgroundColor: chrome.paperBg, borderColor: chrome.border, color: chrome.text }}
         className="flex items-center justify-between gap-1 border-b px-2 py-2 sm:px-4"
@@ -1326,9 +1331,9 @@ export function FlowReaderPage() {
             onClick={() => setShowChapterList((v) => !v)}
             aria-label="Chapters"
             aria-expanded={showChapterList}
-            className={toolbarButton}
+            className={`${toolbarButton} ${DOCKED} max-sm:left-0`}
           >
-            <List className="h-4 w-4" /> <span className="hidden sm:inline">Chapters</span>
+            <List className="h-4 w-4" /> <span className="sm:inline">Chapters</span>
           </button>
 
           <button
@@ -1342,10 +1347,10 @@ export function FlowReaderPage() {
             }}
             aria-label="Highlights & Quotes"
             title="Highlights & Quotes"
-            className={toolbarButton}
+            className={`${toolbarButton} ${DOCKED} max-sm:left-[20%]`}
           >
             <Highlighter className="h-4 w-4" />
-            <span className="hidden sm:inline">Highlights</span>
+            <span className="sm:inline">Highlights</span>
           </button>
 
           <button
@@ -1423,10 +1428,10 @@ export function FlowReaderPage() {
             }}
             aria-label="Search in book"
             title="Search in book"
-            className={toolbarButton}
+            className={`${toolbarButton} ${DOCKED} max-sm:left-[40%]`}
           >
             <Search className="h-4 w-4" />
-            <span className="hidden sm:inline">Search</span>
+            <span className="sm:inline">Search</span>
           </button>
 
           <button
@@ -1440,10 +1445,10 @@ export function FlowReaderPage() {
             }}
             aria-label="Reader appearance & settings"
             title="Appearance"
-            className={toolbarButton}
+            className={`${toolbarButton} ${DOCKED} max-sm:left-[60%]`}
           >
             <Sliders className="h-4 w-4" />
-            <span className="hidden sm:inline">Appearance</span>
+            <span className="sm:inline">Appearance</span>
           </button>
 
           {journeyId && (

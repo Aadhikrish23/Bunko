@@ -1501,3 +1501,7 @@ Owner feedback, 2026-12-22 (tried the installed web app on a phone).
 - [x] **T-147** Reader's own book details and volumes (API). `PATCH /works/{id}` takes `details` (title, authors, description,
   pageCount, publisher, firstPublishYear, seriesName, seriesPosition, volumeSet; null restores the original), stored on the
   reader's `UserWork`. `POST /works` takes `seriesPosition` and `volumeSet`.
+- [x] **T-148** Volumes and book editing in the app: add several volumes at once, list them on each other, edit details.
+- [x] **T-149** Search: Hardcover spelling-tolerant search when exact titles are few; series books kept apart. Library lists load every book.
+- [x] **T-150** Phone screens from the approved mockup: Add-book tab, Assistant in the top bar, bottom sheets, settings list,
+  book page header and status buttons, view-and-arrange sheet, reader tools in a bottom row, quick session lengths.
