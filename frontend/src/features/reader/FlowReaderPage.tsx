@@ -1381,21 +1381,23 @@ export function FlowReaderPage() {
 
           {!manifest.data.offline && (
             <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowTranslatePanel((v) => !v);
-                  setShowBookmarks(false);
-                  setShowChapterList(false);
-                }}
-                aria-label="Translate"
-                aria-expanded={showTranslatePanel}
-                title="Translate"
-                className={wideOnlyButton}
-              >
-                <Languages className="h-4 w-4" />
-                <span className="hidden sm:inline">Translate</span>
-              </button>
+              {!host.hosted && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTranslatePanel((v) => !v);
+                    setShowBookmarks(false);
+                    setShowChapterList(false);
+                  }}
+                  aria-label="Translate"
+                  aria-expanded={showTranslatePanel}
+                  title="Translate"
+                  className={wideOnlyButton}
+                >
+                  <Languages className="h-4 w-4" />
+                  <span className="hidden sm:inline">Translate</span>
+                </button>
+              )}
               {showTranslatePanel && (
                 <TranslatePanel
                   editionId={editionId}
@@ -1488,17 +1490,17 @@ export function FlowReaderPage() {
                 >
                   <NotebookPen className="h-4 w-4" aria-hidden="true" /> Add a note
                 </button>
-                {!manifest.data.offline && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowTranslatePanel(true);
-                      setShowMore(false);
-                    }}
-                    className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
-                  >
-                    <Languages className="h-4 w-4" aria-hidden="true" /> Translate
-                  </button>
+                {!manifest.data.offline && !host.hosted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowTranslatePanel(true);
+                        setShowMore(false);
+                      }}
+                      className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
+                    >
+                      <Languages className="h-4 w-4" aria-hidden="true" /> Translate
+                    </button>
                 )}
                 {!host.hosted && (
                   <button
@@ -1681,7 +1683,7 @@ export function FlowReaderPage() {
         />
       )}
 
-      {!(showSettingsDrawer || showSearchDrawer || showAnnotationsDrawer || showSoundtrack) && (
+      {!(showSettingsDrawer || showSearchDrawer || showAnnotationsDrawer || showSoundtrack) && !host.hosted && (
         <AssistantLauncher compact open={assistantOpen} onToggle={() => setAssistantOpen((v) => !v)} />
       )}
       {assistantOpen && <AssistantDrawer onClose={() => setAssistantOpen(false)} />}

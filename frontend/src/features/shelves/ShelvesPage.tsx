@@ -1,3 +1,4 @@
+import { host } from '../../lib/host';
 import { Modal } from '../../components/ui/Modal';
 import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -357,22 +358,24 @@ export function ShelvesPage() {
                 <p className="text-sm text-paper-700">Upload an EPUB or PDF you own to read in Bunko, or time a session with the book in your hands.</p>
               </div>
             </li>
-            <li className="flex gap-3">
-              <span className="font-display text-lg text-moss-700" aria-hidden="true">3</span>
-              <div>
-                <p className="font-medium text-paper-900">Or just tell the Assistant</p>
-                <p className="text-sm text-paper-700">
-                  “I’m reading Piranesi”, “finished Circe, 4 stars”.{' '}
-                  <button
-                    type="button"
-                    onClick={openAssistant}
-                    className="focus-visible:focus-ring rounded font-medium text-moss-700 underline underline-offset-4"
-                  >
-                    Open the Assistant
-                  </button>
-                </p>
-              </div>
-            </li>
+            {!host.hosted && (
+              <li className="flex gap-3">
+                <span className="font-display text-lg text-moss-700" aria-hidden="true">3</span>
+                <div>
+                  <p className="font-medium text-paper-900">Or just tell the Assistant</p>
+                  <p className="text-sm text-paper-700">
+                    “I’m reading Piranesi”, “finished Circe, 4 stars”.{' '}
+                    <button
+                      type="button"
+                      onClick={openAssistant}
+                      className="focus-visible:focus-ring rounded font-medium text-moss-700 underline underline-offset-4"
+                    >
+                      Open the Assistant
+                    </button>
+                  </p>
+                </div>
+              </li>
+            )}
           </ol>
         </section>
 

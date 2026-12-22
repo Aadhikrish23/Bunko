@@ -715,3 +715,18 @@ Enforced at the application layer, not the DB:
   (`DigitalFile.sizeBytes` sum per user).
 - Deduplication: if `checksum` matches an existing `DigitalFile` for
   the same user, reuse it instead of storing a duplicate blob.
+
+
+## 8. Workspaces (Hina module)
+
+Added by migration `20261222180000_workspace_id`; `backend/prisma/schema.prisma` is current where the listing in
+§2 differs.
+
+- Every table holding a person's data has `workspace_id uuid NOT NULL`, defaulting to the connection's
+  `app.workspace_id`. Its unique constraints and indexes start with or include it.
+- Shared catalogue tables without it: `Author`, `Series`, `Work`, `WorkAuthor`.
+- `Edition` is per workspace. The backfill copies an edition for each additional owner.
+- Standalone, a person's workspace id is their user id. Rows nobody owns get the zero UUID.
+- `User.email` and `User.passwordHash` default to empty: on Hina they are not used.
+
+See `docs/hina-module.md`.

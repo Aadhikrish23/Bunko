@@ -170,6 +170,13 @@ const suggest = read(z.object({ limit: z.number().int().min(1).max(10).optional(
   untrusted: ['suggestions.title', 'suggestions.authors', 'suggestions.reason'],
 }));
 
+/** A finish date belongs only to a finished book, so it is only sent back with that status. */
+const restoreStatus = (userId: string, workId: string, was: string, finishedAt: string | null) =>
+  updateWork(userId, workId, {
+    status: was as 'READING',
+    ...(was === 'FINISHED' ? { finishedAt: finishedAt ? new Date(finishedAt) : null } : {}),
+  });
+
 // ---- add_to_shelf ----
 
 interface AddPlan {
@@ -267,10 +274,7 @@ const add = write<AddPlan, AddUndo>({
   async undo(userId, undo) {
     if (undo.created) await deleteWork(userId, undo.workId);
     else if (undo.previous) {
-      await updateWork(userId, undo.workId, {
-        status: undo.previous.status as 'READING',
-        finishedAt: undo.previous.finishedAt ? new Date(undo.previous.finishedAt) : null,
-      });
+      await restoreStatus(userId, undo.workId, undo.previous.status, undo.previous.finishedAt);
       if (undo.previous.shelfId) await assignWorkToShelf(userId, undo.previous.shelfId, { workId: undo.workId, confirmMove: true });
       else for (const shelf of await listShelves(userId)) await removeWorkFromShelf(userId, shelf.id, undo.workId);
     }
@@ -378,7 +382,7 @@ const progress = write<ProgressPlan, ProgressUndo>({
       await prisma.copy.deleteMany({ where: { userId, editionId: undo.createdEditionId } });
       await prisma.edition.delete({ where: { id: undo.createdEditionId } });
     }
-    await updateWork(userId, undo.workId, { status: undo.status as 'READING', finishedAt: undo.finishedAt ? new Date(undo.finishedAt) : null });
+    await restoreStatus(userId, undo.workId, undo.status, undo.finishedAt);
   },
 });
 

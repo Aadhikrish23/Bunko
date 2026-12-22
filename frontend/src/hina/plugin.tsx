@@ -7,6 +7,7 @@ import { NetworkError } from '../lib/api/client';
 import { host } from '../lib/host';
 import { paint, readTheme, subscribeTheme } from '../lib/theme';
 import '../index.css';
+import './shell-reset.css';
 import { HostedAuth } from './HostedAuth';
 
 interface ModuleApi {
