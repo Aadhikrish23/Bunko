@@ -35,6 +35,7 @@ export async function createEdition(userId: string, input: CreateEditionInput): 
       publisher: input.publisher ?? null,
       language: input.language ?? null,
       isbn: input.isbn ?? null,
+      createdById: userId,
     },
   });
 
@@ -78,7 +79,7 @@ export async function deleteEdition(userId: string, editionId: string): Promise<
     include: { copies: { include: { digitalFile: true } }, work: { include: { users: { where: { userId } } } } },
   });
   const mine = edition?.copies.filter((copy) => copy.userId === userId) ?? [];
-  if (!edition || edition.work.users.length === 0 || (mine.length === 0 && edition.copies.length > 0)) {
+  if (!edition || edition.work.users.length === 0 || (mine.length === 0 && (edition.copies.length > 0 || (edition.createdById !== null && edition.createdById !== userId)))) {
     throw new AppError('NOT_FOUND', 'Edition not found in your library');
   }
   const copyIds = mine.map((copy) => copy.id);

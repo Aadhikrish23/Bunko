@@ -232,9 +232,21 @@ export function BookDetailPage() {
             )}
           </div>
           {(data.earlierFinishes?.length ?? 0) > 0 && (
-            <p className="text-sm text-paper-700">
-              Also finished on {data.earlierFinishes!.map((date) => new Date(date).toLocaleDateString()).join(', ')}
-            </p>
+            <ul aria-label="Earlier finishes" className="flex flex-col gap-1 text-sm text-paper-700">
+              {data.earlierFinishes!.map((date) => (
+                <li key={date} className="flex items-center gap-2">
+                  Also finished on {new Date(date).toLocaleDateString()}
+                  <button
+                    type="button"
+                    aria-label={`Remove the finish on ${new Date(date).toLocaleDateString()}`}
+                    onClick={() => updateStatus.mutate({ workId: data.id, removeEarlierFinish: date })}
+                    className="focus-visible:focus-ring rounded text-xs underline underline-offset-4 hover:text-ember-600"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
 
           <button
@@ -367,7 +379,7 @@ export function BookDetailPage() {
       {confirmRemove && (
         <ConfirmDialog
           title={`Remove ${data.title}?`}
-          message="It comes off your shelves too. Your reading history, notes and review are kept, and you can add it back any time."
+          message="It comes off your shelves too. Your reading history, notes and review are kept, and you can add it back any time. Your own photos, edited details and finish dates for it are removed."
           confirmLabel="Remove from library"
           isConfirming={deleteWork.isPending}
           onConfirm={async () => {

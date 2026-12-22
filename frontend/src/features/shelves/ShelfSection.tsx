@@ -62,7 +62,7 @@ interface ShelfSectionProps {
   /** A book from another row was dropped here; resolves once it has really moved. */
   onMoveWork: (drag: ShelfDrag, toShelfId: string | null) => Promise<boolean>;
   onOpen: (workId: string) => void;
-  onRemove?: (workId: string) => void;
+  onRemove?: (workId: string, volumeIds?: string[]) => void;
   onDeleteShelf?: () => void;
   onRenameShelf?: (name: string) => Promise<unknown>;
   emptyMessage?: string;
@@ -218,10 +218,6 @@ export function ShelfSection({
   async function moveIn(foreign: ShelfDrag, index: number) {
     const moved = await onMoveWork(foreign, shelfId);
     if (!moved) return;
-    // The other volumes of a set go with the one that was dragged.
-    for (const id of foreign.volumeIds ?? []) {
-      if (id !== foreign.workId) await onMoveWork({ ...foreign, workId: id }, shelfId);
-    }
     const currentOrder = orderedWorks.map((w) => w.id).filter((id) => id !== foreign.workId);
     currentOrder.splice(Math.min(index, currentOrder.length), 0, foreign.workId);
     persistOrder(currentOrder);
@@ -368,7 +364,7 @@ export function ShelfSection({
               if (set) setOpenSet(set);
               else onOpen(workId);
             }}
-            onRemove={onRemove}
+            onRemove={onRemove && ((workId) => onRemove(workId, rack.find((w) => w.id === workId)?.volumeIds))}
             emptyMessage={index === 0 && board === 0 ? emptyMessage : <Ornament seed={`${name}-${index}-${board}`} />}
           />
           ))}

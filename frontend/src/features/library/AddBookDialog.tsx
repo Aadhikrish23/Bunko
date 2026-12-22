@@ -152,7 +152,8 @@ export function AddBookDialog({
     try {
       if (!(await isNewToReader(candidate.title, candidate.authors))) return;
       const work = await createBook(inputFor(candidate));
-      onAdded(work.id, work.title);
+      if (work.alreadyInLibrary) setError(`“${work.title}” is already in your library. Nothing was changed.`);
+      else onAdded(work.id, work.title);
     } catch (err) {
       setError(errorMessage(err, 'Could not add this book.'));
     }
@@ -177,8 +178,9 @@ export function AddBookDialog({
         const owned = await api.getPaginated<Work>('/works', { q: candidate.title, page: 1, pageSize: 20 }).catch(() => null);
         if (owned && findDuplicate(owned.items, candidate.title, candidate.authors)) skipped.push(candidate.title);
         else {
-          await createWork.mutateAsync(inputFor(candidate));
-          added += 1;
+          const work = await createWork.mutateAsync(inputFor(candidate));
+          if (work.alreadyInLibrary) skipped.push(work.title);
+          else added += 1;
         }
         setTicked((current) => current.filter((c) => keyOf(c) !== keyOf(candidate)));
       }

@@ -51,6 +51,8 @@ export interface BookDetailsPatch {
 }
 
 export interface Work {
+  /** Set on the answer to "add" when the book was already held. */
+  alreadyInLibrary?: boolean;
   id: string;
   title: string;
   authors: string[];

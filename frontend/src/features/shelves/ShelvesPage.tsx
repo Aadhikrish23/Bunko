@@ -79,7 +79,7 @@ export function ShelvesPage() {
   }, [location, navigate]);
   // A book being dragged between rows, and the "moved" line (with Undo) once it lands.
   const [drag, setDrag] = useState<ShelfDrag | null>(null);
-  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
+  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; volumeIds?: string[]; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
   useEffect(() => {
     if (!moved) return;
     const handle = setTimeout(() => setMoved(null), 8000);
@@ -131,11 +131,14 @@ export function ShelvesPage() {
     if (from.fromShelfId === toShelfId) return true;
     setError(null);
     try {
-      if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId: from.workId, confirmMove: true });
-      else if (from.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: from.fromShelfId, workId: from.workId });
+      // A set of volumes moves as one, so Undo brings all of it back.
+      for (const workId of new Set([from.workId, ...(from.volumeIds ?? [])])) {
+        if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId, confirmMove: true });
+        else if (from.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: from.fromShelfId, workId });
+      }
       const title = (works.data?.items ?? []).find((w) => w.id === from.workId)?.title ?? 'The book';
       const toName = toShelfId ? (shelves.data ?? []).find((s) => s.id === toShelfId)?.name ?? 'the shelf' : 'Unshelved';
-      setMoved({ title, to: toName, undo: { workId: from.workId, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
+      setMoved({ title, to: toName, undo: { workId: from.workId, volumeIds: from.volumeIds, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
       return true;
     } catch (err) {
       setError(errorMessage(err, 'Could not move this book.'));
@@ -549,7 +552,7 @@ export function ShelvesPage() {
             onClick={() => {
               const undo = moved.undo;
               setMoved(null);
-              void moveWork({ workId: undo.workId, fromShelfId: undo.fromShelfId }, undo.toShelfId).then(() => setMoved(null));
+              void moveWork(undo, undo.toShelfId).then(() => setMoved(null));
             }}
             className="focus-visible:focus-ring rounded font-medium underline underline-offset-4"
           >
@@ -593,7 +596,7 @@ export function ShelvesPage() {
             onDragEndWork={() => setDrag(null)}
             onMoveWork={moveWork}
             onOpen={openBook}
-            onRemove={(workId) => void moveWork({ workId, fromShelfId: shelf.id }, null)}
+            onRemove={(workId, volumeIds) => void moveWork({ workId, volumeIds, fromShelfId: shelf.id }, null)}
             onDeleteShelf={() => setDeleteShelfTarget({ id: shelf.id, name: shelf.name })}
             onRenameShelf={(name) => renameShelf.mutateAsync({ shelfId: shelf.id, name })}
             // Dragging does not work by finger; a tap on a book offers the shelves.

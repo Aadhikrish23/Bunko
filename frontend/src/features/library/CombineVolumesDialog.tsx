@@ -7,6 +7,7 @@ import type { Work } from '../../lib/api/types';
 import { useAllWorks, useUpdateDetails } from '../../lib/api/works';
 import { errorMessage } from '../../lib/error-message';
 import { parseVolume } from './volumes';
+import { droppedFromSet } from './combine';
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -35,6 +36,9 @@ export function CombineVolumesDialog({ work, onClose }: { work: Work; onClose: (
     event.preventDefault();
     for (const w of chosen) {
       await update.mutateAsync({ workId: w.id, details: { seriesName: name.trim(), seriesPosition: Number(numberOf(w)), volumeSet: true } });
+    }
+    for (const w of droppedFromSet(work, all, isPicked)) {
+      await update.mutateAsync({ workId: w.id, details: { volumeSet: false } });
     }
     onClose();
   }

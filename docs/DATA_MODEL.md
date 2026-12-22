@@ -171,6 +171,7 @@ model Edition {
   pageCount    Int?      // best-effort, used only as fallback (SRS §11.6)
   chapterGraph Json?     // structural index built at import time (SRS §11.6)
   createdAt    DateTime  @default(now())
+  createdById  String?   // who made it: an edition with no copy yet is shown only to them
 
   copies Copy[]
 }

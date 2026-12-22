@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client';
+import { shownTitle } from '../../../../library/book-details';
 import type { IntentPlan } from '../../../intent/IntentPlan';
 import { IntentTargetType } from '../../../intent/IntentTargetType';
 import { prisma } from '../../../../../config/prisma';
@@ -31,6 +33,8 @@ interface BookState {
   shelfIds: string[];
   noteIds: string[];
   photos: { coverImageUrl: string | null; spineImageUrl: string | null; backImageUrl: string | null };
+  /** The reader's own corrections and volume numbering. */
+  details: Prisma.JsonValue;
 }
 
 export interface Snapshot {
@@ -55,7 +59,8 @@ async function bookState(userId: string, workId: string): Promise<BookState | un
   ]);
   return {
     workId,
-    title: uw.work.title,
+    title: shownTitle(uw.work.title, uw.details),
+    details: uw.details,
     status: uw.status as ReadingStatus,
     addedAt: uw.addedAt,
     finishedAt: uw.finishedAt,
@@ -71,7 +76,7 @@ export async function snapshotBefore(userId: string, plan: IntentPlan): Promise<
   const changes = plan.intents.filter((i) => ![BookIntent.LibraryQuestion, BookIntent.SearchLibrary, BookIntent.RecommendBook, 'AskQuestion', 'Help'].includes(i.type as BookIntent));
   if (changes.length === 0) return undefined;
   const library = await prisma.userWork.findMany({ where: { userId }, include: { work: { select: { title: true } } } });
-  const owned = library.map((uw) => ({ title: uw.work.title, workId: uw.workId }));
+  const owned = library.map((uw) => ({ title: shownTitle(uw.work.title, uw.details), workId: uw.workId }));
   const workIds = new Set<string>();
   for (const i of changes) {
     for (const t of i.targets ?? []) {
@@ -157,7 +162,7 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
     if (!now) {
       // Removed by that change: back into the library, as it was.
       await prisma.userWork.create({
-        data: { userId, workId: before.workId, status: before.status, addedAt: before.addedAt, finishedAt: before.finishedAt, earlierFinishes: before.earlierFinishes, ...before.photos },
+        data: { userId, workId: before.workId, status: before.status, addedAt: before.addedAt, finishedAt: before.finishedAt, earlierFinishes: before.earlierFinishes, ...before.photos, details: before.details ?? undefined },
       });
       for (const shelfId of before.shelfIds) await assignWorkToShelf(userId, shelfId, { workId: before.workId }).catch(() => undefined);
       done.push(`put ${before.title} back in your library`);

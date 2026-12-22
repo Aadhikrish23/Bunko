@@ -533,6 +533,7 @@ export function FlowReaderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manifest.isLoading, displayChapters, bookWidth, bookHeight, settings.fontScale, settings.lineHeight, settings.marginSize, settings.fontFamily, fontsVersion, translationLabelText]);
 
+  const pendingJumpRef = useRef<{ structuralId: string; offset: number } | null>(null);
   const pagesRef = useRef<FlowPage[]>([]);
   pagesRef.current = pages;
 
@@ -640,6 +641,8 @@ export function FlowReaderPage() {
       return;
     }
     const target = pageIndexFor(structuralId, offset);
+    // Not laid out yet (a long book is done in turns): gone to when it is.
+    pendingJumpRef.current = target == null && laidOut < 1 ? { structuralId, offset } : null;
     if (target == null) return;
     if (target !== 0) setCoverOpened(true);
     setCurrentPageIndex(target);
@@ -653,6 +656,8 @@ export function FlowReaderPage() {
     if (hasResolvedInitialPosition.current) return;
     if (pages.length === 0 || !chapters.data || manifest.isLoading) return;
     if (routerState?.annotationId && annotationsQuery.isLoading) return;
+    // The highlight may be further on than the part laid out so far.
+    if (routerState?.annotationId && laidOut < 1) return;
     hasResolvedInitialPosition.current = true;
 
     const saved = editionId ? readLocal(`bunko_flow_pos_${editionId}`) : null;
@@ -668,7 +673,13 @@ export function FlowReaderPage() {
     }
     setPositionResolved(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pages, chapters.data, manifest.isLoading, manifest.data, editionId, annotationsQuery.isLoading]);
+  }, [pages, laidOut, chapters.data, manifest.isLoading, manifest.data, editionId, annotationsQuery.isLoading]);
+
+  useEffect(() => {
+    const pending = pendingJumpRef.current;
+    if (pending) jumpToStructuralId(pending.structuralId, pending.offset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages]);
 
   // A re-layout (font size, margins, window size, fonts loading, a
   // translation) changes every page's contents: stay on the page holding

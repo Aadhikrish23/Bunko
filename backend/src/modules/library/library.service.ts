@@ -84,7 +84,10 @@ function userWorkInclude(userId: string) {
       include: {
         authors: { include: { author: true } },
         // Works are shared between readers, editions are not: only this reader's, or ones no one has a copy of yet.
-        editions: { where: { OR: [{ copies: { some: { userId } } }, { copies: { none: {} } }] }, include: { copies: { where: { userId } } } },
+        editions: {
+          where: { OR: [{ copies: { some: { userId } } }, { copies: { none: {} }, OR: [{ createdById: userId }, { createdById: null }] }] },
+          include: { copies: { where: { userId } } },
+        },
         series: true,
       },
     },
@@ -560,7 +563,12 @@ export async function createWork(
     ...(input.volumeSet ? { volumeSet: true, ...(input.seriesName ? { seriesName: input.seriesName } : {}) } : {}),
   };
   if (Object.keys(numbering).length > 0) await updateWork(userId, work.id, { details: numbering });
-  await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
+  // "Add" on a book already held must not rewrite its status or dates, or move it off its shelf.
+  if (!existingMembership) {
+    await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
+  } else if (input.shelfId && (await prisma.shelfWork.count({ where: { userWorkId: existingMembership.id } })) === 0) {
+    await applyStatusAndShelf(userId, work.id, undefined, undefined, input.shelfId);
+  }
 
   return { dto: await getUserWorkOrThrow(userId, work.id), alreadyInLibrary: Boolean(existingMembership) };
 }
@@ -679,6 +687,14 @@ export async function updateWork(userId: string, workId: string, input: UpdateWo
     await prisma.userWork.update({
       where: { userId_workId: { userId, workId } },
       data: { status, finishedAt, ...(rereading ? { earlierFinishes: { push: existing.finishedAt! } } : {}) },
+    });
+  }
+  if (input.removeEarlierFinish) {
+    const gone = input.removeEarlierFinish.getTime();
+    const current = await prisma.userWork.findUniqueOrThrow({ where: { userId_workId: { userId, workId } } });
+    await prisma.userWork.update({
+      where: { userId_workId: { userId, workId } },
+      data: { earlierFinishes: current.earlierFinishes.filter((date) => date.getTime() !== gone) },
     });
   }
   // A reader's photos are their own (UserWork), never written to the shared Work row. Null removes

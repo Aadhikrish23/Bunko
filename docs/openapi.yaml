@@ -223,6 +223,10 @@ paths:
                   format: date-time
                   nullable: true
                   description: "When the book was finished; only for a FINISHED book, never in the future. Null means not known. Becoming FINISHED without it is dated now."
+                removeEarlierFinish:
+                  type: string
+                  format: date-time
+                  description: "Removes that date from earlierFinishes (recorded by mistake). Adding a book already held changes neither its status nor its dates, and answers 200 with alreadyInLibrary true."
                 coverImageUrl:
                   type: string
                   nullable: true
