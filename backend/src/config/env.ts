@@ -51,7 +51,9 @@ const envSchema = z.object({
   // generation lives on a different host/path than chat completions.
   NVIDIA_API_KEY: z.string().optional(),
   NVIDIA_IMAGE_BASE_URL: z.string().default('https://ai.api.nvidia.com/v1/genai'),
-  NVIDIA_IMAGE_MODEL: z.string().default('black-forest-labs/flux.1-schnell'),
+  // Empty turns generated spine art off: NVIDIA withdrew flux.1-schnell (HTTP 410), and spines are drawn from the
+  // cover's colour without it.
+  NVIDIA_IMAGE_MODEL: z.string().default(''),
 });
 
 export const env = envSchema.parse(process.env);

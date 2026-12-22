@@ -1449,3 +1449,11 @@ Owner feedback, 2026-12-22.
 - [x] Spellings of a name, pen names and joined translator credits count as one author
 - [x] Bare records without cover or year, and summary booklets, are hidden
 
+### T-141 — Search order, leftovers and spine art
+Owner feedback, 2026-12-22.
+
+- [x] Books sharing a title are ordered by how many readers have them (Hardcover)
+- [x] Possessive author labels, language suffixes, volume sets and authorless strays are cleaned up
+- [x] Volumes are listed in order after the whole work
+- [x] Generated spine art (T-109) is off unless NVIDIA_IMAGE_MODEL names a working model
+

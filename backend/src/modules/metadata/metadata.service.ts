@@ -19,6 +19,8 @@ export interface MetadataCandidate {
   pageCount?: number | null;
   publisher?: string | null;
   genres?: string[];
+  /** How many of a catalogue's readers have the book (Hardcover says), to order books that share a title. */
+  readers?: number;
 }
 
 export interface RelatedBook {
@@ -227,6 +229,7 @@ async function fetchGoogleBooksDescription(volumeId: string): Promise<string | n
 // -----------------------------------------------------------------------------
 
 interface HardcoverBook {
+  users_count?: number;
   id: number;
   title: string;
   description?: string;
@@ -270,6 +273,7 @@ function toHardcoverCandidate(book: HardcoverBook, targetLang?: string): Metadat
   const userLang = targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : null;
 
   return {
+    ...(book.users_count ? { readers: book.users_count } : {}),
     externalSource: 'hardcover',
     externalId: String(book.id),
     title: book.title,
@@ -307,11 +311,12 @@ async function searchHardcover(query: string, apiKey: string, targetLang?: strin
 
   const gqlQuery = `
     query SearchBooks($titles: [String!]!) {
-      books(where: {title: {_in: $titles}}, limit: ${MAX_RESULTS}) {
+      books(where: {title: {_in: $titles}}, order_by: {users_count: desc}, limit: ${MAX_RESULTS}) {
         id
         title
         description
         release_date
+        users_count
         image {
           url
         }
@@ -1468,7 +1473,8 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
   // What the keyed catalogues found. Three or more is an answer; fewer is thin (a person's name gives one entry),
   // and Open Library is asked as well and the lists joined.
   let keyed: MetadataCandidate[] = [];
-  const ENOUGH = 3;
+  // Counted in books, not records: three copies of one book are still a thin answer.
+  const enough = (found: MetadataCandidate[]) => tidyResults(trimmed, found).length >= 3;
 
   // Tier 1: Google Books if an API key is configured
   if (env.GOOGLE_BOOKS_API_KEY && !googleBooksResting()) {
@@ -1482,7 +1488,7 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
       if (googleCandidates.length > 0) {
         const exactFromOl = olByTitle.filter((c) => titleKey(c.title) === titleKey(trimmed)).slice(0, 3);
         keyed = [...exactFromOl, ...googleCandidates];
-        if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
+        if (enough(keyed)) return enrichMissingCovers(keyed);
       }
     } catch (err) {
       logger.warn({ err }, 'Google Books search failed; falling back to Hardcover');
@@ -1494,7 +1500,7 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
     const hardcoverCandidates = await hardcoverEarly;
     if (hardcoverCandidates.length > 0) {
       keyed = [...keyed, ...hardcoverCandidates];
-      if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
+      if (enough(keyed)) return enrichMissingCovers(keyed);
     }
   }
 
@@ -1582,7 +1588,7 @@ const SEARCH_CACHE_SECONDS = 3600;
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v5:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v6:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1644,9 +1650,13 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
       if (at === undefined) {
         indexByKey.set(key, allCandidates.length);
         allCandidates.push(c);
-      } else if (allCandidates[at]!.language !== preferred && c.language === preferred) {
-        // The same book twice (e.g. Indonesian and English Circe): keep the reader's language.
-        allCandidates[at] = c;
+      } else {
+        // The same book twice (e.g. Indonesian and English Circe): keep the reader's language, and what either
+        // catalogue says about how widely it is read.
+        const first = allCandidates[at]!;
+        const readers = Math.max(first.readers ?? 0, c.readers ?? 0);
+        const keep = first.language !== preferred && c.language === preferred ? c : first;
+        allCandidates[at] = readers > 0 ? { ...keep, readers } : keep;
       }
     }
     if (allCandidates.length >= 5) break;
@@ -1674,7 +1684,7 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
 // Summaries, study guides, box sets and the like are other books about the book, not the book (and a
 // reader who searches "dune summary" or "complete collection" does want them).
 const NOT_THE_BOOK =
-  /\b(summary of|summary:|summary(?=\s*[-–])|conversations on|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|books? \d+\s*[-–]\s*\d+)\b/i;
+  /\b(summary of|summary:|summary(?=\s*[-–])|conversations on|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|(?:vol(?:ume)?s?|parts?)\.? \d+\s*[-–]\s*\d+|books? \d+\s*[-–]\s*\d+)\b|\b\d\s*[-–]\s*\d\)/i;
 
 export function isNotTheBook(title: string, query: string): boolean {
   if (!NOT_THE_BOOK.test(title)) return false;
@@ -1713,7 +1723,13 @@ function levenshtein(a: string, b: string): number {
 
 /** The title without a trailing ". Author" / " by Author" some catalogues append, in a comparable form. */
 function editionKey(c: { title: string; authors: string[] }): string {
-  let title = titleKey(c.title.split(/\s*[:;(\[]/)[0] ?? c.title).replace(/^(the|a|an) /, '');
+  let raw = c.title.replace(LANGUAGE_SUFFIX, '');
+  // "Kalki's Ponniyin Selvan": the author's own name in front is a label. ("Harry Potter's ..." names no author.)
+  const owner = /^([^:;(\[]*?)['’]s\s+/.exec(raw);
+  const names = new Set(c.authors.flatMap((a) => titleKey(a).split(' ')));
+  if (owner && titleKey(owner[1]!).split(' ').some((w) => w.length > 2 && names.has(w))) raw = raw.slice(owner[0].length);
+  const part = partNumber(raw);
+  let title = titleKey(raw.split(/\s*[:;(\[]/)[0] ?? raw).replace(/^(the|a|an) /, '');
   for (const author of c.authors) {
     const a = titleKey(author);
     if (a && title.endsWith(` ${a}`)) title = title.slice(0, -a.length - 1).trim();
@@ -1725,7 +1741,18 @@ function editionKey(c: { title: string; authors: string[] }): string {
     .replace(/\band\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  // "Part IV" and "Part 4" are one volume, and each volume is its own book.
+  if (part) title = `${title.replace(PART, ' ').replace(/\s+/g, ' ').trim()} #${part}`;
   return title;
+}
+
+const LANGUAGE_SUFFIX = /\s*[-–(]\s*(?:english|tamil|hindi|telugu|malayalam|kannada|french|german|spanish)(?: edition)?\)?\s*$/i;
+const PART = /\b(?:part|vol(?:ume)?|book)\.?\s*(\d{1,2}|[ivx]{1,5})\b/i;
+const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+
+function partNumber(title: string): number {
+  const found = PART.exec(title)?.[1]?.toLowerCase();
+  return found ? (ROMAN[found] ?? (Number(found) || 0)) : 0;
 }
 
 const surname = (author: string | undefined) => titleKey(author ?? '').split(' ').pop() ?? '';
@@ -1802,7 +1829,16 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       const winner = credits(c) < credits(k) || (credits(c) === credits(k) && richness(c) > richness(k)) ? c : k;
       // The year a book was first published is the earliest any entry gives (a film tie-in edition says 2021 for a 1965 novel).
       const years = [c.firstPublishYear, k.firstPublishYear].filter((y): y is number => typeof y === 'number' && y > 0);
-      kept[twin] = years.length > 0 ? { ...winner, firstPublishYear: Math.min(...years) } : winner;
+      const readers = Math.max(c.readers ?? 0, k.readers ?? 0);
+      // The plainer of the two titles, without a catalogue's decoration.
+      const other = winner === c ? k : c;
+      const title = other.title.length < winner.title.length && other.title.toLowerCase() !== winner.title.toLowerCase() ? other.title : winner.title;
+      kept[twin] = {
+        ...winner,
+        title,
+        ...(years.length > 0 ? { firstPublishYear: Math.min(...years) } : {}),
+        ...(readers > 0 ? { readers } : {}),
+      };
     }
   }
   // Several credits for one title: when most of them agree on an author, the lone others are mislabelled
@@ -1819,7 +1855,17 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
   }
   // A bare record (no cover, no year) under a title that has a real one is a catalogue's stray.
   const withCover = new Set(kept.filter((c) => c.coverImageUrl).map(editionKey));
-  return kept
+  // Books that share a title are listed by how widely they are read; the places those titles took stay theirs.
+  const byHolding = new Map<string, T[]>();
+  for (const c of kept) byHolding.set(editionKey(c), [...(byHolding.get(editionKey(c)) ?? []), c]);
+  for (const group of byHolding.values()) group.sort((a, b) => (b.readers ?? 0) - (a.readers ?? 0));
+  const held = kept.map((c) => byHolding.get(editionKey(c))!.shift()!);
+  // Volumes follow the whole work, first to last.
+  const ordered = [...held.filter((c) => !partNumber(c.title)), ...held.filter((c) => partNumber(c.title)).sort((a, b) => partNumber(a.title) - partNumber(b.title))];
+  // With two or more credited results, one that names nobody is a catalogue's loose end.
+  const credited = ordered.filter((c) => c.authors.length > 0).length;
+  return ordered
+    .filter((c) => c.authors.length > 0 || credited < 2)
     .filter((c) => c.coverImageUrl || c.firstPublishYear || !withCover.has(editionKey(c)))
     .filter((c) => {
       const top = dominant.get(editionKey(c));
