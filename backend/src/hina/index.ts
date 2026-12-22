@@ -13,7 +13,7 @@ import { fromProxied, hinaFiles, toProxied } from './media';
 import { overview } from './overview';
 import { ensureProfile } from './profile';
 import { hinaSettings } from './settings';
-import { tools } from './tools';
+import { tools, useClock } from './tools';
 
 /** Short-lived values (pending uploads, search results). Kept in memory: Hina offers no Redis. */
 function memoryStore(clock: () => Date): ShortStore {
@@ -51,6 +51,7 @@ export function createModule(ctx: ModuleContext): HinaModule {
   const files = hinaFiles(ctx.files, cache);
   const database = hinaDatabase(ctx);
 
+  useClock(ctx.clock);
   setEnv(settings);
   setLogger(logSink(ctx));
   setPlatform({

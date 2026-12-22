@@ -12,7 +12,6 @@ export function overview({ auth }: { auth: AuthInfo }): Promise<Overview> {
     if (books.length === 0) {
       return {
         headline: 'Your shelves are empty',
-        actions: [{ label: 'Add a book', say: 'add a book to my shelf' }],
         remark: 'Tell me what you are reading and I will keep your place.',
       };
     }

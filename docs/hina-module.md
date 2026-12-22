@@ -47,6 +47,12 @@ keeps its bar around every module.
 On Hina: you are signed in with Hina; editing the name changes Bunko's name only; "Sign out" leaves Bunko only;
 there is no password change or reset, only a note pointing to Hina.
 
+## Undo
+
+An undo is refused (409 `changed_since`) when it would overwrite something newer: a later page, status, shelf,
+rating, review or note edit, or an added book that has been used since. Newest steps undo first.
+
+
 ## Standalone only
 
 Login, registration and password screens; the Assistant; AI features and translation; soundtracks; offline

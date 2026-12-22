@@ -26,6 +26,15 @@ export async function asCaller<T>(auth: AuthInfo, work: () => Promise<T>): Promi
   });
 }
 
+/** Hina's clock, handed over by createModule. */
+let clock = () => new Date();
+export const useClock = (next: () => Date) => {
+  clock = next;
+};
+
+/** An undo puts back what was there before its step, so it is refused once something newer would be lost. */
+const changedSince = (detail: string) => problem(409, 'changed_since', detail);
+
 function read<S extends z.ZodTypeAny>(schema: S, run: (userId: string, input: z.infer<S>) => Promise<{ data: unknown; untrusted?: string[] }>): ReadTool {
   return {
     effect: 'read',
@@ -94,7 +103,7 @@ interface Event {
 }
 
 export async function recentEvents(userId: string, days: number, limit: number): Promise<Event[]> {
-  const since = new Date(Date.now() - days * 86_400_000);
+  const since = new Date(clock().getTime() - days * 86_400_000);
   const books = await libraryBooks(userId);
   const titles = new Map(books.map((book) => [book.id, book.title]));
   const [sessions, notes, reviews] = await Promise.all([
@@ -190,6 +199,8 @@ interface AddUndo {
   workId: string;
   created: boolean;
   createdShelfId: string | null;
+  /** What the step left behind, to tell whether it has changed since. */
+  set: { status: string | null; shelfId: string | null; at: string };
   previous: { status: string; finishedAt: string | null; shelfId: string | null } | null;
 }
 
@@ -267,20 +278,60 @@ const add = write<AddPlan, AddUndo>({
         workId,
         created,
         createdShelfId,
+        set: {
+          status: created ? (wanted ?? 'WANT_TO_READ') : (wanted ?? null),
+          shelfId: shelfId ?? null,
+          at: new Date().toISOString(),
+        },
         previous: before ? { status: before.status, finishedAt: before.finishedAt?.toISOString() ?? null, shelfId: before.shelfIds[0] ?? null } : null,
       },
     };
   },
   async undo(userId, undo) {
-    if (undo.created) await deleteWork(userId, undo.workId);
-    else if (undo.previous) {
-      await restoreStatus(userId, undo.workId, undo.previous.status, undo.previous.finishedAt);
-      if (undo.previous.shelfId) await assignWorkToShelf(userId, undo.previous.shelfId, { workId: undo.workId, confirmMove: true });
-      else for (const shelf of await listShelves(userId)) await removeWorkFromShelf(userId, shelf.id, undo.workId);
+    const book = (await libraryBooks(userId)).find((b) => b.id === undo.workId);
+    if (book) {
+      const moved = undo.set?.shelfId && (book.shelfIds[0] ?? null) !== undo.set.shelfId;
+      const restatused = undo.set?.status && book.status !== undo.set.status;
+      if (!undo.set || moved || restatused || (await usedSince(userId, undo))) {
+        throw changedSince(`"${book.title}" has been changed or read since it was added, so this can't be undone.`);
+      }
+      if (undo.created) await deleteWork(userId, undo.workId);
+      else if (undo.previous) {
+        // Only what the step itself changed is put back.
+        if (undo.set.status) await restoreStatus(userId, undo.workId, undo.previous.status, undo.previous.finishedAt);
+        if (undo.set.shelfId) {
+          if (undo.previous.shelfId) await assignWorkToShelf(userId, undo.previous.shelfId, { workId: undo.workId, confirmMove: true });
+          else await removeWorkFromShelf(userId, undo.set.shelfId, undo.workId);
+        }
+      }
     }
-    if (undo.createdShelfId) await deleteShelf(userId, undo.createdShelfId);
+    // A shelf made by this step stays once other books are on it.
+    const shelfId = undo.createdShelfId;
+    if (shelfId && (await listShelves(userId)).some((shelf) => shelf.id === shelfId)) {
+      if ((await prisma.shelfWork.count({ where: { shelfId } })) === 0) await deleteShelf(userId, shelfId);
+    }
   },
 });
+
+/** Whether the reader has done anything with the book that undoing an add would take off their shelves. */
+async function usedSince(userId: string, undo: AddUndo): Promise<boolean> {
+  const { workId } = undo;
+  const membership = await prisma.userWork.findFirst({ where: { userId, workId } });
+  if (!membership) return false;
+  // A book they already had only loses something when its status is put back over later reading.
+  if (!undo.created) {
+    if (!undo.set.status) return false;
+    return (await prisma.readingSession.count({ where: { userId, journey: { workId }, createdAt: { gt: new Date(undo.set.at) } } })) > 0;
+  }
+  const since = membership.addedAt;
+  const [sessions, notes, reviews] = await Promise.all([
+    prisma.readingSession.count({ where: { userId, journey: { workId }, createdAt: { gte: since } } }),
+    prisma.note.count({ where: { userId, workId, updatedAt: { gte: since } } }),
+    prisma.review.count({ where: { userId, workId, updatedAt: { gte: since } } }),
+  ]);
+  const { details, coverImageUrl, spineImageUrl, backImageUrl } = membership;
+  return sessions + notes + reviews > 0 || Boolean(details || coverImageUrl || spineImageUrl || backImageUrl);
+}
 
 // ---- set_progress ----
 
@@ -293,6 +344,8 @@ interface ProgressPlan {
 
 interface ProgressUndo {
   workId: string;
+  /** What the step left behind, to tell whether it has changed since. */
+  set: { status: string; position: string | null };
   status: string;
   finishedAt: string | null;
   sessionId: string | null;
@@ -339,6 +392,7 @@ const progress = write<ProgressPlan, ProgressUndo>({
     });
     const undo: ProgressUndo = {
       workId: book.id,
+      set: { status: plan.finished ? 'FINISHED' : 'READING', position: plan.position },
       status: book.status,
       finishedAt: book.finishedAt?.toISOString() ?? null,
       sessionId: null,
@@ -350,14 +404,15 @@ const progress = write<ProgressPlan, ProgressUndo>({
       undo.createdEditionId = createdEditionId;
       const at = journey?.canonicalPosition?.chapterLabel;
       const forward = at && /^\d+$/.test(at) && /^\d+$/.test(plan.position) && Number(at) < Number(plan.position);
-      const session = await logSession(userId, { copyId, minutes: 0, startPosition: forward ? at : null, endPosition: plan.position });
+      const session = await logSession(userId, { copyId, minutes: 0, startPosition: forward ? at : null, endPosition: plan.position }, clock());
       undo.sessionId = session.id;
     }
-    if (plan.finished) await updateWork(userId, book.id, { status: 'FINISHED', finishedAt: new Date() });
+    if (plan.finished) await updateWork(userId, book.id, { status: 'FINISHED', finishedAt: clock() });
     else if (book.status !== 'READING') await updateWork(userId, book.id, { status: 'READING' });
     return { result: { title: book.title, position: plan.position ? describePosition(plan.position) : null, finished: plan.finished }, undo };
   },
   async undo(userId, undo) {
+    await assertUnmoved(userId, undo);
     if (undo.sessionId) await deleteSession(userId, undo.sessionId);
     const journey = await prisma.readingJourney.findUnique({
       where: { workspaceId_userId_workId: { workspaceId: scope.getStore()!.workspaceId, userId, workId: undo.workId } },
@@ -386,11 +441,26 @@ const progress = write<ProgressPlan, ProgressUndo>({
   },
 });
 
+async function assertUnmoved(userId: string, undo: ProgressUndo): Promise<void> {
+  const book = (await libraryBooks(userId)).find((b) => b.id === undo.workId);
+  if (!book) throw changedSince("That book isn't in your library any more, so there is nothing to undo.");
+  const now = (await positions(userId, [book.id])).get(book.id);
+  const mine = undo.sessionId ? await prisma.readingSession.findFirst({ where: { id: undo.sessionId, userId } }) : null;
+  const later = mine
+    ? await prisma.readingSession.count({ where: { userId, journeyId: mine.journeyId, id: { not: mine.id }, createdAt: { gt: mine.createdAt } } })
+    : 0;
+  const movedOn = undo.set?.position && now !== describePosition(undo.set.position);
+  if (!undo.set || movedOn || later > 0 || book.status !== undo.set.status) {
+    const where = now ? ` (now ${now})` : '';
+    throw changedSince(`"${book.title}" has moved on since that step${where}, so it can't be undone. Set the page you want instead.`);
+  }
+}
+
 // ---- add_note, set_rating, remove_book ----
 
 const noteInput = z.object({ title, note: z.string().trim().min(1).max(10_000) });
 
-const note = write<{ workId: string; title: string; body: string }, { noteId: string }>({
+const note = write<{ workId: string; title: string; body: string }, { noteId: string; updatedAt: string }>({
   async propose(userId, raw) {
     const input = noteInput.parse(raw);
     const book = await requireBook(userId, input.title);
@@ -399,16 +469,20 @@ const note = write<{ workId: string; title: string; body: string }, { noteId: st
   },
   async confirm(userId, plan) {
     const created = await createNote(userId, plan.workId, { scope: 'BOOK', body: plan.body });
-    return { result: { title: plan.title }, undo: { noteId: created.id } };
+    return { result: { title: plan.title }, undo: { noteId: created.id, updatedAt: new Date(created.updatedAt).toISOString() } };
   },
   async undo(userId, undo) {
+    const current = await prisma.note.findFirst({ where: { id: undo.noteId, userId } });
+    if (current && current.updatedAt.toISOString() !== undo.updatedAt) {
+      throw changedSince('That note has been edited since, so it is being kept.');
+    }
     await deleteNote(userId, undo.noteId);
   },
 });
 
 const ratingInput = z.object({ title, rating: z.number().int().min(1).max(5) });
 
-const rate = write<{ workId: string; title: string; rating: number }, { workId: string; previous: { rating: number | null } | null }>({
+const rate = write<{ workId: string; title: string; rating: number }, { workId: string; rating: number; previous: { rating: number | null } | null }>({
   async propose(userId, raw) {
     const input = ratingInput.parse(raw);
     const book = await requireBook(userId, input.title);
@@ -425,9 +499,15 @@ const rate = write<{ workId: string; title: string; rating: number }, { workId: 
       rereadIntention: before?.rereadIntention ?? false,
       metadata: (before?.metadata as Record<string, unknown> | null) ?? null,
     });
-    return { result: { title: plan.title, rating: plan.rating }, undo: { workId: plan.workId, previous: before ? { rating: before.rating } : null } };
+    return { result: { title: plan.title, rating: plan.rating }, undo: { workId: plan.workId, rating: plan.rating, previous: before ? { rating: before.rating } : null } };
   },
   async undo(userId, undo) {
+    const current = await prisma.review.findFirst({ where: { userId, workId: undo.workId } });
+    // Taking back a first rating removes the whole review, with anything written on it since.
+    const written = current && (current.body || current.isFavourite || current.rereadIntention || current.metadata);
+    if (!current || current.rating !== undo.rating || (!undo.previous && written)) {
+      throw changedSince('The rating or review has been changed since, so this is being kept.');
+    }
     if (!undo.previous) return deleteReview(userId, undo.workId);
     await prisma.review.updateMany({ where: { userId, workId: undo.workId }, data: { rating: undo.previous.rating } });
   },
