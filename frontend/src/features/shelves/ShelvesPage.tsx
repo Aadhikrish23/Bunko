@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { useAssignWorkToShelf, useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useRenameShelf, useShelves } from '../../lib/api/shelves';
-import { useWorks } from '../../lib/api/works';
+import { useAllWorks } from '../../lib/api/works';
 import type { MetadataCandidate, ReadingStatus, Work } from '../../lib/api/types';
 import { NetworkError } from '../../lib/api/client';
 import { errorMessage } from '../../lib/error-message';
@@ -39,7 +39,7 @@ const STATUS_FILTERS: { status: ReadingStatus; label: string }[] = [
 export function ShelvesPage() {
   const { openAssistant } = useOutletContext<AppShellContext>();
   const navigate = useNavigate();
-  const works = useWorks({ pageSize: 100 });
+  const works = useAllWorks();
   const shelves = useShelves();
   const createShelf = useCreateShelf();
   const deleteShelf = useDeleteShelf();

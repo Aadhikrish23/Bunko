@@ -18,6 +18,24 @@ export function useWorks(filter: WorksFilter = {}) {
   });
 }
 
+const PAGE = 100;
+
+/** Every book in the library (or matching the filter), however many: the shelves and pickers need them all. */
+export function useAllWorks(filter: Omit<WorksFilter, 'page' | 'pageSize'> = {}) {
+  return useQuery({
+    queryKey: ['works', { ...filter, all: true }],
+    queryFn: async (): Promise<PaginatedResult<Work>> => {
+      const first = await api.getPaginated<Work>('/works', { ...filter, page: 1, pageSize: PAGE });
+      const pages = Math.ceil(first.total / PAGE);
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, pages - 1) }, (_, i) => api.getPaginated<Work>('/works', { ...filter, page: i + 2, pageSize: PAGE })),
+      );
+      return { ...first, items: [first, ...rest].flatMap((page) => page.items) };
+    },
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useWork(workId: string | undefined) {
   return useQuery({
     queryKey: ['works', workId],

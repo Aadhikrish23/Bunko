@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { LibrarySearchBox } from '../../features/shelves/LibrarySearchBox';
 import type { MetadataCandidate } from '../../lib/api/types';
-import { useWorks } from '../../lib/api/works';
+import { useAllWorks } from '../../lib/api/works';
 
 /** What the top bar's search asks the Shelves page to open once it is there. */
 export interface ShelvesIntent {
@@ -10,7 +10,7 @@ export interface ShelvesIntent {
 }
 
 export function GlobalSearch() {
-  const works = useWorks({ pageSize: 100 });
+  const works = useAllWorks();
   const navigate = useNavigate();
   const go = (state: ShelvesIntent) => navigate('/shelves', { state });
   return (

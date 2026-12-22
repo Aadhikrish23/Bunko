@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import type { Work } from '../../lib/api/types';
-import { useWorks } from '../../lib/api/works';
+import { useAllWorks } from '../../lib/api/works';
 import { BookCover } from './BookCover';
 import { StatusBadge } from './StatusBadge';
 import { volumesOf } from './volumes';
@@ -9,7 +9,7 @@ import { volumesOf } from './volumes';
 /** The other volumes of the same work, each with its own status. */
 export function VolumesPanel({ work }: { work: Work & { seriesName: string } }) {
   const navigate = useNavigate();
-  const found = useWorks({ q: work.seriesName.slice(0, 100), pageSize: 100 });
+  const found = useAllWorks({ q: work.seriesName.slice(0, 100) });
   const volumes = volumesOf(found.data?.items ?? [], work.seriesName);
   if (volumes.length < 2) return null;
   return (

@@ -6,7 +6,7 @@ import { useCreateCopy, useCreateEdition } from '../../lib/api/editions';
 import { useEditSession } from '../../lib/api/journal';
 import { useLogSession } from '../../lib/api/sessions';
 import type { JournalEntry } from '../../lib/api/types';
-import { useWorks } from '../../lib/api/works';
+import { useAllWorks } from '../../lib/api/works';
 import { errorMessage } from '../../lib/error-message';
 import { chooseEndedAt, toDateKey } from './log-session-date';
 
@@ -45,7 +45,7 @@ export function LogSessionDialog({
   onClose: () => void;
 }) {
   const isEditing = Boolean(session);
-  const works = useWorks({ pageSize: 100 });
+  const works = useAllWorks();
   const logSession = useLogSession();
   const editSession = useEditSession();
   const createEdition = useCreateEdition();

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useStatistics } from '../../lib/api/statistics';
-import { useWorks } from '../../lib/api/works';
+import { useAllWorks } from '../../lib/api/works';
 import { Book3D } from '../shelves/Book3D';
 import { shelfBook } from '../shelves/rack-layout';
 import { getSpineStyle } from '../shelves/spine-style';
@@ -8,7 +8,7 @@ import { getSpineStyle } from '../shelves/spine-style';
 /** The reader's library card: who they are, what they are reading and how far they have come. */
 export function ReaderCard({ name, email }: { name: string; email: string }) {
   const statistics = useStatistics();
-  const works = useWorks({ pageSize: 100 });
+  const works = useAllWorks();
   const reading = works.data?.items.find((work) => work.status === 'READING');
   const book = reading && shelfBook(reading, 'cover');
   const figures = [

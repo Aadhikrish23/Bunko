@@ -5,7 +5,7 @@ import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { useAiStatus } from '../../lib/api/ai';
 import { useAssistantChat, useResetAssistant } from '../../lib/api/assistant';
 import { ApiError } from '../../lib/api/client';
-import { useWorks } from '../../lib/api/works';
+import { useAllWorks } from '../../lib/api/works';
 import { useAuth } from '../../lib/auth-context';
 import { errorMessage } from '../../lib/error-message';
 import { usePrefersReducedMotion } from '../../lib/use-reduced-motion';
@@ -31,7 +31,7 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
   const status = useAiStatus();
   const chat = useAssistantChat();
   const reset = useResetAssistant();
-  const works = useWorks({ pageSize: 100 });
+  const works = useAllWorks();
   const reducedMotion = usePrefersReducedMotion();
   const [turns, setTurns] = useState<Turn[]>(() => loadThread(userId));
   const [draft, setDraft] = useState('');
