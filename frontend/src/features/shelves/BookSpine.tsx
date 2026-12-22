@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import type { Work } from '../../lib/api/types';
 import { Book3D } from './Book3D';
+import { VolumeSpines, setWidth } from './VolumeSpines';
 import { shelfBook } from './rack-layout';
 import { showDragGhost } from './drag-ghost';
 import { getSpineStyle } from './spine-style';
@@ -8,8 +10,8 @@ import { languageCode } from '../../lib/language-code';
 
 interface BookSpineProps {
   workId: string;
-  /** How many volumes stand here as one book. */
-  volumes?: number;
+  /** The volumes of a set standing here as one book, first to last. */
+  volumes?: Work[];
   title: string;
   coverImageUrl?: string | null;
   /** Uploaded or NVIDIA-generated spine art (T-109); shown in spine mode in place of the generated placeholder. */
@@ -136,7 +138,7 @@ export function BookSpine({
   const angle = opening ? 0 : active ? (viewMode === 'cover' ? book.angle - 18 : 60) : book.angle;
   const lift = opening ? 'translateY(-16px) scale(1.06)' : active ? 'translateY(-8px)' : 'none';
   const label =
-    (volumes ? `${volumes} volumes: ` : '') +
+    (volumes ? `${volumes.length} volumes: ` : '') +
     (viewMode === 'cover'
       ? `${title}${authors?.length ? ` by ${authors.join(', ')}` : ''}${originalLanguage ? ` (Original: ${originalLanguage})` : ''}`
       : `${title}${displayAuthor ? ` by ${displayAuthor}` : ''}${originalLanguage ? ` · Orig: ${originalLanguage}` : ''}`);
@@ -184,7 +186,7 @@ export function BookSpine({
         title={label}
         aria-label={label}
         className="focus-visible:focus-ring relative block rounded-sm"
-        style={{ width: book.slot, height: book.height }}
+        style={{ width: book.slot + setWidth(volumes?.length ?? 0, viewMode), height: book.height }}
       >
         {/* Contact shadow on the plank. */}
         <span className="pointer-events-none absolute -bottom-1 left-0 right-0 h-2 rounded-[50%] bg-black/45 blur-[3px]" />
@@ -227,13 +229,8 @@ export function BookSpine({
               )
             }
           />
+          {volumes && <VolumeSpines volumes={volumes} height={book.height} left={(book.slot + book.width) / 2} viewMode={viewMode} />}
         </span>
-        {/* The brass band that holds a set together. */}
-        {volumes && (
-          <span className="pointer-events-none absolute inset-x-0 bottom-3 z-10 whitespace-nowrap border-y border-wood-900/60 bg-wood-200 py-0.5 text-center text-[9px] font-bold uppercase text-wood-900 shadow">
-            {volumes} vols
-          </span>
-        )}
       </button>
 
       {/* Move/Remove come AFTER the open button in DOM order so forward Tab reaches "open" first:

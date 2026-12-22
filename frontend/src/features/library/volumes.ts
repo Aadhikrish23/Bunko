@@ -56,7 +56,7 @@ export function parseVolume(title: string): { base: string; number: number | nul
 }
 
 /** A shelf entry: one book, or a whole set of volumes standing as one. */
-export type ShelfEntry<T> = T & { volumeIds?: string[] };
+export type ShelfEntry<T> = T & { volumeIds?: string[]; volumes?: T[] };
 
 /** Volumes of one set (two or more here) become one entry named after the set, in the first volume's place. */
 export function foldVolumes<T extends Numbered & { id: string; title: string }>(works: T[]): ShelfEntry<T>[] {
@@ -72,6 +72,6 @@ export function foldVolumes<T extends Numbered & { id: string; title: string }>(
     if (set.length < 2) return [work];
     const volumes = volumesOf(set, set[0]!.seriesName!);
     if (volumes[0]!.id !== work.id) return [];
-    return [{ ...work, title: work.seriesName!, volumeIds: volumes.map((v) => v.id) }];
+    return [{ ...work, title: work.seriesName!, volumeIds: volumes.map((v) => v.id), volumes }];
   });
 }

@@ -89,7 +89,7 @@ export function ShelfRow({
               )}
             <BookSpine
               workId={work.id}
-              volumes={work.volumeIds?.length}
+              volumes={work.volumes}
               title={work.title}
               coverImageUrl={work.coverImageUrl}
               spineImageUrl={work.spineImageUrl}

@@ -17,6 +17,7 @@ import { splitIntoLevels, splitIntoRacks } from './bookcase-layout';
 import { Ornament } from './Ornament';
 import { shelfBook } from './rack-layout';
 import { slotWidth } from './book-geometry';
+import { setWidth } from './VolumeSpines';
 
 export interface SortSignal {
   option: SortOption;
@@ -177,7 +178,7 @@ export function ShelfSection({
         (work) => {
           const book = shelfBook(work, viewMode);
           const room = work.spineImageUrl ? slotWidth(book.width, 64, book.angle) : book.slot;
-          return room + (groupStarts[work.id] ? 20 : 0);
+          return room + setWidth(work.volumes?.length ?? 0, viewMode) + (groupStarts[work.id] ? 20 : 0);
         },
         levelWidth,
         viewMode === 'cover' ? 8 : 2,
