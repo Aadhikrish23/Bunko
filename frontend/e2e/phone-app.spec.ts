@@ -38,7 +38,9 @@ test('view and arrange is one button, and the book page leads with the book', as
 
   await page.getByRole('button', { name: /^Piranesi/ }).tap();
   await page.getByRole('button', { name: 'View book details' }).tap();
-  await page.getByRole('radio', { name: 'Reading' }).check();
+  await page.getByRole('radio', { name: 'Reading' }).click();
+  // It shows once the server has saved it.
+  await expect(page.getByRole('radio', { name: 'Reading' })).toBeChecked();
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Reading' })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Photos' })).toBeInViewport();

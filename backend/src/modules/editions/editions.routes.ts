@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { createCopyHandler, createEditionHandler } from './editions.controller';
+import { createCopyHandler, createEditionHandler, deleteEditionHandler } from './editions.controller';
 import { createCopySchema, createEditionSchema } from './editions.schema';
 
 // Two small routers from one module (ARCHITECTURE.md §3 groups editions +
@@ -9,6 +9,7 @@ import { createCopySchema, createEditionSchema } from './editions.schema';
 // paths (/editions, /copies) in app.ts, matching openapi.yaml.
 export const editionsRouter = Router();
 editionsRouter.post('/', authMiddleware, validate(createEditionSchema), createEditionHandler);
+editionsRouter.delete('/:editionId', authMiddleware, deleteEditionHandler);
 
 export const copiesRouter = Router();
 copiesRouter.post('/', authMiddleware, validate(createCopySchema), createCopyHandler);

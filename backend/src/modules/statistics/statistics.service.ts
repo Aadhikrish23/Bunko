@@ -213,7 +213,7 @@ async function loadBreakdowns(userId: string): Promise<Breakdowns> {
 
 export async function getStatistics(userId: string, timeZone: string, now: Date = new Date()): Promise<Statistics> {
   const [booksCompleted, { sessions, pagesBySession }, breakdowns] = await Promise.all([
-    prisma.userWork.count({ where: { userId, status: 'FINISHED' } }),
+    prisma.userWork.count({ where: { userId, OR: [{ status: 'FINISHED' }, { earlierFinishes: { isEmpty: false } }] } }),
     loadEndedSessions(userId),
     loadBreakdowns(userId),
   ]);

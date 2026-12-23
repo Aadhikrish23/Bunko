@@ -272,6 +272,8 @@ const add = write<AddPlan, AddUndo>({
       workId = added.dto.id;
       created = !added.alreadyInLibrary;
     }
+    // A book found to be held already is left as it was, so there is nothing of this step to put back.
+    const untouched = !before && !created;
     return {
       result: { title: plan.newWork.title, added: created },
       undo: {
@@ -279,8 +281,8 @@ const add = write<AddPlan, AddUndo>({
         created,
         createdShelfId,
         set: {
-          status: created ? (wanted ?? 'WANT_TO_READ') : (wanted ?? null),
-          shelfId: shelfId ?? null,
+          status: untouched ? null : created ? (wanted ?? 'WANT_TO_READ') : (wanted ?? null),
+          shelfId: untouched ? null : (shelfId ?? null),
           at: new Date().toISOString(),
         },
         previous: before ? { status: before.status, finishedAt: before.finishedAt?.toISOString() ?? null, shelfId: before.shelfIds[0] ?? null } : null,

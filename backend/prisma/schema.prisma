@@ -137,7 +137,9 @@ model UserWork {
   status      ReadingStatus @default(WANT_TO_READ)
   addedAt     DateTime      @default(now())
   // When the status last became FINISHED (SRS §18.2 completion date); null otherwise.
-  finishedAt  DateTime?
+  finishedAt DateTime?
+  // Finish dates from before the reader started the book again.
+  earlierFinishes DateTime[] @default([])
 
   // This reader's own photos of the book; null shows the shared art on Work.
   coverImageUrl String?
@@ -197,6 +199,7 @@ model Edition {
   pageCount    Int? // best-effort, used only as fallback (SRS §11.6)
   chapterGraph Json? // structural index built at import time (SRS §11.6)
   createdAt    DateTime      @default(now())
+  createdById  String? // who made it: until it has a copy, only they see it
 
   copies       Copy[]
   translations ChapterTranslation[]

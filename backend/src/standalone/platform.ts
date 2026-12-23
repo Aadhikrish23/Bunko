@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
@@ -32,6 +32,10 @@ export const standalonePlatform: Platform = {
       const { s3Client, S3_BUCKET } = s3();
       const object = await s3Client.send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }));
       return object.Body ? Buffer.from(await object.Body.transformToByteArray()) : null;
+    },
+    async delete(key) {
+      const { s3Client, S3_BUCKET } = s3();
+      await s3Client.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key }));
     },
     uploadUrl(key, contentType, expiresIn) {
       const { s3Client, S3_BUCKET } = s3();

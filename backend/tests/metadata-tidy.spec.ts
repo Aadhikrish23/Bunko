@@ -1,9 +1,19 @@
 import { test, expect } from '@playwright/test';
-import { authorsOwnBooksFirst, hardcoverHitsToCandidates, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
+import { authorsOwnBooksFirst, hardcoverHitsToCandidates, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, searchForReader, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
 import { redisConnection } from '../src/lib/queue';
+import { env } from '../src/config/env';
 
 // Black-box rounds 15-16: catalogue results full of other editions, box sets, study guides and books
 // that have nothing to do with what was typed.
+
+// The Hardcover tests stub fetch, so any key will do; CI has none and the code skips Hardcover without one.
+const realKey = env.HARDCOVER_API_KEY;
+test.beforeAll(() => {
+  env.HARDCOVER_API_KEY ||= 'test-key';
+});
+test.afterAll(() => {
+  env.HARDCOVER_API_KEY = realKey;
+});
 
 const c = (over: Partial<MetadataCandidate>): MetadataCandidate => ({
   externalSource: 'google-books',
@@ -253,7 +263,7 @@ test('how widely a book is read decides which of one title comes first', async (
     expect(results[0]?.readers).toBe(126);
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v6:any:zzq nights');
+    await redisConnection.del('metadata:search:v7:any:zzq nights');
   }
 });
 
@@ -276,10 +286,10 @@ test('several copies of one book are not enough of an answer: the main catalogue
     const results = await searchBookMetadata('Zzq Selvan');
     expect(results.map((r) => r.title)).toEqual(['Zzq Selvan', 'Zzq Selvan - Part 1']);
     // Without a key (CI) Hardcover is not asked at all.
-    for (const body of asked) expect(body).toContain('order_by: {users_count: desc}');
+    if (asked.length > 0) expect(asked[0]).toContain('order_by: {users_count: desc}');
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v6:any:zzq selvan');
+    await redisConnection.del('metadata:search:v7:any:zzq selvan');
   }
 });
 
@@ -331,4 +341,48 @@ test('Hardcover search hits keep the volumes and their numbers, and drop fuzzy n
   ]);
   expect(found).toHaveLength(1);
   expect(found[0]).toMatchObject({ externalSource: 'hardcover', externalId: '3054289', pageCount: 800, seriesName: 'Veerayuga Nayagan Velpaari', seriesPosition: 2 });
+});
+
+test('a bare series entry does not swallow the books of the series', () => {
+  const by = ['Brandon Sanderson'];
+  const results = tidyResults('mistborn', [
+    c({ title: 'Mistborn', authors: by, readers: 3 }),
+    c({ title: 'Mistborn: The Final Empire', authors: by, readers: 14020 }),
+    c({ title: 'Mistborn: Secret History', authors: by, readers: 2868 }),
+  ]);
+  expect(results.map((r) => r.title)).toEqual(expect.arrayContaining(['Mistborn: The Final Empire', 'Mistborn: Secret History']));
+});
+
+test('a catalogue that cannot be reached is not reported as "no such book"', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new TypeError('fetch failed');
+  }) as typeof fetch;
+  try {
+    await expect(searchForReader(`unreachable ${Date.now()}`)).rejects.toMatchObject({ statusCode: 503 });
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('copies of one entry do not stop the wider Hardcover search', async () => {
+  const real = globalThis.fetch;
+  const books4 = (title: string) => [1, 2, 3, 4].map((id) => ({ id, title, users_count: 3, contributions: [] }));
+  globalThis.fetch = (async (input: unknown, init?: { body?: string }) => {
+    const hardcover = String(input).includes('hardcover');
+    const loose = hardcover && String(init?.body).includes('search(');
+    const word = /wardstone\d+/i.exec(String(init?.body) + decodeURIComponent(String(input)))?.[0] ?? '';
+    const books = books4(word);
+    const hits = ['The Spark', 'The Flame'].map((sub, i) => ({ document: { id: 9 + i, title: `${word}: ${sub}`, author_names: ['A. Writer'], users_count: 900 } }));
+    const body = loose ? { data: { search: { results: { hits } } } } : hardcover ? { data: { books } } : { docs: [], items: [] };
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+  try {
+    // A new word each run, so a cached answer can't stand in for the search.
+    const name = `wardstone${Date.now()}`;
+    const found = await searchBookMetadata(name);
+    expect(found.map((r) => r.title)).toContain(`${name}: The Spark`);
+  } finally {
+    globalThis.fetch = real;
+  }
 });

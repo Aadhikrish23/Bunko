@@ -10,6 +10,7 @@ import { createModule } from '../src/hina/index';
 import { overview } from '../src/hina/overview';
 import { tools } from '../src/hina/tools';
 import { scope } from '../src/platform/scope';
+import { platform, setPlatform, type Platform } from '../src/platform';
 import { updateNote } from '../src/modules/notes/notes.service';
 import { upsertReview } from '../src/modules/reviews/reviews.service';
 
@@ -24,7 +25,12 @@ let shutdown: () => Promise<void>;
 // One database for the file, so its tests stay in one worker.
 test.describe.configure({ mode: 'default' });
 
+// createModule swaps in Hina's platform; other test files in this worker need the standalone one back.
+let standalone: Platform;
+
 test.beforeAll(async () => {
+  await import('../src/standalone/bootstrap');
+  standalone = platform();
   admin = new Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
   await admin.query(`CREATE DATABASE "${database}"`);
@@ -57,6 +63,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await shutdown();
+  setPlatform(standalone);
   await admin.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
   await admin.end();
 });

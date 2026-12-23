@@ -51,12 +51,16 @@ export interface BookDetailsPatch {
 }
 
 export interface Work {
+  /** Set on the answer to "add" when the book was already held. */
+  alreadyInLibrary?: boolean;
   id: string;
   title: string;
   authors: string[];
   status: ReadingStatus;
   /** When it was marked Finished; null otherwise. */
   finishedAt: string | null;
+  /** Finish dates from before the book was started again. */
+  earlierFinishes?: string[];
   editions: EditionSummary[];
   journeyId: string | null;
   genres: string[];

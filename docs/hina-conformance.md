@@ -8,7 +8,7 @@ HINA_TEST_DATABASE_URL=postgresql://…/scratch pnpm --filter @hina/conformance 
 
 Build first: `npm run build:hina` in `backend` and in `frontend`.
 
-Last run (2026-12-23, Hina e22df17, Bunko 0.1.1):
+Last run (2026-12-23, Hina 14f0c33, Bunko 0.2.0):
 
 ```
 C1   PASS ok

@@ -80,7 +80,7 @@ export function ShelvesPage() {
   }, [location, navigate]);
   // A book being dragged between rows, and the "moved" line (with Undo) once it lands.
   const [drag, setDrag] = useState<ShelfDrag | null>(null);
-  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
+  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; volumeIds?: string[]; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
   useEffect(() => {
     if (!moved) return;
     const handle = setTimeout(() => setMoved(null), 8000);
@@ -132,11 +132,14 @@ export function ShelvesPage() {
     if (from.fromShelfId === toShelfId) return true;
     setError(null);
     try {
-      if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId: from.workId, confirmMove: true });
-      else if (from.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: from.fromShelfId, workId: from.workId });
+      // A set of volumes moves as one, so Undo brings all of it back.
+      for (const workId of new Set([from.workId, ...(from.volumeIds ?? [])])) {
+        if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId, confirmMove: true });
+        else if (from.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: from.fromShelfId, workId });
+      }
       const title = (works.data?.items ?? []).find((w) => w.id === from.workId)?.title ?? 'The book';
       const toName = toShelfId ? (shelves.data ?? []).find((s) => s.id === toShelfId)?.name ?? 'the shelf' : 'Unshelved';
-      setMoved({ title, to: toName, undo: { workId: from.workId, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
+      setMoved({ title, to: toName, undo: { workId: from.workId, volumeIds: from.volumeIds, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
       return true;
     } catch (err) {
       setError(errorMessage(err, 'Could not move this book.'));
@@ -328,10 +331,27 @@ export function ShelvesPage() {
     return <ErrorBanner message={errorMessage(works.error ?? shelves.error, 'Could not load your shelves.')} />;
   }
 
+  // One dialog, at the same place in the tree whether the library is empty or not: otherwise the first
+  // book added would swap it for a fresh one, losing whatever else was being added.
+  const addDialog = isAddBookOpen && (
+    <AddBookDialog
+      initialQuery={addQuery || addStart.query || ''}
+      initialCandidate={addStart.candidate}
+      startManual={addStart.manual}
+      initialManualTitle={addStart.title}
+      onClose={closeAddBook}
+      onAdded={(workId, title) => {
+        closeAddBook();
+        setAddedBook({ workId, title });
+      }}
+    />
+  );
+
   // A reader with no books at all gets the first-run welcome, in place of
   // the bookcase chrome entirely (absorbed from the old Library page).
   if (allItems.length === 0) {
     return (
+      <>
       <div className="flex flex-col gap-6">
         <section className="max-w-2xl py-6" aria-labelledby="welcome-heading">
           <h1 id="welcome-heading" className="font-display text-2xl text-paper-900">
@@ -379,19 +399,6 @@ export function ShelvesPage() {
           </ol>
         </section>
 
-        {isAddBookOpen && (
-          <AddBookDialog
-            initialQuery={addQuery || addStart.query || ''}
-            initialCandidate={addStart.candidate}
-            startManual={addStart.manual}
-            initialManualTitle={addStart.title}
-            onClose={closeAddBook}
-            onAdded={(workId, title) => {
-              closeAddBook();
-              setAddedBook({ workId, title });
-            }}
-          />
-        )}
         {quickActionWorkId && <BookQuickActionModal workId={quickActionWorkId} onClose={() => setQuickActionWorkId(null)} />}
         {addedBook && (
           <AddedBookToast
@@ -411,6 +418,8 @@ export function ShelvesPage() {
           <AddEditionDialog workId={addingCopyTo} onClose={() => setAddingCopyTo(null)} onAdded={() => setAddingCopyTo(null)} />
         )}
       </div>
+      {addDialog}
+      </>
     );
   }
 
@@ -483,6 +492,7 @@ export function ShelvesPage() {
   );
 
   return (
+    <>
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
@@ -545,7 +555,7 @@ export function ShelvesPage() {
             onClick={() => {
               const undo = moved.undo;
               setMoved(null);
-              void moveWork({ workId: undo.workId, fromShelfId: undo.fromShelfId }, undo.toShelfId).then(() => setMoved(null));
+              void moveWork(undo, undo.toShelfId).then(() => setMoved(null));
             }}
             className="focus-visible:focus-ring rounded font-medium underline underline-offset-4"
           >
@@ -589,7 +599,7 @@ export function ShelvesPage() {
             onDragEndWork={() => setDrag(null)}
             onMoveWork={moveWork}
             onOpen={openBook}
-            onRemove={(workId) => void moveWork({ workId, fromShelfId: shelf.id }, null)}
+            onRemove={(workId, volumeIds) => void moveWork({ workId, volumeIds, fromShelfId: shelf.id }, null)}
             onDeleteShelf={() => setDeleteShelfTarget({ id: shelf.id, name: shelf.name })}
             onRenameShelf={(name) => renameShelf.mutateAsync({ shelfId: shelf.id, name })}
             // Dragging does not work by finger; a tap on a book offers the shelves.
@@ -676,20 +686,6 @@ export function ShelvesPage() {
         </nav>
       )}
 
-      {isAddBookOpen && (
-        <AddBookDialog
-          initialQuery={addQuery || addStart.query || ''}
-          initialCandidate={addStart.candidate}
-          startManual={addStart.manual}
-          initialManualTitle={addStart.title}
-          onClose={closeAddBook}
-          onAdded={(workId, title) => {
-            closeAddBook();
-            setAddedBook({ workId, title });
-          }}
-        />
-      )}
-
       {quickActionWorkId && (
         <BookQuickActionModal
           workId={quickActionWorkId}
@@ -726,5 +722,7 @@ export function ShelvesPage() {
         />
       )}
     </div>
+    {addDialog}
+    </>
   );
 }

@@ -117,6 +117,7 @@ model UserWork {
   // cleared when it changes to anything else. Backfilled for books already
   // Finished from their last reading session (T-105, R2-20).
   finishedAt DateTime?
+  earlierFinishes DateTime[] // finish dates from before the reader started the book again
 
   // This reader's own photos (T-134); null shows the shared art on Work.
   // Uploaded photos are never written to Work, which every reader of the book shares.
@@ -170,6 +171,7 @@ model Edition {
   pageCount    Int?      // best-effort, used only as fallback (SRS §11.6)
   chapterGraph Json?     // structural index built at import time (SRS §11.6)
   createdAt    DateTime  @default(now())
+  createdById  String?   // who made it: an edition with no copy yet is shown only to them
 
   copies Copy[]
 }

@@ -3,7 +3,7 @@
   "id": "bunko",
   "name": "Bunko",
   "description": "Your bookshelves: what you own, where you are in each book, and your notes.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "kind": "module",
   "engines": {
     "hina": ">=0.1.0 <1.0.0"

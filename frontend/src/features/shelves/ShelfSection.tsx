@@ -1,4 +1,3 @@
-import { Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
@@ -63,7 +62,7 @@ interface ShelfSectionProps {
   /** A book from another row was dropped here; resolves once it has really moved. */
   onMoveWork: (drag: ShelfDrag, toShelfId: string | null) => Promise<boolean>;
   onOpen: (workId: string) => void;
-  onRemove?: (workId: string) => void;
+  onRemove?: (workId: string, volumeIds?: string[]) => void;
   onDeleteShelf?: () => void;
   onRenameShelf?: (name: string) => Promise<unknown>;
   emptyMessage?: string;
@@ -219,10 +218,6 @@ export function ShelfSection({
   async function moveIn(foreign: ShelfDrag, index: number) {
     const moved = await onMoveWork(foreign, shelfId);
     if (!moved) return;
-    // The other volumes of a set go with the one that was dragged.
-    for (const id of foreign.volumeIds ?? []) {
-      if (id !== foreign.workId) await onMoveWork({ ...foreign, workId: id }, shelfId);
-    }
     const currentOrder = orderedWorks.map((w) => w.id).filter((id) => id !== foreign.workId);
     currentOrder.splice(Math.min(index, currentOrder.length), 0, foreign.workId);
     persistOrder(currentOrder);
@@ -336,23 +331,13 @@ export function ShelfSection({
           {/* The rack's name board. */}
           <div className="flex h-[30px] min-w-0 items-center justify-center gap-2 px-2">
             {index === 0 ? (
-              <RackName name={name} onRename={onRenameShelf} />
+              <RackName name={name} onRename={onRenameShelf} onDelete={onDeleteShelf}>
+                <span className="shrink-0 text-[11px] text-cream/90">{count}</span>
+              </RackName>
             ) : (
               <span aria-hidden="true" className="truncate font-display text-xs italic text-cream/85">
                 {name}, continued
               </span>
-            )}
-            {index === 0 && <span className="shrink-0 text-[11px] text-cream/90">{count}</span>}
-            {index === 0 && onDeleteShelf && (
-              <button
-                type="button"
-                onClick={onDeleteShelf}
-                title="Delete shelf"
-                aria-label={`Delete ${name} shelf`}
-                className="focus-visible:focus-ring rounded p-0.5 text-cream/70 hover:bg-black/30 hover:text-cream max-md:p-2"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
             )}
           </div>
           {boards.map((level, board) => (
@@ -379,7 +364,7 @@ export function ShelfSection({
               if (set) setOpenSet(set);
               else onOpen(workId);
             }}
-            onRemove={onRemove}
+            onRemove={onRemove && ((workId) => onRemove(workId, rack.find((w) => w.id === workId)?.volumeIds))}
             emptyMessage={index === 0 && board === 0 ? emptyMessage : <Ornament seed={`${name}-${index}-${board}`} />}
           />
           ))}

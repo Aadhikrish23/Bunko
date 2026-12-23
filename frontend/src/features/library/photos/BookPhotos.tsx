@@ -1,4 +1,4 @@
-import { Camera, ImagePlus, X } from 'lucide-react';
+import { Camera, ImagePlus, Sparkles, X } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
 import { useProcessImage, useUploadImage } from '../../../lib/api/images';
@@ -35,7 +35,7 @@ interface BookPhotosProps {
 
 /** Front, spine and back photos of one book, with the book they make, turnable. */
 export function BookPhotos({ title, author, pageCount, description, workId, urls, removable, onChange }: BookPhotosProps) {
-  const [editing, setEditing] = useState<{ slot: PhotoSlot; file: File } | null>(null);
+  const [editing, setEditing] = useState<{ slot: PhotoSlot; file: File; whole?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [angle, setAngle] = useState(35);
   const [spineRatio, setSpineRatio] = useState<number | null>(null);
@@ -49,6 +49,19 @@ export function BookPhotos({ title, author, pageCount, description, workId, urls
       e.target.value = '';
       if (file) setEditing({ slot, file });
     };
+  }
+
+  /** Opens a saved photo again, to brighten or re-crop it without retaking it. */
+  async function adjust(slot: PhotoSlot, url: string) {
+    setError(null);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      setEditing({ slot, file: new File([blob], `${slot}.jpg`, { type: blob.type }), whole: true });
+    } catch {
+      setError("Couldn't open that photo. Choose it again from your files.");
+    }
   }
 
   async function save(slot: PhotoSlot, file: File) {
@@ -109,6 +122,12 @@ export function BookPhotos({ title, author, pageCount, description, workId, urls
                   <span className="sr-only">Choose {word} photo</span>
                   <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${label} photo file`} className="sr-only" onChange={pick(slot)} />
                 </label>
+                {urls[slot] && (removable?.includes(slot) ?? true) && (
+                  <button type="button" onClick={() => void adjust(slot, urls[slot]!)} aria-label={`Improve ${word} photo`} className={ACTION}>
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    Improve
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -147,6 +166,7 @@ export function BookPhotos({ title, author, pageCount, description, workId, urls
         <CornerEditor
           file={editing.file}
           kind={editing.slot}
+          whole={editing.whole}
           title={`Straighten the ${SLOTS.find((s) => s.slot === editing.slot)!.word}`}
           busy={busy}
           onCancel={() => setEditing(null)}

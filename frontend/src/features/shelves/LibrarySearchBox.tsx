@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
+import { errorMessage } from '../../lib/error-message';
 import { useShelves } from '../../lib/api/shelves';
 import type { MetadataCandidate, Work } from '../../lib/api/types';
 import { fuzzyMatches } from '../../lib/fuzzy-match';
@@ -158,7 +159,11 @@ export function LibrarySearchBox({
                 </p>
               </div>
             )}
-            {!searching && outside.length === 0 && <p className="py-1.5 text-sm text-paper-700">No other books found.</p>}
+            {!searching && outside.length === 0 && (
+              <p className="py-1.5 text-sm text-paper-700">
+                {search.isError ? errorMessage(search.error, 'The book catalogues are not answering.') : 'No other books found.'}
+              </p>
+            )}
             <ul className="flex flex-col">
               {outside.map((candidate) => (
                 <li key={`${candidate.externalSource}-${candidate.externalId}`}>

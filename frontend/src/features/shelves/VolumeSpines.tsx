@@ -17,7 +17,7 @@ export function VolumeSpines({ volumes, height, left, viewMode }: { volumes: Wor
       className="absolute bottom-0 flex flex-col items-center justify-between overflow-hidden rounded-[2px] border-x border-black/35 py-1.5 text-[9px] font-bold text-amber-100 shadow-[1px_0_3px_rgba(0,0,0,0.45)]"
       style={{ left: left + i * width, width: width - 1, height: height - 3, backgroundColor: getSpineStyle(volume.id).color }}
     >
-      {volume.spineImageUrl && <img src={volume.spineImageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+      {volume.spineImageUrl && <img src={volume.spineImageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-fill" />}
       {/* The raised bands a bound set has. */}
       <span className="relative h-1.5 w-full border-y border-amber-200/50" />
       <span className="relative rounded-sm bg-black/45 px-[3px] leading-3">{volume.seriesPosition}</span>

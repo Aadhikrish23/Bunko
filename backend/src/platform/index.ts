@@ -23,6 +23,7 @@ export interface Platform {
 export interface ObjectStore {
   put(key: string, data: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer | null>;
+  delete(key: string): Promise<void>;
   /** A short-lived address the browser can PUT the file to. */
   uploadUrl(key: string, contentType: string, expiresInSeconds: number, maxBytes: number): Promise<string>;
   /** Whether this is an address this store itself hands out from publicUrl. */

@@ -74,6 +74,8 @@ export const updateWorkSchema = z
     spineImageUrl: imageUrl.nullable().optional(),
     backImageUrl: imageUrl.nullable().optional(),
     details: detailsPatchSchema.optional(),
+    // Takes back a finish date from an earlier reading that was recorded by mistake.
+    removeEarlierFinish: z.coerce.date().optional(),
   })
   .strict();
 

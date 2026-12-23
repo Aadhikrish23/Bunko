@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { Button } from '../../../components/ui/Button';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
 import { Modal } from '../../../components/ui/Modal';
+import { brighten } from './enhance';
 import { fitWithin, isUsableQuad, outputSize, rotateQuad, warp, type PhotoKind, type Point, type Quad } from './homography';
 
 const NAMES = ['Top left corner', 'Top right corner', 'Bottom right corner', 'Bottom left corner'];
 const PREVIEW_HEIGHT = 220;
 
-function insetQuad(width: number, height: number): Quad {
-  const [l, t, r, b] = [width * 0.05, height * 0.05, width * 0.95, height * 0.95];
+function insetQuad(width: number, height: number, inset = 0.05): Quad {
+  const [l, t, r, b] = [width * inset, height * inset, width * (1 - inset), height * (1 - inset)];
   return [
     { x: l, y: t },
     { x: r, y: t },
@@ -26,9 +27,10 @@ function canvas(width: number, height: number): HTMLCanvasElement {
 }
 
 /** Draws the straightened photo at the given size into `target`. */
-function straighten(source: HTMLCanvasElement, quad: Quad, width: number, height: number, target: HTMLCanvasElement) {
+function straighten(source: HTMLCanvasElement, quad: Quad, width: number, height: number, target: HTMLCanvasElement, lift: boolean) {
   const pixels = source.getContext('2d')!.getImageData(0, 0, source.width, source.height);
   const flat = warp(pixels, quad, width, height);
+  if (lift) brighten(flat.data);
   target.width = width;
   target.height = height;
   target.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(flat.data), width, height), 0, 0);
@@ -39,15 +41,18 @@ interface CornerEditorProps {
   kind: PhotoKind;
   title: string;
   busy: boolean;
+  /** The file is already cropped to the book: start the corners at its edges. */
+  whole?: boolean;
   onCancel: () => void;
   onDone: (flat: File) => void;
 }
 
 /** The reader drags four corners onto the book in their photo; what's inside comes out flat. */
-export function CornerEditor({ file, kind, title, busy, onCancel, onDone }: CornerEditorProps) {
+export function CornerEditor({ file, kind, title, busy, whole, onCancel, onDone }: CornerEditorProps) {
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
   const [quad, setQuad] = useState<Quad | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lift, setLift] = useState(true);
   const shownRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -63,14 +68,14 @@ export function CornerEditor({ file, kind, title, busy, onCancel, onDone }: Corn
         const drawn = canvas(size.width, size.height);
         drawn.getContext('2d')!.drawImage(bitmap, 0, 0, size.width, size.height);
         setSource(drawn);
-        setQuad(insetQuad(size.width, size.height));
+        setQuad(insetQuad(size.width, size.height, whole ? 0 : 0.05));
       },
       () => !cancelled && setError("Couldn't read that image. Try a JPEG, PNG or WebP photo."),
     );
     return () => {
       cancelled = true;
     };
-  }, [file]);
+  }, [file, whole]);
 
   useEffect(() => {
     const shown = shownRef.current;
@@ -86,8 +91,8 @@ export function CornerEditor({ file, kind, title, busy, onCancel, onDone }: Corn
     if (!source || !quad || !previewRef.current || !isUsableQuad(quad)) return;
     const full = outputSize(quad, kind);
     const width = Math.max(1, Math.round((full.width * PREVIEW_HEIGHT) / full.height));
-    straighten(source, quad, width, PREVIEW_HEIGHT, previewRef.current);
-  }, [source, quad, kind]);
+    straighten(source, quad, width, PREVIEW_HEIGHT, previewRef.current, lift);
+  }, [source, quad, kind, lift]);
 
   function move(index: number, to: Point) {
     if (!source) return;
@@ -131,7 +136,7 @@ export function CornerEditor({ file, kind, title, busy, onCancel, onDone }: Corn
     if (!source || !quad) return;
     const size = outputSize(quad, kind);
     const flat = canvas(size.width, size.height);
-    straighten(source, quad, size.width, size.height, flat);
+    straighten(source, quad, size.width, size.height, flat, lift);
     flat.toBlob(
       (blob) => {
         if (blob) onDone(new File([blob], `${kind}.jpg`, { type: 'image/jpeg' }));
@@ -194,6 +199,10 @@ export function CornerEditor({ file, kind, title, busy, onCancel, onDone }: Corn
           </div>
         )}
         {quad && !usable && <p className="text-xs text-ember-600">The corners cross over. Move them so they outline the book.</p>}
+        <label className="flex items-center gap-2 text-sm text-paper-900">
+          <input type="checkbox" checked={lift} onChange={(e) => setLift(e.target.checked)} />
+          Brighten colours
+        </label>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="secondary" size="sm" onClick={rotate} disabled={!source || busy}>
             <RotateCw className="h-4 w-4" aria-hidden="true" /> Rotate

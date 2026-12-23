@@ -71,6 +71,7 @@ export function hinaFiles(files: ModuleContext['files'], cache: ShortStore): { s
 
   const store: ObjectStore = {
     put: (key, data, contentType) => files.put(key, data, contentType),
+    delete: (key) => files.delete(key),
     async get(key) {
       const data = await files.get(key);
       return data ? Buffer.from(data) : null;

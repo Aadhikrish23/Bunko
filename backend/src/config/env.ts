@@ -33,7 +33,8 @@ export const envSchema = z.object({
   HARDCOVER_API_KEY: z.string().optional(),
   // Phase 10 AI layer (ARCHITECTURE.md §8). Unset = AI features report
   // "unavailable" rather than failing.
-  AI_SERVICE_URL: z.string().url().optional(),
+  // "off" switches it off even when .env sets it (Windows drops empty variables, so empty can't say that).
+  AI_SERVICE_URL: z.preprocess((v) => (v === 'off' ? undefined : v || undefined), z.string().url().optional()),
   AI_SERVICE_TOKEN: z.string().min(16).optional(),
   AI_DAILY_GENERATION_LIMIT: z.coerce.number().int().min(0).default(30),
   // Phase 11: characters of book text a user can have translated per day.

@@ -29,6 +29,7 @@ export interface WorkSummaryDto {
   status: string;
   // When the reader finished it (SRS §18.2 completion date); null unless Finished.
   finishedAt: Date | null;
+  earlierFinishes: Date[];
   // copyId is the caller's own copy of this edition, if one exists yet
   // (null right after an edition is created but before a copy is
   // attached) — exposed so the frontend can start a session or open the
@@ -82,6 +83,7 @@ function userWorkInclude(userId: string) {
     work: {
       include: {
         authors: { include: { author: true } },
+        // On Hina an edition belongs to a workspace (standalone: one per reader), so that is the whole filter.
         editions: { where: { workspaceId: workspaceOf(userId) }, include: { copies: { where: { userId } } } },
         series: true,
       },
@@ -105,6 +107,7 @@ function toWorkDto(
     authors: own.authors ?? userWork.work.authors.map((wa) => wa.author.name),
     status: userWork.status,
     finishedAt: userWork.finishedAt,
+    earlierFinishes: userWork.earlierFinishes,
     editions: userWork.work.editions.map((edition) => ({
       id: edition.id,
       format: edition.format,
@@ -558,7 +561,12 @@ export async function createWork(
     ...(input.volumeSet ? { volumeSet: true, ...(input.seriesName ? { seriesName: input.seriesName } : {}) } : {}),
   };
   if (Object.keys(numbering).length > 0) await updateWork(userId, work.id, { details: numbering });
-  await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
+  // "Add" on a book already held must not rewrite its status or dates, or move it off its shelf.
+  if (!existingMembership) {
+    await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
+  } else if (input.shelfId && (await prisma.shelfWork.count({ where: { userWorkId: existingMembership.id } })) === 0) {
+    await applyStatusAndShelf(userId, work.id, undefined, undefined, input.shelfId);
+  }
 
   return { dto: await getUserWorkOrThrow(userId, work.id), alreadyInLibrary: Boolean(existingMembership) };
 }
@@ -671,9 +679,20 @@ export async function updateWork(userId: string, workId: string, input: UpdateWo
     // other status has no finish date.
     const finishedAt =
       status !== 'FINISHED' ? null : input.finishedAt !== undefined ? input.finishedAt : statusChanged ? new Date() : existing.finishedAt;
+    // Starting a finished book again keeps the earlier date. Within a day it was a mistake being taken back.
+    const rereading =
+      (status === 'READING' || status === 'WANT_TO_READ') && existing.finishedAt && Date.now() - existing.finishedAt.getTime() > 86_400_000;
     await prisma.userWork.update({
       where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
-      data: { status, finishedAt },
+      data: { status, finishedAt, ...(rereading ? { earlierFinishes: { push: existing.finishedAt! } } : {}) },
+    });
+  }
+  if (input.removeEarlierFinish) {
+    const gone = input.removeEarlierFinish.getTime();
+    const current = await prisma.userWork.findUniqueOrThrow({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
+    await prisma.userWork.update({
+      where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
+      data: { earlierFinishes: current.earlierFinishes.filter((date) => date.getTime() !== gone) },
     });
   }
   // A reader's photos are their own (UserWork), never written to the shared Work row. Null removes

@@ -99,8 +99,12 @@ export function useUpdateWorkStatus() {
   const queryClient = useQueryClient();
   return useMutation({
     // finishedAt: a chosen date, or null for "read it long ago, don't know when" (R4-05).
-    mutationFn: ({ workId, status, finishedAt }: { workId: string; status?: ReadingStatus; finishedAt?: string | null }) =>
-      api.patch<Work>(`/works/${workId}`, { ...(status ? { status } : {}), ...(finishedAt !== undefined ? { finishedAt } : {}) }),
+    mutationFn: ({ workId, status, finishedAt, removeEarlierFinish }: { workId: string; status?: ReadingStatus; finishedAt?: string | null; removeEarlierFinish?: string }) =>
+      api.patch<Work>(`/works/${workId}`, {
+        ...(status ? { status } : {}),
+        ...(finishedAt !== undefined ? { finishedAt } : {}),
+        ...(removeEarlierFinish ? { removeEarlierFinish } : {}),
+      }),
     // Show the new status at once; the server catches up (and wins) a moment later.
     onMutate: async ({ workId, status, finishedAt }) => {
       await queryClient.cancelQueries({ queryKey: ['works', workId] });
@@ -152,5 +156,13 @@ export function useDeleteWork() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['works'] });
     },
+  });
+}
+
+export function useDeleteEdition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (editionId: string) => api.delete(`/editions/${editionId}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['works'] }),
   });
 }
