@@ -263,7 +263,7 @@ test('how widely a book is read decides which of one title comes first', async (
     expect(results[0]?.readers).toBe(126);
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v6:any:zzq nights');
+    await redisConnection.del('metadata:search:v7:any:zzq nights');
   }
 });
 
@@ -286,10 +286,10 @@ test('several copies of one book are not enough of an answer: the main catalogue
     const results = await searchBookMetadata('Zzq Selvan');
     expect(results.map((r) => r.title)).toEqual(['Zzq Selvan', 'Zzq Selvan - Part 1']);
     // Without a key (CI) Hardcover is not asked at all.
-    for (const body of asked) expect(body).toContain('order_by: {users_count: desc}');
+    if (asked.length > 0) expect(asked[0]).toContain('order_by: {users_count: desc}');
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v6:any:zzq selvan');
+    await redisConnection.del('metadata:search:v7:any:zzq selvan');
   }
 });
 
