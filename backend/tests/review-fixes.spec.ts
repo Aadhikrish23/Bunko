@@ -60,10 +60,10 @@ test("another reader's unfinished edition is neither shown nor removable", async
   const workId = await addBook(authedRequest);
   const editionId = (await post(authedRequest, '/api/v1/editions', { workId, format: 'PHYSICAL' })).data.id;
 
-  const anonymous = await playwright.request.newContext({ baseURL: process.env.API_BASE_URL });
+  const anonymous = await playwright.request.newContext({ baseURL: process.env.API_BASE_URL ?? 'http://localhost:3000' });
   const joined = await post(anonymous, '/api/v1/auth/register', { email: `b-${stamp()}@example.com`, password: 'correct-horse-battery-staple', displayName: 'B' });
   const other = await playwright.request.newContext({
-    baseURL: process.env.API_BASE_URL,
+    baseURL: process.env.API_BASE_URL ?? 'http://localhost:3000',
     extraHTTPHeaders: { Authorization: `Bearer ${joined.data.accessToken}` },
   });
   await post(other, '/api/v1/works', { workId });

@@ -1,9 +1,19 @@
 import { test, expect } from '@playwright/test';
 import { authorsOwnBooksFirst, hardcoverHitsToCandidates, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, searchForReader, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
 import { redisConnection } from '../src/lib/queue';
+import { env } from '../src/config/env';
 
 // Black-box rounds 15-16: catalogue results full of other editions, box sets, study guides and books
 // that have nothing to do with what was typed.
+
+// The Hardcover tests stub fetch, so any key will do; CI has none and the code skips Hardcover without one.
+const realKey = env.HARDCOVER_API_KEY;
+test.beforeAll(() => {
+  env.HARDCOVER_API_KEY ||= 'test-key';
+});
+test.afterAll(() => {
+  env.HARDCOVER_API_KEY = realKey;
+});
 
 const c = (over: Partial<MetadataCandidate>): MetadataCandidate => ({
   externalSource: 'google-books',
