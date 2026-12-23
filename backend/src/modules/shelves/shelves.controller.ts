@@ -24,6 +24,18 @@ export async function createShelfHandler(
   }
 }
 
+export async function renameShelfHandler(
+  req: Request<{ shelfId: string }, unknown, CreateShelfInput>,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    sendOk(res, await shelvesService.renameShelf(requireUserId(req), req.params.shelfId, req.body));
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function deleteShelfHandler(
   req: Request<{ shelfId: string }>,
   res: Response,

@@ -9,6 +9,7 @@ import { PUBLIC_PREFIX } from '../images/images.service';
 import { generateSpineArt } from '../images/spine-art-client';
 import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata, usableSynopsis } from '../metadata/metadata.service';
 import { assignWorkToShelf } from '../shelves/shelves.service';
+import { detailsOf, patchDetails } from './book-details';
 import type { CreateWorkInput, ListWorksQuery, UpdateWorkInput } from './library.schema';
 
 export interface SeriesSiblingDto {
@@ -28,6 +29,7 @@ export interface WorkSummaryDto {
   status: string;
   // When the reader finished it (SRS §18.2 completion date); null unless Finished.
   finishedAt: Date | null;
+  earlierFinishes: Date[];
   // copyId is the caller's own copy of this edition, if one exists yet
   // (null right after an edition is created but before a copy is
   // attached) — exposed so the frontend can start a session or open the
@@ -43,6 +45,8 @@ export interface WorkSummaryDto {
   // openapi.yaml — the shelf UI (T-016 frontend) groups books by these.
   genres: string[];
   seriesName: string | null;
+  seriesPosition: number | null;
+  volumeSet: boolean;
   shelfIds: string[];
   // Also already stored (set from the Open Library candidate at creation
   // time, ARCHITECTURE.md §11) but never returned — covers appeared only
@@ -51,6 +55,9 @@ export interface WorkSummaryDto {
   // Uploaded or NVIDIA-generated spine art (T-109); null until one exists
   // (the shelf falls back to its deterministic placeholder spine).
   spineImageUrl: string | null;
+  backImageUrl: string | null;
+  /** Which of the three are this reader's own photos, and so theirs to remove. */
+  ownPhotos: ('cover' | 'spine' | 'back')[];
   // Synopsis — stored on Work (DATA_MODEL.md §2), fetched best-effort
   // from Open Library at add time (see fetchWorkDescription).
   description: string | null;
@@ -76,7 +83,11 @@ function userWorkInclude(userId: string) {
     work: {
       include: {
         authors: { include: { author: true } },
-        editions: { include: { copies: { where: { userId } } } },
+        // Works are shared between readers, editions are not: only this reader's, or ones no one has a copy of yet.
+        editions: {
+          where: { OR: [{ copies: { some: { userId } } }, { copies: { none: {} }, OR: [{ createdById: userId }, { createdById: null }] }] },
+          include: { copies: { where: { userId } } },
+        },
         series: true,
       },
     },
@@ -92,12 +103,14 @@ function toWorkDto(
   seriesWorks: SeriesSiblingDto[] = [],
   rating: number | null = null,
 ): WorkSummaryDto {
+  const own = detailsOf(userWork.details);
   return {
     id: userWork.work.id,
-    title: userWork.work.title,
-    authors: userWork.work.authors.map((wa) => wa.author.name),
+    title: own.title ?? userWork.work.title,
+    authors: own.authors ?? userWork.work.authors.map((wa) => wa.author.name),
     status: userWork.status,
     finishedAt: userWork.finishedAt,
+    earlierFinishes: userWork.earlierFinishes,
     editions: userWork.work.editions.map((edition) => ({
       id: edition.id,
       format: edition.format,
@@ -106,18 +119,22 @@ function toWorkDto(
     })),
     journeyId,
     genres: userWork.work.genres,
-    seriesName: userWork.work.series?.name ?? null,
+    seriesName: own.seriesName ?? userWork.work.series?.name ?? null,
+    seriesPosition: own.seriesPosition ?? null,
+    volumeSet: own.volumeSet ?? false,
     shelfIds: userWork.shelves.map((sw) => sw.shelf.id),
-    coverImageUrl: userWork.work.coverImageUrl,
-    spineImageUrl: userWork.work.spineImageUrl,
-    description: userWork.work.description,
+    coverImageUrl: userWork.coverImageUrl ?? userWork.work.coverImageUrl,
+    spineImageUrl: userWork.spineImageUrl ?? userWork.work.spineImageUrl,
+    backImageUrl: userWork.backImageUrl,
+    ownPhotos: (['cover', 'spine', 'back'] as const).filter((slot) => userWork[`${slot}ImageUrl`]),
+    description: own.description ?? userWork.work.description,
     originalLanguage: userWork.work.originalLanguage,
     language: userWork.work.language,
     partsCount: userWork.work.partsCount,
     chaptersCount: userWork.work.chaptersCount,
-    firstPublishYear: userWork.work.firstPublishYear,
-    pageCount: userWork.work.pageCount,
-    publisher: userWork.work.publisher,
+    firstPublishYear: own.firstPublishYear ?? userWork.work.firstPublishYear,
+    pageCount: own.pageCount ?? userWork.work.pageCount,
+    publisher: own.publisher ?? userWork.work.publisher,
     seriesWorks,
     addedAt: userWork.addedAt,
     rating,
@@ -139,14 +156,15 @@ async function getSeriesSiblings(seriesId: string, currentWorkId: string, userId
 
   const memberships = await prisma.userWork.findMany({
     where: { userId, workId: { in: siblings.map((s) => s.id) } },
-    select: { workId: true },
+    select: { workId: true, coverImageUrl: true },
   });
   const inLibraryIds = new Set(memberships.map((m) => m.workId));
+  const ownCovers = new Map(memberships.map((m) => [m.workId, m.coverImageUrl]));
 
   return siblings.map((sibling) => ({
     workId: sibling.id,
     title: sibling.title,
-    coverImageUrl: sibling.coverImageUrl,
+    coverImageUrl: ownCovers.get(sibling.id) ?? sibling.coverImageUrl,
     inLibrary: inLibraryIds.has(sibling.id),
   }));
 }
@@ -419,6 +437,15 @@ export async function createWork(
     return { dto: await getUserWorkOrThrow(userId, existingWork.id), alreadyInLibrary: Boolean(existingMembership) };
   }
 
+  // An uploaded photo is this reader's alone; a catalogue cover is shared by everyone with the book.
+  const ownCover = input.coverImageSource === 'upload' ? (input.coverImageUrl ?? null) : null;
+  const ownPhotos = {
+    ...(ownCover ? { coverImageUrl: ownCover } : {}),
+    ...(input.spineImageUrl ? { spineImageUrl: input.spineImageUrl } : {}),
+    ...(input.backImageUrl ? { backImageUrl: input.backImageUrl } : {}),
+  };
+  const sharedCover = ownCover ? null : (input.coverImageUrl ?? null);
+
   let work = input.externalSource && input.externalId
     ? await prisma.work.findUnique({
         where: {
@@ -433,18 +460,15 @@ export async function createWork(
     // with fresh incoming values or fallback search.
     const updateData: Prisma.WorkUpdateInput = {};
 
-    const newCover = input.coverImageUrl ?? null;
+    const newCover = sharedCover;
     if (!newCover && !work.coverImageUrl) fillCoverInBackground(work.id, input.title, input.authors);
 
     if (!work.coverImageUrl && newCover) {
       updateData.coverImageUrl = newCover;
-      updateData.coverImageSource = input.coverImageSource ?? 'metadata';
+      updateData.coverImageSource = 'metadata';
       work.coverImageUrl = newCover;
     }
-    if (!work.spineImageUrl && input.spineImageUrl) {
-      updateData.spineImageUrl = input.spineImageUrl;
-      work.spineImageUrl = input.spineImageUrl;
-    } else if (!work.spineImageUrl) {
+    if (!work.spineImageUrl) {
       fillSpineArtInBackground(work.id, input.title, input.authors, input.language ?? input.originalLanguage ?? null);
     }
     if (!work.description && input.description) {
@@ -475,7 +499,8 @@ export async function createWork(
       });
     }
   } else {
-    const series = input.seriesName ? await findOrCreateSeries(input.seriesName) : null;
+    // A volume set is the reader's own grouping (on UserWork); only a catalogue series is shared.
+    const series = input.seriesName && !input.volumeSet ? await findOrCreateSeries(input.seriesName) : null;
     // Best-effort synopsis — if already provided by search candidate (e.g. Google Books,
     // Inventaire, or first sentence), use it directly. Otherwise, attempt a single fetch
     // from the external source once per add.
@@ -486,18 +511,14 @@ export async function createWork(
       : (usableSynopsis(input.description, input.language) ??
         (input.externalId ? usableSynopsis(await fetchWorkDescription(input.externalSource, input.externalId), input.language) : null));
 
-    const coverImageUrl = input.coverImageUrl ?? null;
-    const spineImageUrl = input.spineImageUrl ?? null;
-
     work = await prisma.work.create({
       data: {
         title: input.title,
         seriesId: series?.id ?? null,
         genres: input.genres,
         description,
-        coverImageUrl,
-        coverImageSource: coverImageUrl ? (input.coverImageSource ?? 'metadata') : 'metadata',
-        spineImageUrl,
+        coverImageUrl: sharedCover,
+        coverImageSource: 'metadata',
         originalLanguage: input.originalLanguage ?? null,
         language: input.language ?? null,
         partsCount: input.partsCount ?? null,
@@ -525,19 +546,29 @@ export async function createWork(
     void syncRelatedSeriesWorks(created, input.authors).catch((err) =>
       logger.warn({ err, workId: created.id }, 'Related-series discovery failed'),
     );
-    if (!coverImageUrl) fillCoverInBackground(work.id, input.title, input.authors);
-    if (!spineImageUrl) {
-      fillSpineArtInBackground(work.id, input.title, input.authors, input.language ?? input.originalLanguage ?? null);
-    }
+    if (!sharedCover) fillCoverInBackground(work.id, input.title, input.authors);
+    fillSpineArtInBackground(work.id, input.title, input.authors, input.language ?? input.originalLanguage ?? null);
   }
 
   const existingMembership = await prisma.userWork.findUnique({
     where: { userId_workId: { userId, workId: work.id } },
   });
   if (!existingMembership) {
-    await prisma.userWork.create({ data: { userId, workId: work.id } });
+    await prisma.userWork.create({ data: { userId, workId: work.id, ...ownPhotos } });
+  } else if (Object.keys(ownPhotos).length > 0) {
+    await prisma.userWork.update({ where: { userId_workId: { userId, workId: work.id } }, data: ownPhotos });
   }
-  await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
+  const numbering = {
+    ...(input.seriesPosition ? { seriesPosition: input.seriesPosition } : {}),
+    ...(input.volumeSet ? { volumeSet: true, ...(input.seriesName ? { seriesName: input.seriesName } : {}) } : {}),
+  };
+  if (Object.keys(numbering).length > 0) await updateWork(userId, work.id, { details: numbering });
+  // "Add" on a book already held must not rewrite its status or dates, or move it off its shelf.
+  if (!existingMembership) {
+    await applyStatusAndShelf(userId, work.id, input.status, input.finishedAt, input.shelfId);
+  } else if (input.shelfId && (await prisma.shelfWork.count({ where: { userWorkId: existingMembership.id } })) === 0) {
+    await applyStatusAndShelf(userId, work.id, undefined, undefined, input.shelfId);
+  }
 
   return { dto: await getUserWorkOrThrow(userId, work.id), alreadyInLibrary: Boolean(existingMembership) };
 }
@@ -558,10 +589,25 @@ async function applyStatusAndShelf(
   if (shelfId) await assignWorkToShelf(userId, shelfId, { workId });
 }
 
+/** Books whose title or series, as this reader wrote it, contains each word (Prisma can't search JSON ignoring case). */
+async function ownDetailMatches(userId: string, words: string[]): Promise<Map<string, string[]>> {
+  const matches = new Map<string, string[]>();
+  for (const word of words) {
+    const like = `%${word.replace(/[\\%_]/g, '\\$&')}%`;
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "UserWork" WHERE "userId" = ${userId}
+        AND (("details"->>'title') ILIKE ${like} OR ("details"->>'seriesName') ILIKE ${like})`;
+    matches.set(word, rows.map((row) => row.id));
+  }
+  return matches;
+}
+
 export async function listWorks(
   userId: string,
   query: ListWorksQuery,
 ): Promise<{ items: WorkSummaryDto[]; total: number }> {
+  const words = query.q ? query.q.trim().split(/\s+/).slice(0, 8) : [];
+  const ownWordMatches = await ownDetailMatches(userId, words);
   const where: Prisma.UserWorkWhereInput = {
     userId,
     ...(query.status ? { status: query.status } : {}),
@@ -569,18 +615,14 @@ export async function listWorks(
     // Every word must appear in the title or an author ("ishiguro klara") (R4-09).
     ...(query.q
       ? {
-          work: {
-            AND: query.q
-              .trim()
-              .split(/\s+/)
-              .slice(0, 8)
-              .map((word) => ({
+          AND: words.map((word) => ({
                 OR: [
-                  { title: { contains: word, mode: 'insensitive' as const } },
-                  { authors: { some: { author: { name: { contains: word, mode: 'insensitive' as const } } } } },
+                  { work: { title: { contains: word, mode: 'insensitive' as const } } },
+                  { work: { authors: { some: { author: { name: { contains: word, mode: 'insensitive' as const } } } } } },
+                  // The reader's own spelling of the title or series.
+                  { id: { in: ownWordMatches.get(word) ?? [] } },
                 ],
               })),
-          },
         }
       : {}),
   };
@@ -639,26 +681,35 @@ export async function updateWork(userId: string, workId: string, input: UpdateWo
     // other status has no finish date.
     const finishedAt =
       status !== 'FINISHED' ? null : input.finishedAt !== undefined ? input.finishedAt : statusChanged ? new Date() : existing.finishedAt;
+    // Starting a finished book again keeps the earlier date. Within a day it was a mistake being taken back.
+    const rereading =
+      (status === 'READING' || status === 'WANT_TO_READ') && existing.finishedAt && Date.now() - existing.finishedAt.getTime() > 86_400_000;
     await prisma.userWork.update({
       where: { userId_workId: { userId, workId } },
-      data: { status, finishedAt },
+      data: { status, finishedAt, ...(rereading ? { earlierFinishes: { push: existing.finishedAt! } } : {}) },
     });
   }
-  // Cover/spine art lives on the shared Work row, not this user's membership
-  // (T-109) -- a reader replacing a cover after the book was already added,
-  // not just at creation time. Clearing a cover (null) resets its source to
-  // 'metadata' so the background auto-fill (fillCoverInBackground) is
-  // eligible to try again; setting one marks it 'upload' so that job never
-  // overwrites it.
-  if (input.coverImageUrl !== undefined || input.spineImageUrl !== undefined) {
-    await prisma.work.update({
-      where: { id: existing.workId },
-      data: {
-        ...(input.coverImageUrl !== undefined
-          ? { coverImageUrl: input.coverImageUrl, coverImageSource: input.coverImageUrl ? 'upload' : 'metadata' }
-          : {}),
-        ...(input.spineImageUrl !== undefined ? { spineImageUrl: input.spineImageUrl } : {}),
-      },
+  if (input.removeEarlierFinish) {
+    const gone = input.removeEarlierFinish.getTime();
+    const current = await prisma.userWork.findUniqueOrThrow({ where: { userId_workId: { userId, workId } } });
+    await prisma.userWork.update({
+      where: { userId_workId: { userId, workId } },
+      data: { earlierFinishes: current.earlierFinishes.filter((date) => date.getTime() !== gone) },
+    });
+  }
+  // A reader's photos are their own (UserWork), never written to the shared Work row. Null removes
+  // the photo, which shows the shared art again.
+  const { coverImageUrl, spineImageUrl, backImageUrl } = input;
+  if (coverImageUrl !== undefined || spineImageUrl !== undefined || backImageUrl !== undefined) {
+    await prisma.userWork.update({
+      where: { userId_workId: { userId, workId } },
+      data: { coverImageUrl, spineImageUrl, backImageUrl },
+    });
+  }
+  if (input.details) {
+    await prisma.userWork.update({
+      where: { userId_workId: { userId, workId } },
+      data: { details: patchDetails(existing.details, input.details) as Prisma.InputJsonObject },
     });
   }
   return getUserWorkOrThrow(userId, workId);

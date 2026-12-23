@@ -30,7 +30,9 @@ function cleanTitle(raw: string): string | null {
     .replace(/\s+and\s+(?:when|who|what|how|where|why|is|was|did|does|do|can)\b.*$/i, '')
     .replace(/^["“'‘]+|["”'’]+$/g, '')
     .replace(/^(?:the (?:book|novel)\s+)/i, '')
-    .replace(/\s+(?:book|novel)$/i, '')
+    // "percy jackson books is it good to read": the title stops before the follow-on question.
+    .replace(/\s+(?:is|are|was|were|should|would|will|can|does)\s+(?:it|they|that|this|these|those|i)\b.*$/i, '')
+    .replace(/\s+(?:books?|novels?|series)$/i, '')
     .trim();
   if (!title || title.length > 120 || NOT_A_BOOK.test(title)) return null;
   return title;

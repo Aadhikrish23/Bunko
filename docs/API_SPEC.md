@@ -68,6 +68,7 @@ Error:
 | 429 | `RATE_LIMITED` | Too many requests |
 | 500 | `INTERNAL_ERROR` | Unhandled server error |
 | 503 | `AI_UNAVAILABLE` | AI features not configured, or the AI provider failed or declined (Phase 10) |
+| 503 | `CATALOGUE_UNAVAILABLE` | A book search found nothing because the catalogues could not be reached |
 
 ## 5. Pagination
 

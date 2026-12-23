@@ -6,7 +6,7 @@ import { useCreateCopy, useCreateEdition } from '../../lib/api/editions';
 import { useEditSession } from '../../lib/api/journal';
 import { useLogSession } from '../../lib/api/sessions';
 import type { JournalEntry } from '../../lib/api/types';
-import { useWorks } from '../../lib/api/works';
+import { useAllWorks } from '../../lib/api/works';
 import { errorMessage } from '../../lib/error-message';
 import { chooseEndedAt, toDateKey } from './log-session-date';
 
@@ -45,7 +45,7 @@ export function LogSessionDialog({
   onClose: () => void;
 }) {
   const isEditing = Boolean(session);
-  const works = useWorks({ pageSize: 100 });
+  const works = useAllWorks();
   const logSession = useLogSession();
   const editSession = useEditSession();
   const createEdition = useCreateEdition();
@@ -148,6 +148,21 @@ export function LogSessionDialog({
             </select>
           </label>
         )}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick lengths">
+          {['15', '30', '45', '60'].map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setMinutes(value)}
+              aria-pressed={minutes === value}
+              className={`focus-visible:focus-ring rounded-full border px-3 py-1.5 text-sm ${
+                minutes === value ? 'border-moss-600 bg-moss-100 text-moss-800' : 'border-paper-300 text-paper-700'
+              }`}
+            >
+              {value} min
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <label className={label}>
             Day

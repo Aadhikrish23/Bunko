@@ -10,8 +10,66 @@
 @tailwind utilities;
 
 @layer base {
-  html {
+  /* One set of class names, two sets of values: dark is the default. */
+  /* [data-theme] on an element too: the reader follows its own page colour. */
+  :root,
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --paper-50: 15 18 20;
+    --paper-100: 23 27 30;
+    --paper-200: 39 45 49;
+    --paper-300: 56 64 69;
+    --paper-400: 86 96 104;
+    --paper-500: 127 138 146;
+    --paper-600: 154 164 171;
+    --paper-700: 186 193 198;
+    --paper-800: 218 221 224;
+    --paper-900: 242 239 233;
+    --moss-50: 18 32 26;
+    --moss-100: 26 46 35;
+    --moss-200: 37 68 53;
+    --moss-300: 49 92 69;
+    --moss-400: 76 135 102;
+    --moss-500: 99 167 128;
+    --moss-600: 124 194 154;
+    --moss-700: 155 213 180;
+    --moss-800: 186 230 205;
+    --moss-900: 216 243 227;
+    --ember-400: 232 161 115;
+    --ember-500: 226 143 91;
+    --ember-600: 240 172 128;
+    --chart-bar: 99 167 128;
+    --chart-bar-hover: 124 194 154;
+  }
+
+  :root[data-theme='light'],
+  [data-theme='light'] {
     color-scheme: light;
+    --paper-50: 251 248 243;
+    --paper-100: 244 238 227;
+    --paper-200: 232 223 207;
+    --paper-300: 216 203 175;
+    --paper-400: 183 169 138;
+    --paper-500: 147 133 95;
+    --paper-600: 113 102 84;
+    --paper-700: 91 83 71;
+    --paper-800: 61 56 48;
+    --paper-900: 38 34 29;
+    --moss-50: 238 243 238;
+    --moss-100: 214 228 216;
+    --moss-200: 179 203 181;
+    --moss-300: 143 176 143;
+    --moss-400: 111 149 117;
+    --moss-500: 79 122 92;
+    --moss-600: 62 98 73;
+    --moss-700: 47 75 56;
+    --moss-800: 37 59 44;
+    --moss-900: 27 43 32;
+    --ember-400: 201 123 74;
+    --ember-500: 179 95 46;
+    --ember-600: 147 72 31;
+    --chart-bar: 53 128 81;
+    --chart-bar-hover: 78 152 103;
   }
 
   body {
@@ -35,32 +93,78 @@
   .bg-wood-frame {
     background-color: #6b4726;
     background-image:
-      repeating-linear-gradient(
-        100deg,
-        rgba(255, 255, 255, 0.05) 0px,
-        rgba(255, 255, 255, 0.05) 2px,
-        transparent 2px,
-        transparent 7px
-      ),
+      repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 7px),
       linear-gradient(180deg, #7a5330 0%, #5e3d20 100%);
   }
 
-  .bg-wood-plank {
-    background-color: #8a5f36;
-    background-image:
-      repeating-linear-gradient(
-        90deg,
-        rgba(255, 255, 255, 0.06) 0px,
-        rgba(255, 255, 255, 0.06) 1px,
-        transparent 1px,
-        transparent 5px
-      ),
-      linear-gradient(180deg, #a97645 0%, #7a5330 60%, #5e3d20 100%);
+  /* The bookcase itself: two uprights, a moulded top that overhangs them and a plinth on feet. */
+  /* A free-standing rack in honey-finish wood: sides, top and plinth. */
+  .bookcase {
+    position: relative;
+    margin: 18px 6px 16px;
+    padding: 0 8px;
+    border-inline: 2px solid #4a200c;
+    box-shadow:
+      inset 6px 0 8px -4px rgba(255, 205, 150, 0.3),
+      inset -6px 0 8px -4px rgba(0, 0, 0, 0.45),
+      0 24px 40px -18px rgba(0, 0, 0, 0.65);
+  }
+  .bookcase::before,
+  .bookcase::after {
+    content: '';
+    position: absolute;
+    inset-inline: -6px;
+    background: linear-gradient(180deg, #d38a4c 0 3px, #a85a26 4px, #7a3b17 70%, #4a200c 100%);
+    border-radius: 3px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  }
+  .bookcase::before {
+    top: -16px;
+    height: 18px;
+  }
+  .bookcase::after {
+    bottom: -14px;
+    height: 18px;
+  }
+  .bg-brass {
+    background: linear-gradient(160deg, #ecd9a4, #bd9a56 55%, #d8bd7e);
+    box-shadow:
+      inset 0 0 0 1px rgba(59, 36, 23, 0.45),
+      0 1px 2px rgba(0, 0, 0, 0.45);
   }
 
+  /* A board: its top face catching the light, then the edge that carries the label. */
+  .bg-wood-plank {
+    background-color: #95501f;
+    background-image:
+      linear-gradient(180deg, #e3a566 0 2px, #c07a3c 3px 5px, #6e3413 6px, #9c5524 8px, #7d3f19 100%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 7px);
+  }
+
+  /* The back panel: vertical boards with their grain, shaded under the board overhead. */
   .bg-shelf-back {
-    background-color: #3f2a19;
-    background-image: radial-gradient(ellipse at top, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 100%);
+    background-color: #5c2a10;
+    background-image:
+      linear-gradient(to top, #b06c34 0, #8a461e 5px, rgba(0, 0, 0, 0.4) 8px, transparent 9px),
+      linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent 34px),
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 74px),
+      repeating-linear-gradient(94deg, rgba(255, 190, 130, 0.07) 0 3px, transparent 3px 11px, rgba(0, 0, 0, 0.14) 11px 13px, transparent 13px 29px);
+    box-shadow:
+      inset 12px 0 14px -10px rgba(0, 0, 0, 0.75),
+      inset -12px 0 14px -10px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Something on the shelf beside the books, only where there is room for it. */
+  .ornament-space {
+    container-type: inline-size;
+  }
+  .ornament {
+    display: none;
+  }
+  @container (min-width: 110px) {
+    .ornament {
+      display: block;
+    }
   }
 }
 
@@ -294,3 +398,90 @@
 
 
 
+
+/* A shelf's books settle into place once, when the shelf first appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-settle {
+    animation: shelf-settle 450ms ease-out both;
+  }
+  @keyframes shelf-settle {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+}
+
+/* The reader's open book (PageTurner). A leaf swings on the spine; its two faces are the pages on its two sides. */
+.book-spread {
+  perspective: 2600px;
+}
+.page-stack {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  background: repeating-linear-gradient(to right, rgb(var(--paper-100)) 0 1px, rgb(var(--paper-300)) 1px 2px);
+}
+.turning-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  animation: 0.65s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+}
+.turning-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.turning-face-back {
+  transform: rotateY(180deg);
+}
+/* The page darkens as it stands up from the book. */
+.turning-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 60%);
+  opacity: 0;
+  animation: leaf-shade 0.65s ease-in-out both;
+}
+.turning-leaf-spread-forward {
+  transform-origin: left center;
+  animation-name: leaf-forward;
+}
+.turning-leaf-spread-back {
+  transform-origin: right center;
+  animation-name: leaf-back;
+}
+.turning-leaf-single-forward {
+  transform-origin: left center;
+  animation-name: leaf-away;
+}
+.turning-leaf-single-back {
+  transform-origin: left center;
+  animation-name: leaf-return;
+}
+@keyframes leaf-forward {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(-180deg); }
+}
+@keyframes leaf-back {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+@keyframes leaf-away {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(-100deg); }
+}
+@keyframes leaf-return {
+  from { transform: rotateY(-100deg); }
+  to { transform: rotateY(0deg); }
+}
+@keyframes leaf-shade {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}

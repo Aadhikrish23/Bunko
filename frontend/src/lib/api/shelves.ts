@@ -17,6 +17,14 @@ export function useCreateShelf() {
   });
 }
 
+export function useRenameShelf() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shelfId, name }: { shelfId: string; name: string }) => api.patch<Shelf>(`/shelves/${shelfId}`, { name }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shelves'] }),
+  });
+}
+
 export function useDeleteShelf() {
   const queryClient = useQueryClient();
   return useMutation({

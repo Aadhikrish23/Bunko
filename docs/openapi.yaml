@@ -128,6 +128,8 @@ paths:
         cover resolution, and Inventaire.io zero-config fallback; see ARCHITECTURE.md §11),
         returning a provider-agnostic candidate list. Called once per user search,
         not on every page load — see caching note in ARCHITECTURE.md §11.
+        Answers 503 CATALOGUE_UNAVAILABLE (retryable) when nothing was found because the
+        catalogues could not be reached, so that is not read as "no such book".
       parameters:
         - in: query
           name: q
@@ -221,6 +223,10 @@ paths:
                   format: date-time
                   nullable: true
                   description: "When the book was finished; only for a FINISHED book, never in the future. Null means not known. Becoming FINISHED without it is dated now."
+                removeEarlierFinish:
+                  type: string
+                  format: date-time
+                  description: "Removes that date from earlierFinishes (recorded by mistake). Adding a book already held changes neither its status nor its dates, and answers 200 with alreadyInLibrary true."
                 coverImageUrl:
                   type: string
                   nullable: true
@@ -229,6 +235,23 @@ paths:
                   type: string
                   nullable: true
                   description: "A reader's own spine photo (T-109), added or replaced after the book is already in their library. Null clears it back to automatic (NVIDIA-generated spine art)."
+                backImageUrl:
+                  type: string
+                  nullable: true
+                  description: "The reader's own back cover photo (T-134), private to them."
+                details:
+                  type: object
+                  description: "The reader's own corrections and volume numbering (T-147), never shared. Null on a field restores the original."
+                  properties:
+                    title: { type: string, nullable: true }
+                    authors: { type: array, items: { type: string }, nullable: true }
+                    description: { type: string, nullable: true }
+                    pageCount: { type: integer, nullable: true }
+                    publisher: { type: string, nullable: true }
+                    firstPublishYear: { type: integer, nullable: true }
+                    seriesName: { type: string, nullable: true }
+                    seriesPosition: { type: integer, nullable: true }
+                    volumeSet: { type: boolean, nullable: true }
       responses:
         "200": { description: Updated }
         "400": { description: "A future date, or a date on a book that isn't finished" }
@@ -238,6 +261,16 @@ paths:
         - $ref: "#/components/parameters/WorkId"
       responses:
         "204": { description: Removed }
+
+  /editions/{editionId}:
+    delete:
+      summary: Remove an edition the reader added, with their copy and file of it
+      parameters:
+        - { name: editionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Removed }
+        "404": { description: Not an edition of theirs }
+        "409": { description: It carries reading history, notes or highlights, so it is kept }
 
   /editions:
     post:
@@ -309,6 +342,30 @@ paths:
           description: A shelf with this name already exists for this user
 
   /shelves/{shelfId}:
+    patch:
+      summary: Rename a shelf
+      parameters:
+        - $ref: "#/components/parameters/ShelfId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        "200":
+          description: The renamed shelf
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/ShelfResponse" }
+        "404": { description: Not found or not owned by caller }
+        "409": { description: Another of the caller's shelves has that name }
     delete:
       summary: Delete a shelf (does not delete the works on it)
       parameters:
@@ -503,6 +560,37 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/UploadedImageResponse" }
         "422": { description: Image failed content/type validation }
+
+  /images/{imageId}/process:
+    post:
+      summary: Crop and resize a confirmed photo for one side of a book
+      parameters:
+        - in: path
+          name: imageId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind: { type: string, enum: [cover, spine, back], default: cover, description: "A spine keeps its shape (900 high, 40 to 300 wide); cover and back are 600x900" }
+                crop:
+                  type: object
+                  description: "Fractions of the source image; the whole image when omitted"
+                  properties:
+                    x: { type: number }
+                    y: { type: number }
+                    width: { type: number }
+                    height: { type: number }
+      responses:
+        "200":
+          description: The processed image
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadedImageResponse" }
+        "404": { description: Image not found }
 
   /editions/{editionId}/reader-manifest:
     get:
@@ -2240,12 +2328,15 @@ components:
               type: array
               items: { type: string }
             seriesName: { type: string, nullable: true }
+            seriesPosition: { type: integer, description: "Volume or book number (T-147)" }
+            volumeSet: { type: boolean, description: "seriesName is one work printed in volumes (T-147)" }
             genres:
               type: array
               items: { type: string }
             coverImageUrl: { type: string, nullable: true }
             coverImageSource: { type: string, enum: [metadata, upload], description: "Defaults to metadata; pass upload when coverImageUrl is the reader's own upload (T-109), so background metadata lookup never overwrites it" }
             spineImageUrl: { type: string, nullable: true, description: "The reader's own spine photo (T-109); omit to let generation fill it in later" }
+            backImageUrl: { type: string, nullable: true, description: "The reader's own back cover photo (T-134)" }
             externalSource:
               type: string
               nullable: true
@@ -2338,6 +2429,8 @@ components:
               items: { type: string, format: uuid }
             coverImageUrl: { type: string, nullable: true }
             spineImageUrl: { type: string, nullable: true, description: "Uploaded or NVIDIA-generated spine art (T-109); null falls back to the shelf's deterministic placeholder spine" }
+            backImageUrl: { type: string, nullable: true, description: "This reader's own back cover photo (T-134); coverImageUrl and spineImageUrl are also theirs when set, else the shared art" }
+            ownPhotos: { type: array, items: { type: string, enum: [cover, spine, back] }, description: "Which photos are this reader's own" }
             description:
               type: string
               nullable: true

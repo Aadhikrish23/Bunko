@@ -14,7 +14,7 @@ export function AssistantLauncher({ open, onToggle, compact = false }: { open: b
       aria-label={open ? 'Close the assistant' : 'Open the assistant'}
       aria-expanded={open}
       className={`focus-visible:focus-ring fixed z-50 flex items-center justify-center rounded-full bg-moss-700 text-paper-50 shadow-xl transition-transform duration-150 hover:scale-105 hover:bg-moss-800 active:scale-95 ${
-        compact ? 'bottom-24 right-3 h-11 w-11 opacity-90 hover:opacity-100' : 'bottom-20 right-4 h-14 w-14 md:bottom-6 md:right-6'
+        compact ? 'bottom-24 right-3 h-11 w-11 opacity-90 hover:opacity-100 max-sm:bottom-1.5 max-sm:right-[calc(10%-22px)] max-sm:opacity-100' : 'bottom-20 right-4 h-14 w-14 md:bottom-6 md:right-6'
       }`}
     >
       {open ? (

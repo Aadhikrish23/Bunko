@@ -1,6 +1,8 @@
 import { env } from '../../config/env';
 import { logger } from '../../lib/logger';
 import { redisConnection } from '../../lib/queue';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { AppError } from '../../lib/app-error';
 
 export interface MetadataCandidate {
   externalSource: string;
@@ -11,6 +13,7 @@ export interface MetadataCandidate {
   firstPublishYear: number | null;
   description?: string | null;
   seriesName?: string | null;
+  seriesPosition?: number | null;
   originalLanguage?: string | null;
   language?: string | null;
   partsCount?: number | null;
@@ -19,6 +22,8 @@ export interface MetadataCandidate {
   pageCount?: number | null;
   publisher?: string | null;
   genres?: string[];
+  /** How many of a catalogue's readers have the book (Hardcover says), to order books that share a title. */
+  readers?: number;
 }
 
 export interface RelatedBook {
@@ -182,13 +187,23 @@ function toGoogleCandidate(item: GoogleBooksItem, targetLang?: string): Metadata
   };
 }
 
-async function searchGoogleBooks(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
+// The free quota is daily: once Google says it is gone, asking again only adds a second to every search.
+const GOOGLE_REST_MS = 60 * 60 * 1000;
+let googleRestingUntil = 0;
+
+export function googleBooksResting(): boolean {
+  return Date.now() < googleRestingUntil;
+}
+
+export async function searchGoogleBooks(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  if (googleBooksResting()) return [];
   let url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=${MAX_RESULTS}&key=${encodeURIComponent(apiKey)}`;
   if (targetLang && targetLang !== 'all') {
     url += `&langRestrict=${encodeURIComponent(targetLang)}`;
   }
   const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   if (!response.ok) {
+    if (response.status === 429) googleRestingUntil = Date.now() + GOOGLE_REST_MS;
     logger.warn({ status: response.status }, 'Google Books search returned non-2xx response');
     return [];
   }
@@ -217,6 +232,7 @@ async function fetchGoogleBooksDescription(volumeId: string): Promise<string | n
 // -----------------------------------------------------------------------------
 
 interface HardcoverBook {
+  users_count?: number;
   id: number;
   title: string;
   description?: string;
@@ -226,6 +242,7 @@ interface HardcoverBook {
     url?: string;
   };
   contributions?: {
+    contribution?: string | null;
     author?: {
       name?: string;
     };
@@ -260,6 +277,7 @@ function toHardcoverCandidate(book: HardcoverBook, targetLang?: string): Metadat
   const userLang = targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : null;
 
   return {
+    ...(book.users_count ? { readers: book.users_count } : {}),
     externalSource: 'hardcover',
     externalId: String(book.id),
     title: book.title,
@@ -292,16 +310,82 @@ function generateTitleVariants(str: string): string[] {
   return Array.from(new Set([trimmed, lower, titleCase1, titleCase2, trimmed.toUpperCase()]));
 }
 
+interface HardcoverHit {
+  document?: {
+    id?: string | number;
+    title?: string;
+    author_names?: string[];
+    release_year?: number;
+    pages?: number;
+    users_count?: number;
+    description?: string;
+    image?: { url?: string };
+    featured_series?: { position?: number; series?: { name?: string } };
+  };
+}
+
+/**
+ * Hardcover's own search tolerates spellings ("Velpari" finds "Velpaari") and states each volume's number.
+ * It is fuzzy enough to return anything, so a hit must have a title or series word close to one typed.
+ */
+export function hardcoverHitsToCandidates(query: string, hits: HardcoverHit[], targetLang?: string): MetadataCandidate[] {
+  const userLang = targetLang && targetLang !== 'all' ? normalizeLanguageName(targetLang) : null;
+  return hits.flatMap(({ document: d }) => {
+    if (!d?.id || !d.title) return [];
+    const series = d.featured_series?.series?.name ?? null;
+    if (queryCoverage(query, `${d.title} ${series ?? ''}`, []) === 0) return [];
+    const position = d.featured_series?.position;
+    return [
+      {
+        ...(d.users_count ? { readers: d.users_count } : {}),
+        externalSource: 'hardcover',
+        externalId: String(d.id),
+        title: d.title,
+        authors: d.author_names ?? [],
+        coverImageUrl: d.image?.url ?? null,
+        firstPublishYear: d.release_year ?? null,
+        pageCount: d.pages ?? null,
+        description: d.description ? cleanDescription(d.description) : null,
+        seriesName: series,
+        seriesPosition: position && Number.isInteger(position) && position > 0 ? position : null,
+        originalLanguage: null,
+        language: userLang || 'English',
+      },
+    ];
+  });
+}
+
+async function searchHardcoverAnyway(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  try {
+    const response = await fetch('https://api.hardcover.app/v1/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`, 'User-Agent': APP_USER_AGENT },
+      body: JSON.stringify({
+        query: 'query Find($q: String!) { search(query: $q, query_type: "Book", per_page: 8) { results } }',
+        variables: { q: query },
+      }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { data?: { search?: { results?: { hits?: HardcoverHit[] } } } };
+    return hardcoverHitsToCandidates(query, body.data?.search?.results?.hits ?? [], targetLang);
+  } catch (err) {
+    logger.warn({ err }, 'Hardcover loose search failed');
+    return [];
+  }
+}
+
 async function searchHardcover(query: string, apiKey: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const variants = generateTitleVariants(query);
 
   const gqlQuery = `
     query SearchBooks($titles: [String!]!) {
-      books(where: {title: {_in: $titles}}, limit: ${MAX_RESULTS}) {
+      books(where: {title: {_in: $titles}}, order_by: {users_count: desc}, limit: ${MAX_RESULTS}) {
         id
         title
         description
         release_date
+        users_count
         image {
           url
         }
@@ -336,9 +420,48 @@ async function searchHardcover(query: string, apiKey: string, targetLang?: strin
 
     const body = (await response.json()) as HardcoverGraphQLResponse;
     if (!body.data?.books || !Array.isArray(body.data.books)) return [];
-    return body.data.books.slice(0, MAX_RESULTS).map((b) => toHardcoverCandidate(b, targetLang));
+    const exact = body.data.books.slice(0, MAX_RESULTS).map((b) => toHardcoverCandidate(b, targetLang));
+    // Few books have exactly this title (a series name, another spelling): ask the search that allows for that too.
+    // Counted in books, not records: four copies of one entry are not three answers.
+    if (tidyResults(query, exact).length >= 3) return exact;
+    const loose = await searchHardcoverAnyway(query, apiKey, targetLang);
+    return [...exact, ...loose.filter((c) => !exact.some((e) => e.externalId === c.externalId))];
   } catch (err) {
     logger.warn({ err }, 'Hardcover API search request failed');
+    return [];
+  }
+}
+
+async function searchHardcoverByIsbn(isbn: string, apiKey: string): Promise<MetadataCandidate[]> {
+  // An ISBN names one edition; the book it belongs to carries the title, authors and description.
+  const field = isbn.length === 13 ? 'isbn_13' : 'isbn_10';
+  const query = `
+    query ByIsbn($isbn: String!) {
+      editions(where: {${field}: {_eq: $isbn}}, limit: 1) {
+        book { id title description release_year users_count image { url } contributions { contribution author { name } } }
+      }
+    }
+  `;
+  try {
+    const response = await fetch('https://api.hardcover.app/v1/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`, 'User-Agent': APP_USER_AGENT },
+      body: JSON.stringify({ query, variables: { isbn } }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      logger.warn({ status: response.status }, 'Hardcover ISBN lookup returned non-2xx response');
+      return [];
+    }
+    const body = (await response.json()) as { data?: { editions?: { book?: HardcoverBook }[] } };
+    // Introduction writers, translators and the like carry a role; the authors don't.
+    return (body.data?.editions ?? []).flatMap(({ book }) => {
+      if (!book) return [];
+      const authors = book.contributions?.filter((c) => !c.contribution || /^author$/i.test(c.contribution));
+      return [toHardcoverCandidate(authors?.length ? { ...book, contributions: authors } : book)];
+    });
+  } catch (err) {
+    logger.warn({ err }, 'Hardcover ISBN lookup failed');
     return [];
   }
 }
@@ -501,7 +624,10 @@ async function searchOpenLibraryBy(param: 'q' | 'title' | 'author', query: strin
       if (err instanceof Error && err.name === 'TimeoutError') break;
     }
   }
-  if (!response?.ok) return [];
+  if (!response?.ok) {
+    noteUnreachable();
+    return [];
+  }
 
   try {
     const body = (await response.json()) as OpenLibrarySearchResponse;
@@ -1426,6 +1552,14 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
     (err: unknown) => ({ err }),
   );
 
+  // Hardcover too: asked after the others had answered, it added its own second or two on top.
+  const hardcoverEarly = env.HARDCOVER_API_KEY
+    ? searchHardcover(trimmed, env.HARDCOVER_API_KEY, targetLang).catch((err) => {
+        logger.warn({ err }, 'Hardcover search failed; falling back to Open Library');
+        return [] as MetadataCandidate[];
+      })
+    : null;
+
   // Tier 0: Universe / franchise check (e.g. "grishaverse", "camp half-blood", etc.)
   try {
     // The franchise check gets a moment past Open Library's answer, not a wait of its own on top of it.
@@ -1450,10 +1584,11 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
   // What the keyed catalogues found. Three or more is an answer; fewer is thin (a person's name gives one entry),
   // and Open Library is asked as well and the lists joined.
   let keyed: MetadataCandidate[] = [];
-  const ENOUGH = 3;
+  // Counted in books, not records: three copies of one book are still a thin answer.
+  const enough = (found: MetadataCandidate[]) => tidyResults(trimmed, found).length >= 3;
 
   // Tier 1: Google Books if an API key is configured
-  if (env.GOOGLE_BOOKS_API_KEY) {
+  if (env.GOOGLE_BOOKS_API_KEY && !googleBooksResting()) {
     try {
       // Google ranks long common-word titles poorly; Open Library's title search, run alongside,
       // usually has the exact book, and searchBookMetadata ranks the merged list by title.
@@ -1464,7 +1599,7 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
       if (googleCandidates.length > 0) {
         const exactFromOl = olByTitle.filter((c) => titleKey(c.title) === titleKey(trimmed)).slice(0, 3);
         keyed = [...exactFromOl, ...googleCandidates];
-        if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
+        if (enough(keyed)) return enrichMissingCovers(keyed);
       }
     } catch (err) {
       logger.warn({ err }, 'Google Books search failed; falling back to Hardcover');
@@ -1472,15 +1607,11 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
   }
 
   // Tier 2: Hardcover API if an API key is configured
-  if (env.HARDCOVER_API_KEY) {
-    try {
-      const hardcoverCandidates = await searchHardcover(trimmed, env.HARDCOVER_API_KEY, targetLang);
-      if (hardcoverCandidates.length > 0) {
-        keyed = [...keyed, ...hardcoverCandidates];
-        if (keyed.length >= ENOUGH) return enrichMissingCovers(keyed);
-      }
-    } catch (err) {
-      logger.warn({ err }, 'Hardcover search failed; falling back to Open Library');
+  if (hardcoverEarly) {
+    const hardcoverCandidates = await hardcoverEarly;
+    if (hardcoverCandidates.length > 0) {
+      keyed = [...keyed, ...hardcoverCandidates];
+      if (enough(keyed)) return enrichMissingCovers(keyed);
     }
   }
 
@@ -1565,10 +1696,27 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
 // again within the hour -- retyping, going back, adding the book -- comes from Redis.
 const SEARCH_CACHE_SECONDS = 3600;
 
+/** Notes, for one search, that the main catalogue did not answer: finding nothing then proves nothing. */
+const reach = new AsyncLocalStorage<{ failed: boolean }>();
+function noteUnreachable(): void {
+  const current = reach.getStore();
+  if (current) current.failed = true;
+}
+
+/** The search box's version: an empty answer from catalogues that could not be reached is an error, not "no matches". */
+export async function searchForReader(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  const state = { failed: false };
+  const results = await reach.run(state, () => searchBookMetadata(query, targetLang));
+  if (results.length === 0 && state.failed) {
+    throw new AppError('CATALOGUE_UNAVAILABLE', 'The book catalogues are not answering. Try again in a minute, or add the book by hand.');
+  }
+  return results;
+}
+
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v4:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v7:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1589,7 +1737,13 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
     return results;
   });
   work.catch((err) => logger.warn({ err }, 'Catalogue search failed'));
-  return withinMs(work, SEARCH_DEADLINE_MS, []);
+  const late = new Promise<MetadataCandidate[]>((resolve) =>
+    setTimeout(() => {
+      noteUnreachable();
+      resolve([]);
+    }, SEARCH_DEADLINE_MS).unref(),
+  );
+  return Promise.race([work, late]);
 }
 
 const SEARCH_DEADLINE_MS = 12_000;
@@ -1608,7 +1762,21 @@ export function authorsOwnBooksFirst<T extends { title: string; authors: string[
   return [...theirs, ...ranked.filter((c) => !byThem(c))];
 }
 
+/** The book with this ISBN. Its title can't be matched against digits, so the catalogues' answer is taken as it is. */
+async function searchByIsbn(isbn: string): Promise<MetadataCandidate[]> {
+  const term = `isbn:${isbn}`;
+  const [hardcover, openLibrary, google] = await Promise.all([
+    env.HARDCOVER_API_KEY ? searchHardcoverByIsbn(isbn, env.HARDCOVER_API_KEY) : Promise.resolve([]),
+    searchOpenLibraryBy('q', term),
+    env.GOOGLE_BOOKS_API_KEY ? searchGoogleBooks(term, env.GOOGLE_BOOKS_API_KEY).catch(() => []) : Promise.resolve([]),
+  ]);
+  // One book: the first catalogue that has it.
+  return ([hardcover, openLibrary, google].find((found) => found.length > 0) ?? []).slice(0, 3);
+}
+
 async function searchBookMetadataUncached(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  const digits = trimmed.replace(/[\s-]/g, '');
+  if (/^(?:97[89]\d{10}|\d{9}[\dXx])$/.test(digits)) return searchByIsbn(digits);
 
   let searchTerms = [trimmed];
   if (targetLang && targetLang !== 'all') {
@@ -1630,9 +1798,13 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
       if (at === undefined) {
         indexByKey.set(key, allCandidates.length);
         allCandidates.push(c);
-      } else if (allCandidates[at]!.language !== preferred && c.language === preferred) {
-        // The same book twice (e.g. Indonesian and English Circe): keep the reader's language.
-        allCandidates[at] = c;
+      } else {
+        // The same book twice (e.g. Indonesian and English Circe): keep the reader's language, and what either
+        // catalogue says about how widely it is read.
+        const first = allCandidates[at]!;
+        const readers = Math.max(first.readers ?? 0, c.readers ?? 0);
+        const keep = first.language !== preferred && c.language === preferred ? c : first;
+        allCandidates[at] = readers > 0 ? { ...keep, readers } : keep;
       }
     }
     if (allCandidates.length >= 5) break;
@@ -1660,7 +1832,7 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
 // Summaries, study guides, box sets and the like are other books about the book, not the book (and a
 // reader who searches "dune summary" or "complete collection" does want them).
 const NOT_THE_BOOK =
-  /\b(summary of|summary:|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|books? \d+\s*[-–]\s*\d+)\b/i;
+  /\b(summary of|summary:|summary(?=\s*[-–])|conversations on|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|(?:vol(?:ume)?s?|parts?)\.? \d+\s*[-–]\s*\d+|books? \d+\s*[-–]\s*\d+)\b|\b\d\s*[-–]\s*\d\)/i;
 
 export function isNotTheBook(title: string, query: string): boolean {
   if (!NOT_THE_BOOK.test(title)) return false;
@@ -1699,7 +1871,13 @@ function levenshtein(a: string, b: string): number {
 
 /** The title without a trailing ". Author" / " by Author" some catalogues append, in a comparable form. */
 function editionKey(c: { title: string; authors: string[] }): string {
-  let title = titleKey(c.title.split(/\s*[:;(\[]/)[0] ?? c.title).replace(/^(the|a|an) /, '');
+  let raw = c.title.replace(LANGUAGE_SUFFIX, '');
+  // "Kalki's Ponniyin Selvan": the author's own name in front is a label. ("Harry Potter's ..." names no author.)
+  const owner = /^([^:;(\[]*?)['’]s\s+/.exec(raw);
+  const names = new Set(c.authors.flatMap((a) => titleKey(a).split(' ')));
+  if (owner && titleKey(owner[1]!).split(' ').some((w) => w.length > 2 && names.has(w))) raw = raw.slice(owner[0].length);
+  const part = partNumber(raw);
+  let title = titleKey(raw.split(/\s*[:;(\[]/)[0] ?? raw).replace(/^(the|a|an) /, '');
   for (const author of c.authors) {
     const a = titleKey(author);
     if (a && title.endsWith(` ${a}`)) title = title.slice(0, -a.length - 1).trim();
@@ -1711,10 +1889,47 @@ function editionKey(c: { title: string; authors: string[] }): string {
     .replace(/\band\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  // "Part IV" and "Part 4" are one volume, and each volume is its own book.
+  if (part) title = `${title.replace(PART, ' ').replace(/\s+/g, ' ').trim()} #${part}`;
   return title;
 }
 
+/** What follows a colon or bracket, without the words that only say what kind of edition or book it is. */
+function subtitleKey(title: string): string {
+  const tail = /[:(\[](.*)$/.exec(title.replace(LANGUAGE_SUFFIX, ''))?.[1] ?? '';
+  return titleKey(tail)
+    .replace(/\b(?:a|an|the|novel|novella|memoir|story|stories|book|edition|ed|series|annotated|illustrated|deluxe|abridged|unabridged|reprint|revised|anniversary|paperback|hardcover|classics?)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const LANGUAGE_SUFFIX = /\s*[-–(]\s*(?:english|tamil|hindi|telugu|malayalam|kannada|french|german|spanish)(?: edition)?\)?\s*$/i;
+const PART = /\b(?:part|vol(?:ume)?|book)\.?\s*(\d{1,2}|[ivx]{1,5})\b/i;
+const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+
+function partNumber(title: string): number {
+  const found = PART.exec(title)?.[1]?.toLowerCase();
+  return found ? (ROMAN[found] ?? (Number(found) || 0)) : 0;
+}
+
 const surname = (author: string | undefined) => titleKey(author ?? '').split(' ').pop() ?? '';
+
+/** The people in a credit list: some catalogues join a translator and a narrator to the author in one string. */
+const people = (authors: string[]) => authors.flatMap((a) => a.split(/\s*(?:&|;|\/|\band\b)\s*/i)).filter(Boolean);
+
+/** The same name, allowing for how it gets spelled from another script ("Dostoyevsky", "Kirushnamoorthy"). */
+function samePerson(a: string, b: string): boolean {
+  const [x, y] = [surname(a), surname(b)];
+  if (x === y) return true;
+  // A lone pen name ("Kalki") against the fuller credit ("Kalki R. Krishnamurthy").
+  const [first, second] = [titleKey(a).split(' '), titleKey(b).split(' ')];
+  if ((first.length === 1 && second.includes(x)) || (second.length === 1 && first.includes(y))) return true;
+  if (Math.min(x.length, y.length) < 6) return false;
+  const slips = levenshtein(x, y);
+  if (slips <= 2) return true;
+  const sameGivenName = titleKey(a).split(' ')[0] === titleKey(b).split(' ')[0];
+  return sameGivenName && slips <= Math.floor(Math.max(x.length, y.length) / 3);
+}
 
 /**
  * What a reader should see for a search: no summaries or box sets, nothing that doesn't hold most of what
@@ -1732,7 +1947,7 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       return !(parts.length > 1 && new Set(parts).size === 1);
     }),
   }));
-  const asked = named.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, c.title, c.authors) >= 0.6);
+  const asked = named.filter((c) => !isNotTheBook(c.title, query) && queryCoverage(query, `${c.title} ${c.seriesName ?? ''}`, c.authors) >= 0.6);
   // A long title that holds another result's whole title and is by someone else is writing about that book
   // ("Blood, Genes and Gender in Octavia Butler's Kindred and Dawn"), not another edition of it.
   const wordsOf = (t: string) => titleKey(t).split(' ').filter(Boolean);
@@ -1750,29 +1965,48 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       );
     });
   });
+  // An entry titled with a series name alone is not one of its books: it must not absorb them.
+  const widelyRead = new Map<string, Set<string>>();
+  for (const c of relevant) {
+    const sub = subtitleKey(c.title);
+    if (sub && (c.readers ?? 0) >= 100) widelyRead.set(editionKey(c), (widelyRead.get(editionKey(c)) ?? new Set()).add(sub));
+  }
+  const namesSeveral = (key: string) => (widelyRead.get(key)?.size ?? 0) > 1;
   const richness = (c: T) => (c.coverImageUrl ? 2 : 0) + (c.firstPublishYear ? 1 : 0) + (c.pageCount ? 1 : 0) + (c.description ? 1 : 0) + ((c.genres?.length ?? 0) > 0 ? 1 : 0);
   const kept: T[] = [];
   for (const c of relevant) {
     const key = editionKey(c);
     const twin = kept.findIndex((k) => {
       if (editionKey(k) !== key) return false;
+      // "Mistborn: The Final Empire" and "Mistborn: The Well of Ascension" are two books.
+      const [a, b] = [subtitleKey(c.title), subtitleKey(k.title)];
+      if (a && b && !a.includes(b) && !b.includes(a)) return false;
+      if (!a !== !b && namesSeveral(key)) return false;
       // An entry that names nobody is the same title with a gap in its record.
       if (k.authors.length === 0 || c.authors.length === 0) return true;
-      const a = surname(k.authors[0]);
-      const b = surname(c.authors[0]);
-      // The same book: the same first author, or one credit list contains the other's author.
-      return a === b || k.authors.some((x) => surname(x) === b) || c.authors.some((x) => surname(x) === a);
+      // The same book: a person credited on one is the first author of the other.
+      const [mine, theirs] = [people(c.authors), people(k.authors)];
+      return theirs.some((x) => samePerson(x, mine[0]!)) || mine.some((x) => samePerson(x, theirs[0]!));
     });
     if (twin === -1) {
       kept.push(c);
     } else {
       const k = kept[twin]!;
       // Fewest credited people wins (an adaptation lists its adapters), but "no author" is a gap, not a short list.
-      const credits = (x: T) => (x.authors.length === 0 ? 99 : x.authors.length);
+      const credits = (x: T) => (x.authors.length === 0 ? 99 : people(x.authors).length);
       const winner = credits(c) < credits(k) || (credits(c) === credits(k) && richness(c) > richness(k)) ? c : k;
       // The year a book was first published is the earliest any entry gives (a film tie-in edition says 2021 for a 1965 novel).
       const years = [c.firstPublishYear, k.firstPublishYear].filter((y): y is number => typeof y === 'number' && y > 0);
-      kept[twin] = years.length > 0 ? { ...winner, firstPublishYear: Math.min(...years) } : winner;
+      const readers = Math.max(c.readers ?? 0, k.readers ?? 0);
+      // The plainer of the two titles, without a catalogue's decoration.
+      const other = winner === c ? k : c;
+      const title = other.title.length < winner.title.length && other.title.toLowerCase() !== winner.title.toLowerCase() ? other.title : winner.title;
+      kept[twin] = {
+        ...winner,
+        title,
+        ...(years.length > 0 ? { firstPublishYear: Math.min(...years) } : {}),
+        ...(readers > 0 ? { readers } : {}),
+      };
     }
   }
   // Several credits for one title: when most of them agree on an author, the lone others are mislabelled
@@ -1787,7 +2021,20 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
     const [top, count] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
     if (count >= 2) dominant.set(key, top);
   }
-  return kept
+  // A bare record (no cover, no year) under a title that has a real one is a catalogue's stray.
+  const withCover = new Set(kept.filter((c) => c.coverImageUrl).map(editionKey));
+  // Books that share a title are listed by how widely they are read; the places those titles took stay theirs.
+  const byHolding = new Map<string, T[]>();
+  for (const c of kept) byHolding.set(editionKey(c), [...(byHolding.get(editionKey(c)) ?? []), c]);
+  for (const group of byHolding.values()) group.sort((a, b) => (b.readers ?? 0) - (a.readers ?? 0));
+  const held = kept.map((c) => byHolding.get(editionKey(c))!.shift()!);
+  // Volumes follow the whole work, first to last.
+  const ordered = [...held.filter((c) => !partNumber(c.title)), ...held.filter((c) => partNumber(c.title)).sort((a, b) => partNumber(a.title) - partNumber(b.title))];
+  // With two or more credited results, one that names nobody is a catalogue's loose end.
+  const credited = ordered.filter((c) => c.authors.length > 0).length;
+  return ordered
+    .filter((c) => c.authors.length > 0 || credited < 2)
+    .filter((c) => c.coverImageUrl || c.firstPublishYear || !withCover.has(editionKey(c)))
     .filter((c) => {
       const top = dominant.get(editionKey(c));
       return top === undefined || surname(c.authors[0]) === top || c.authors.some((a) => surname(a) === top);

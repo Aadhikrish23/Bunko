@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { PenLine, Search, ScanBarcode } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
@@ -7,14 +7,19 @@ import { Modal } from '../../components/ui/Modal';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
 import type { MetadataCandidate } from '../../lib/api/types';
-import { useCreateWork } from '../../lib/api/works';
+import { useCreateWork, type CreateWorkInput } from '../../lib/api/works';
+import { api } from '../../lib/api/client';
+import type { Work } from '../../lib/api/types';
 import type { ReadingStatus } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
 import { useDebouncedValue } from '../../lib/use-debounced-callback';
+import { BarcodeScanner } from './BarcodeScanner';
 import { BookCover } from './BookCover';
+import { findDuplicate } from './duplicates';
 import { CandidateRow } from './CandidateRow';
-import { CoverPhotoUpload } from './CoverPhotoUpload';
+import { BookPhotos } from './photos/BookPhotos';
 import { ShelfPicker } from './ShelfPicker';
+import { MAX_VOLUMES, volumeTitle } from './volumes';
 
 const LANGUAGES = [
   { code: 'all', label: 'All Languages' },
@@ -47,19 +52,22 @@ export function AddBookDialog({
   initialManualTitle?: string;
 }) {
   const [query, setQuery] = useState(initialQuery);
+  const [scanning, setScanning] = useState(false);
   const [selectedLang, setSelectedLang] = useState('all');
   const [selectedCandidate, setSelectedCandidate] = useState<MetadataCandidate | null>(initialCandidate);
   const [manualTitle, setManualTitle] = useState(initialManualTitle);
   const [manualAuthor, setManualAuthor] = useState('');
   const [manualOriginalLang, setManualOriginalLang] = useState('English');
   const [manualReadingLang, setManualReadingLang] = useState('English');
-  const [manualPartsCount, setManualPartsCount] = useState('');
+  const [volumeCount, setVolumeCount] = useState('');
+  const [skippedVolumes, setSkippedVolumes] = useState<number[]>([]);
   const [manualPages, setManualPages] = useState('');
   const [manualYear, setManualYear] = useState('');
   const [manualChaptersCount, setManualChaptersCount] = useState('');
   const [manualDescription, setManualDescription] = useState('');
   const [manualCoverUrl, setManualCoverUrl] = useState<string | null>(null);
   const [manualSpineUrl, setManualSpineUrl] = useState<string | null>(null);
+  const [manualBackUrl, setManualBackUrl] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(startManual);
   const [error, setError] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 350);
@@ -69,37 +77,120 @@ export function AddBookDialog({
   const [addAs, setAddAs] = useState<ReadingStatus>('WANT_TO_READ');
   const [shelfId, setShelfId] = useState<string | null>(null);
 
+  // Asked once per title: pressing Add again means "yes, another one".
+  const [warnedFor, setWarnedFor] = useState<string | null>(null);
+  async function isNewToReader(title: string, authors: string[]) {
+    if (warnedFor === title) return true;
+    // A failed check never blocks adding.
+    const owned = await api.getPaginated<Work>('/works', { q: title, page: 1, pageSize: 20 }).catch(() => null);
+    const have = owned && findDuplicate(owned.items, title, authors);
+    if (!have) return true;
+    setWarnedFor(title);
+    setError(`You already have “${have.title}”. Press Add again if you want another.`);
+    return false;
+  }
+
   // Status and shelf are both decided before this single submit (T-119) — createWork sets both
   // at creation server-side, collapsing what used to be this call plus a follow-up
   // PATCH /works/:id and a separate POST /shelves/:shelfId/works into one request.
+  /** One book, or one per volume held: "X, Volume 2", grouped as a set. */
+  async function createBook(input: Extract<CreateWorkInput, { title: string }>) {
+    const total = parseInt(volumeCount, 10) || 1;
+    if (total < 2) return createWork.mutateAsync(input);
+    let first: Awaited<ReturnType<typeof createWork.mutateAsync>> | null = null;
+    // Volume 1 must end up first: a shelf keeps the order added, the unshelved list shows the newest first.
+    const numbers = Array.from({ length: total }, (_, i) => (input.shelfId ? i + 1 : total - i)).filter((n) => !skippedVolumes.includes(n));
+    for (const n of numbers) {
+      const made = await createWork.mutateAsync({
+        ...input,
+        title: volumeTitle(input.title, n),
+        // A catalogue entry for the whole work: each volume is its own book under it.
+        externalId: input.externalId ? `${input.externalId}#v${n}` : input.externalId,
+        seriesName: input.title,
+        seriesPosition: n,
+        volumeSet: true,
+        partsCount: null,
+        pageCount: null,
+      });
+      if (!first || n === Math.min(...numbers)) first = made;
+    }
+    if (!first) throw new Error('Pick at least one volume.');
+    return first;
+  }
+
+  /** A search result as a new book, in the reader's chosen language, status and shelf. */
+  function inputFor(candidate: MetadataCandidate) {
+    const selectedLangObj = LANGUAGES.find((l) => l.code === selectedLang);
+    const readingLang = selectedLangObj && selectedLangObj.code !== 'all' ? selectedLangObj.label : (candidate.language || 'English');
+    return {
+      title: candidate.title,
+      authors: candidate.authors,
+      coverImageUrl: candidate.coverImageUrl,
+      externalSource: candidate.externalSource,
+      externalId: candidate.externalId,
+      description: candidate.description ?? null,
+      originalLanguage: candidate.originalLanguage || null,
+      language: readingLang,
+      partsCount: candidate.partsCount ?? null,
+      chaptersCount: candidate.chaptersCount ?? null,
+      seriesName: candidate.seriesName || null,
+      ...(candidate.seriesPosition
+        ? // "Velpaari, Volume 2" is one work in volumes; a numbered book of a series is not.
+          { seriesPosition: candidate.seriesPosition, volumeSet: /\bvol(ume)?\.?\s*\d/i.test(candidate.title) }
+        : {}),
+      genres: candidate.genres ?? [],
+      firstPublishYear: candidate.firstPublishYear ?? null,
+      pageCount: candidate.pageCount ?? null,
+      publisher: candidate.publisher ?? null,
+      ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
+      ...(shelfId ? { shelfId } : {}),
+    };
+  }
+
   async function addFromCandidate(candidate: MetadataCandidate) {
     setError(null);
     try {
-      const selectedLangObj = LANGUAGES.find((l) => l.code === selectedLang);
-      const readingLang = selectedLangObj && selectedLangObj.code !== 'all' ? selectedLangObj.label : (candidate.language || 'English');
-
-      const work = await createWork.mutateAsync({
-        title: candidate.title,
-        authors: candidate.authors,
-        coverImageUrl: candidate.coverImageUrl,
-        externalSource: candidate.externalSource,
-        externalId: candidate.externalId,
-        description: candidate.description ?? null,
-        originalLanguage: candidate.originalLanguage || null,
-        language: readingLang,
-        partsCount: candidate.partsCount ?? null,
-        chaptersCount: candidate.chaptersCount ?? null,
-        seriesName: candidate.seriesName || null,
-        genres: candidate.genres ?? [],
-        firstPublishYear: candidate.firstPublishYear ?? null,
-        pageCount: candidate.pageCount ?? null,
-        publisher: candidate.publisher ?? null,
-        ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
-        ...(shelfId ? { shelfId } : {}),
-      });
-      onAdded(work.id, work.title);
+      if (!(await isNewToReader(candidate.title, candidate.authors))) return;
+      const work = await createBook(inputFor(candidate));
+      if (work.alreadyInLibrary) setError(`“${work.title}” is already in your library. Nothing was changed.`);
+      else onAdded(work.id, work.title);
     } catch (err) {
       setError(errorMessage(err, 'Could not add this book.'));
+    }
+  }
+
+  // Several results ticked at once, possibly across searches.
+  const [ticked, setTicked] = useState<MetadataCandidate[]>([]);
+  const [addingMany, setAddingMany] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
+  const keyOf = (c: MetadataCandidate) => `${c.externalSource}-${c.externalId}`;
+
+  async function addTicked() {
+    setError(null);
+    setSummary(null);
+    setAddingMany(true);
+    let added = 0;
+    const skipped: string[] = [];
+    // A shelf keeps the order added; the unshelved list shows the newest first.
+    const queue = shelfId ? [...ticked] : [...ticked].reverse();
+    try {
+      for (const candidate of queue) {
+        const owned = await api.getPaginated<Work>('/works', { q: candidate.title, page: 1, pageSize: 20 }).catch(() => null);
+        if (owned && findDuplicate(owned.items, candidate.title, candidate.authors)) skipped.push(candidate.title);
+        else {
+          const work = await createWork.mutateAsync(inputFor(candidate));
+          if (work.alreadyInLibrary) skipped.push(work.title);
+          else added += 1;
+        }
+        setTicked((current) => current.filter((c) => keyOf(c) !== keyOf(candidate)));
+      }
+      setSummary(
+        `Added ${added} ${added === 1 ? 'book' : 'books'}.` + (skipped.length ? ` Already yours: ${skipped.join(', ')}.` : ''),
+      );
+    } catch (err) {
+      setError(`Added ${added}, then stopped: ${errorMessage(err, 'a book could not be added.')}`);
+    } finally {
+      setAddingMany(false);
     }
   }
 
@@ -107,7 +198,8 @@ export function AddBookDialog({
     if (!manualTitle.trim()) return;
     setError(null);
     try {
-      const work = await createWork.mutateAsync({
+      if (!(await isNewToReader(manualTitle.trim(), manualAuthor.trim() ? [manualAuthor.trim()] : []))) return;
+      const work = await createBook({
         title: manualTitle.trim(),
         authors: manualAuthor.trim() ? [manualAuthor.trim()] : [],
         description: manualDescription.trim() || null,
@@ -115,11 +207,11 @@ export function AddBookDialog({
         language: manualReadingLang.trim() || 'English',
         pageCount: manualPages && parseInt(manualPages, 10) > 0 ? parseInt(manualPages, 10) : null,
         firstPublishYear: manualYear && parseInt(manualYear, 10) > 0 ? parseInt(manualYear, 10) : null,
-        partsCount: manualPartsCount ? parseInt(manualPartsCount, 10) : null,
         chaptersCount: manualChaptersCount ? parseInt(manualChaptersCount, 10) : null,
         coverImageUrl: manualCoverUrl,
         coverImageSource: manualCoverUrl ? 'upload' : undefined,
         spineImageUrl: manualSpineUrl,
+        backImageUrl: manualBackUrl,
         ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
         ...(shelfId ? { shelfId } : {}),
       });
@@ -169,6 +261,7 @@ export function AddBookDialog({
               </div>
             </div>
 
+            <VolumeChooser count={volumeCount} onCount={setVolumeCount} skipped={skippedVolumes} onSkipped={setSkippedVolumes} />
             <AddAsChooser value={addAs} onChange={setAddAs} />
             <ShelfPicker value={shelfId} onChange={setShelfId} />
 
@@ -194,6 +287,15 @@ export function AddBookDialog({
                   className="focus-visible:focus-ring w-full rounded-md border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm text-paper-900 placeholder:text-paper-400"
                 />
               </div>
+              {debouncedQuery.trim() && <button
+                type="button"
+                onClick={() => setScanning((on) => !on)}
+                aria-pressed={scanning}
+                className="focus-visible:focus-ring flex items-center justify-center gap-2 rounded-md border border-paper-300 bg-paper-50 px-3 py-2 text-xs font-medium text-paper-800"
+              >
+                <ScanBarcode className="h-4 w-4" />
+                Scan barcode
+              </button>}
               <select
                 value={selectedLang}
                 onChange={(e) => setSelectedLang(e.target.value)}
@@ -208,31 +310,94 @@ export function AddBookDialog({
               </select>
             </div>
 
-            <div className="max-h-96 overflow-y-auto">
-              {search.isFetching && (
-                <div className="flex justify-center py-6">
-                  <Spinner />
-                </div>
-              )}
-              {!search.isFetching && debouncedQuery && search.data?.length === 0 && (
-                <p className="py-6 text-center text-sm text-paper-700">No matches found. Try selecting another language or adding manually.</p>
-              )}
-              <ul className="flex flex-col gap-2.5">
-                {search.data?.map((candidate) => (
-                  <li key={`${candidate.externalSource}-${candidate.externalId}`}>
-                    <CandidateRow candidate={candidate} disabled={createWork.isPending} onSelect={setSelectedCandidate} />
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {scanning && (
+              <BarcodeScanner
+                onFound={(isbn) => {
+                  setQuery(isbn);
+                  setScanning(false);
+                }}
+                onClose={() => setScanning(false)}
+              />
+            )}
 
-            <button
-              type="button"
-              onClick={() => setShowManual(true)}
-              className="focus-visible:focus-ring self-start text-xs font-medium text-moss-700 hover:underline"
-            >
-              Can&rsquo;t find your book? Add custom book manually
-            </button>
+            {summary && (
+              <p role="status" className="rounded-md bg-moss-100 px-3 py-2 text-sm text-moss-800">
+                {summary}
+              </p>
+            )}
+
+            {!debouncedQuery.trim() ? (
+              <div className="flex flex-col gap-3">
+                <Button onClick={() => setScanning((on) => !on)} aria-pressed={scanning}>
+                  <ScanBarcode className="h-4 w-4" aria-hidden="true" /> Scan barcode
+                </Button>
+                <h3 className="text-xs font-semibold text-paper-600">Other ways</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowManual(true)}
+                  className="focus-visible:focus-ring flex items-center gap-3 rounded-lg border border-paper-200 p-3 text-left hover:border-moss-400"
+                >
+                  <PenLine className="h-5 w-5 shrink-0 text-moss-700" aria-hidden="true" />
+                  <span>
+                    <span className="block text-sm font-medium text-paper-900">Add it yourself</span>
+                    <span className="block text-xs text-paper-600">Can&rsquo;t find your book? Add custom book manually</span>
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="max-h-96 overflow-y-auto">
+                  {search.isFetching && (
+                    <div className="flex justify-center py-6">
+                      <Spinner />
+                    </div>
+                  )}
+                  {!search.isFetching && search.isError && (
+                    <p className="py-6 text-center text-sm text-paper-700">{errorMessage(search.error, 'The book catalogues are not answering.')}</p>
+                  )}
+                  {!search.isFetching && search.data?.length === 0 && (
+                    <p className="py-6 text-center text-sm text-paper-700">No matches found. Try selecting another language or adding manually.</p>
+                  )}
+                  <ul className="flex flex-col gap-2.5">
+                    {search.data?.map((candidate) => (
+                      <li key={keyOf(candidate)} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${candidate.title}`}
+                          checked={ticked.some((c) => keyOf(c) === keyOf(candidate))}
+                          disabled={addingMany}
+                          onChange={(e) =>
+                            setTicked((current) =>
+                              e.target.checked ? [...current, candidate] : current.filter((c) => keyOf(c) !== keyOf(candidate)),
+                            )
+                          }
+                          className="h-5 w-5 shrink-0"
+                        />
+                        <CandidateRow candidate={candidate} disabled={createWork.isPending} onSelect={setSelectedCandidate} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowManual(true)}
+                  className="focus-visible:focus-ring self-start text-xs font-medium text-moss-700 hover:underline"
+                >
+                  Can&rsquo;t find your book? Add custom book manually
+                </button>
+              </>
+            )}
+
+            {ticked.length > 0 && (
+              <div className="flex flex-col gap-3 border-t border-paper-200 pt-3">
+                <AddAsChooser value={addAs} onChange={setAddAs} />
+                <ShelfPicker value={shelfId} onChange={setShelfId} />
+                <Button onClick={addTicked} isLoading={addingMany}>
+                  Add {ticked.length} {ticked.length === 1 ? 'book' : 'books'}
+                </Button>
+              </div>
+            )}
           </>
         ) : (
           <div className="flex flex-col gap-3">
@@ -249,10 +414,12 @@ export function AddBookDialog({
               onChange={(e) => setManualAuthor(e.target.value)}
               placeholder="e.g. Satoshi Yagisawa"
             />
-            <div className="flex gap-4">
-              <CoverPhotoUpload label="Cover photo (optional)" url={manualCoverUrl} onChange={setManualCoverUrl} />
-              <CoverPhotoUpload label="Spine photo (optional)" url={manualSpineUrl} onChange={setManualSpineUrl} />
-            </div>
+            <BookPhotos
+              title={manualTitle.trim() || 'Your book'}
+              author={manualAuthor.trim() || undefined}
+              urls={{ cover: manualCoverUrl, spine: manualSpineUrl, back: manualBackUrl }}
+              onChange={(slot, url) => ({ cover: setManualCoverUrl, spine: setManualSpineUrl, back: setManualBackUrl })[slot](url)}
+            />
             <p className="-mt-2 text-xs text-paper-600">
               No photos? Bunko generates a spine for your shelf once the book is added.
             </p>
@@ -288,14 +455,8 @@ export function AddBookDialog({
                 placeholder="e.g. 1999"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                label="Parts (optional)"
-                type="number"
-                value={manualPartsCount}
-                onChange={(e) => setManualPartsCount(e.target.value)}
-                placeholder="e.g. 2"
-              />
+            <VolumeChooser count={volumeCount} onCount={setVolumeCount} skipped={skippedVolumes} onSkipped={setSkippedVolumes} />
+            <div>
               <Input
                 label="Chapters (optional)"
                 type="number"
@@ -328,6 +489,49 @@ export function AddBookDialog({
         )}
       </div>
     </Modal>
+  );
+}
+
+/** For a work printed in volumes: how many there are, and which the reader has. */
+function VolumeChooser({
+  count,
+  onCount,
+  skipped,
+  onSkipped,
+}: {
+  count: string;
+  onCount: (value: string) => void;
+  skipped: number[];
+  onSkipped: (value: number[]) => void;
+}) {
+  const total = Math.min(parseInt(count, 10) || 1, MAX_VOLUMES);
+  return (
+    <div className="flex flex-col gap-2">
+      <Input
+        label="Number of volumes (leave empty for a single book)"
+        type="number"
+        min={1}
+        max={MAX_VOLUMES}
+        value={count}
+        onChange={(e) => onCount(e.target.value && String(Math.min(Number(e.target.value), MAX_VOLUMES)))}
+        placeholder="e.g. 2"
+      />
+      {total > 1 && (
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="mb-1 text-xs font-medium text-paper-700">Which volumes do you have?</legend>
+          {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+            <label key={n} className="flex items-center gap-1.5 rounded-full border border-paper-300 px-3 py-1.5 text-sm text-paper-800">
+              <input
+                type="checkbox"
+                checked={!skipped.includes(n)}
+                onChange={(e) => onSkipped(e.target.checked ? skipped.filter((s) => s !== n) : [...skipped, n])}
+              />
+              Volume {n}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </div>
   );
 }
 

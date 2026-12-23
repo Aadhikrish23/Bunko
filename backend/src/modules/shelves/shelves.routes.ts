@@ -15,6 +15,13 @@ export const shelvesRouter = Router();
 
 shelvesRouter.get('/', authMiddleware, controller.listShelvesHandler);
 shelvesRouter.post('/', authMiddleware, validate(createShelfSchema), controller.createShelfHandler);
+shelvesRouter.patch(
+  '/:shelfId',
+  authMiddleware,
+  validate(shelfIdParamsSchema, 'params'),
+  validate(createShelfSchema),
+  controller.renameShelfHandler,
+);
 shelvesRouter.delete(
   '/:shelfId',
   authMiddleware,

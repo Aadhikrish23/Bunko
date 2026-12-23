@@ -81,6 +81,11 @@ components:
 
 **Creative North Star: "Analog Library Realism"**
 
+**Themes (T-135).** Dark is the default; the reader can pick light or follow the device. The token
+names below are the same in both (`paper-50` is always the page, `paper-900` the text, `moss-600` the
+accent) and `frontend/src/index.css` holds both sets of values. The hex values listed here are the
+light set. Text printed on book art and wood uses `cream`, which does not change with the theme.
+
 Bunko's interface is almost entirely a quiet, paper-toned room: flat surfaces, thin borders, restrained shadows, warm neutral tones standing in for stark white and gray (SRS §29.1 — calm, book-centric, not a tech-startup dashboard). Against that calm backdrop sits one deliberately different register — anything that represents an actual physical book (a spine on the Shelves bookcase, the 3D page-turn in the reader, the wood shelf itself) is rendered with real material conviction: spine hinge creases, gold foil bands, grain-textured wood, contact shadows, hover-lift. The split is the point. App chrome earns its calm by staying out of the way; book objects earn their realism because the book *is* the product. Nothing else in the system should borrow the bookcase's weight, and the bookcase should never flatten down to match the chrome around it.
 
 This is explicitly not a gamified tracker (SRS §2.3, §6: "delightful rather than overly gamified") and explicitly not a generic SaaS dashboard — no glassy panels, gradient-mesh backgrounds, neon accent glows, or badge/streak/leaderboard furniture. Icons stay thin-line (Lucide, ~1.5–1.75 stroke), never filled or duotone, keeping the whole surface feeling drawn rather than branded.

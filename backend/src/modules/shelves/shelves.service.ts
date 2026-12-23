@@ -28,6 +28,20 @@ export async function createShelf(userId: string, input: CreateShelfInput): Prom
   return { id: shelf.id, name: shelf.name };
 }
 
+export async function renameShelf(userId: string, shelfId: string, input: CreateShelfInput): Promise<ShelfDto> {
+  await requireOwnShelf(userId, shelfId);
+  const name = input.name.trim();
+  if (!name) throw new AppError('VALIDATION_ERROR', 'Give the shelf a name.');
+  const taken = await prisma.shelf.findFirst({
+    where: { userId, id: { not: shelfId }, name: { equals: name, mode: 'insensitive' } },
+  });
+  if (taken) {
+    throw new AppError('CONFLICT', `You already have a shelf called "${taken.name}".`);
+  }
+  const shelf = await prisma.shelf.update({ where: { id: shelfId }, data: { name } });
+  return { id: shelf.id, name: shelf.name };
+}
+
 async function requireOwnShelf(userId: string, shelfId: string) {
   const shelf = await prisma.shelf.findFirst({ where: { id: shelfId, userId } });
   if (!shelf) {

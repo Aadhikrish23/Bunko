@@ -1,27 +1,34 @@
-import { Plus, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Modal } from '../../components/ui/Modal';
+import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useNavigate, useOutletContext, useSearchParams, useLocation } from 'react-router-dom';
 import type { AppShellContext } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PageSpinner } from '../../components/ui/Spinner';
-import { useAssignWorkToShelf, useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useShelves } from '../../lib/api/shelves';
-import { useWorks } from '../../lib/api/works';
+import { useAssignWorkToShelf, useCreateShelf, useDeleteShelf, useRemoveWorkFromShelf, useRenameShelf, useShelves } from '../../lib/api/shelves';
+import { useAllWorks } from '../../lib/api/works';
 import type { MetadataCandidate, ReadingStatus, Work } from '../../lib/api/types';
 import { NetworkError } from '../../lib/api/client';
 import { errorMessage } from '../../lib/error-message';
+import { useMediaQuery } from '../../lib/use-media-query';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 import { SORT_DIRECTION_LABELS, SORT_OPTIONS, type SortOption } from './shelf-sort';
 import { NewShelfRow } from './NewShelfRow';
+import { EmptyRack } from './EmptyRack';
+import { bookcaseLayout, RACK_GAP } from './bookcase-layout';
 import { filterShelfWorks } from './shelf-filter';
-import { LibrarySearchBox } from './LibrarySearchBox';
+import type { ShelvesIntent } from '../../components/layout/GlobalSearch';
 import { ShelfSection, type ShelfDrag, type SortSignal } from './ShelfSection';
 
 import { AddBookDialog } from '../library/AddBookDialog';
 import { AddedBookToast } from '../library/AddedBookToast';
 import { AddEditionDialog } from '../library/AddEditionDialog';
 import { BookQuickActionModal } from '../library/BookQuickActionModal';
+
+// A phone, upright or on its side: shelves run down one page instead of standing side by side in pages.
+const PHONE_SCREEN = '(max-width: 767px), (pointer: coarse) and (max-height: 500px)';
 
 const STATUS_FILTERS: { status: ReadingStatus; label: string }[] = [
   { status: 'READING', label: 'Currently Reading' },
@@ -33,16 +40,18 @@ const STATUS_FILTERS: { status: ReadingStatus; label: string }[] = [
 export function ShelvesPage() {
   const { openAssistant } = useOutletContext<AppShellContext>();
   const navigate = useNavigate();
-  const works = useWorks({ pageSize: 100 });
+  const works = useAllWorks();
   const shelves = useShelves();
   const createShelf = useCreateShelf();
   const deleteShelf = useDeleteShelf();
+  const renameShelf = useRenameShelf();
   const removeFromShelf = useRemoveWorkFromShelf();
   const assignToShelf = useAssignWorkToShelf();
 
   // Every shelf renders as its own row, always (T-116) — this is now a cross-cutting filter
   // applied to every row simultaneously, not a choice of which row to view.
   const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
+  const [arranging, setArranging] = useState(false);
   // Adding a book to the library itself (Phase 13, T-110 — absorbed from the old Library page).
   // ?add=<title author> opens it prefilled, from AI recommendations; the search box opens it on
   // a picked book or the custom-book form.
@@ -59,9 +68,18 @@ export function ShelvesPage() {
     setAddStart({ candidate: null, manual: false });
     if (addQuery) setSearchParams({}, { replace: true });
   }
+  // What the top bar's search asked for, taken once and then dropped from the history entry.
+  const location = useLocation();
+  useEffect(() => {
+    const intent = location.state as ShelvesIntent | null;
+    if (!intent?.openWork && !intent?.add) return;
+    if (intent.openWork) setQuickActionWorkId(intent.openWork);
+    if (intent.add) openAddBook(intent.add);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location, navigate]);
   // A book being dragged between rows, and the "moved" line (with Undo) once it lands.
   const [drag, setDrag] = useState<ShelfDrag | null>(null);
-  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
+  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; volumeIds?: string[]; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
   useEffect(() => {
     if (!moved) return;
     const handle = setTimeout(() => setMoved(null), 8000);
@@ -70,9 +88,9 @@ export function ShelvesPage() {
   // The reader's choice of covers or spines is remembered on this device.
   const [viewMode, setViewModeState] = useState<'cover' | 'spine'>(() => {
     try {
-      return localStorage.getItem('bunko:shelves-view') === 'spine' ? 'spine' : 'cover';
+      return localStorage.getItem('bunko:shelves-view') === 'cover' ? 'cover' : 'spine';
     } catch {
-      return 'cover';
+      return 'spine';
     }
   });
   function setViewMode(mode: 'cover' | 'spine') {
@@ -113,11 +131,14 @@ export function ShelvesPage() {
     if (from.fromShelfId === toShelfId) return true;
     setError(null);
     try {
-      if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId: from.workId, confirmMove: true });
-      else if (from.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: from.fromShelfId, workId: from.workId });
+      // A set of volumes moves as one, so Undo brings all of it back.
+      for (const workId of new Set([from.workId, ...(from.volumeIds ?? [])])) {
+        if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId, confirmMove: true });
+        else if (from.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: from.fromShelfId, workId });
+      }
       const title = (works.data?.items ?? []).find((w) => w.id === from.workId)?.title ?? 'The book';
       const toName = toShelfId ? (shelves.data ?? []).find((s) => s.id === toShelfId)?.name ?? 'the shelf' : 'Unshelved';
-      setMoved({ title, to: toName, undo: { workId: from.workId, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
+      setMoved({ title, to: toName, undo: { workId: from.workId, volumeIds: from.volumeIds, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
       return true;
     } catch (err) {
       setError(errorMessage(err, 'Could not move this book.'));
@@ -125,28 +146,40 @@ export function ShelvesPage() {
     }
   }
 
-  // One shared measurement of the page's own width (T-116), reused by every shelf row's rack-
-  // chunking — one ResizeObserver for the whole page, not one per shelf cabinet.
+  // The bookcase is measured once for the whole page: its width sets the columns, and the room
+  // below it sets how many rows of shelves make a page.
   const [cabinetEl, setCabinetEl] = useState<HTMLDivElement | null>(null);
-  const [cabinetWidth, setCabinetWidth] = useState(0);
-  useEffect(() => {
+  const [room, setRoom] = useState({ width: 0, height: 0 });
+  // Measured before the first paint, or the case would show one column and then jump under the pointer.
+  useLayoutEffect(() => {
     if (!cabinetEl || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) setCabinetWidth(entry.contentRect.width);
-    });
+    const measure = () => {
+      // What is kept for the bookcase's top and plinth, the page arrows and the page's own padding.
+      const reserve = window.innerWidth < 768 ? 150 : 130;
+      setRoom({
+        width: cabinetEl.clientWidth,
+        height: window.innerHeight - (cabinetEl.getBoundingClientRect().top + window.scrollY) - reserve,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(cabinetEl);
-    return () => observer.disconnect();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, [cabinetEl]);
-  // BookSpine's cover width steps up at the `sm` breakpoint (88px -> 96px).
-  const [isWideViewport, setIsWideViewport] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 640 : true));
-  useEffect(() => {
-    function onResize() {
-      setIsWideViewport(window.innerWidth >= 640);
-    }
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const flows = useMediaQuery(PHONE_SCREEN);
+  const [page, setPage] = useState(0);
+  // A shelf just made, to turn the bookcase to once it has arrived.
+  const [showShelf, setShowShelf] = useState<string | null>(null);
+  // How many racks each shelf fills; each one says so as it lays its books out.
+  const [rackCounts, setRackCounts] = useState<Record<string, number>>({});
+  const onRacks = useCallback(
+    (key: string, count: number) => setRackCounts((counts) => (counts[key] === count ? counts : { ...counts, [key]: count })),
+    [],
+  );
 
   // The new shelf appears as its own new rack at the bottom of the bookcase (T-117), not a form
   // at the top of the page — on success it just becomes a normal row once the shelves list
@@ -156,11 +189,8 @@ export function ShelvesPage() {
     try {
       const created = await createShelf.mutateAsync(name);
       setIsCreating(false);
-      // Shelves are listed alphabetically, so the new one can land well away from the "New Shelf"
-      // button the reader just used — bring it into view once its row has mounted (R11-11).
-      setTimeout(() => {
-        document.getElementById(`shelf-${created.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 300);
+      // Shelves are listed alphabetically, so the new one can land on another page (R11-11).
+      setShowShelf(created.id);
     } catch (err) {
       setCreateError(errorMessage(err, 'Could not create this shelf.'));
     }
@@ -243,6 +273,46 @@ export function ShelvesPage() {
 
   const openBook = (workId: string) => setQuickActionWorkId(workId);
 
+  // One rack per shelf, side by side: every shelf's racks in turn, then Unshelved.
+  const { columns, maxBoards, levelWidth } = bookcaseLayout(room.width, room.height, flows);
+  const minBoards = flows ? 1 : 2;
+  const keys = [...(shelves.data ?? []).map((s) => `shelf:${s.id}`), 'unshelved'];
+  const firstRack = new Map<string, number>();
+  let taken = 0;
+  for (const key of keys) {
+    firstRack.set(key, taken);
+    taken += rackCounts[key] ?? 0;
+  }
+  const pages = flows ? 1 : Math.max(1, Math.ceil((taken + (isCreating ? 1 : 0)) / columns));
+  const current = Math.min(page, pages - 1);
+  const windowOf = (key: string) => {
+    const from = flows ? 0 : current * columns - (firstRack.get(key) ?? 0);
+    return { from, to: flows ? Infinity : from + columns, levelWidth, maxBoards, minBoards, onRacks };
+  };
+  const onThisPage = Math.max(0, Math.min(columns, taken - current * columns));
+  const formOnPage = isCreating && current === pages - 1;
+  // New Shelf is an empty rack after the last one. With no room there it sits beside the page
+  // arrows, and only its name form takes a rack.
+  const newShelfInCase = !isCreating && current === pages - 1 && (flows || onThisPage < columns);
+  if (!flows && showShelf && rackCounts[`shelf:${showShelf}`]) {
+    setShowShelf(null);
+    setPage(Math.floor(firstRack.get(`shelf:${showShelf}`)! / columns));
+  }
+  function startShelf() {
+    setIsCreating(true);
+    // The form stands after the last rack.
+    setPage(flows ? 0 : Math.floor(taken / columns));
+  }
+  const turn = (step: number) => setPage(Math.min(pages - 1, Math.max(0, current + step)));
+
+  // With no pages to turn, a new shelf is scrolled to instead.
+  const shelfArrived = showShelf !== null && Boolean(rackCounts[`shelf:${showShelf}`]);
+  useEffect(() => {
+    if (!flows || !shelfArrived) return;
+    document.getElementById(`shelf-${showShelf}`)?.scrollIntoView({ block: 'center' });
+    setShowShelf(null);
+  }, [flows, shelfArrived, showShelf]);
+
   if (works.isLoading || shelves.isLoading) return <PageSpinner />;
   if (works.isError && works.error instanceof NetworkError) {
     return (
@@ -260,10 +330,27 @@ export function ShelvesPage() {
     return <ErrorBanner message={errorMessage(works.error ?? shelves.error, 'Could not load your shelves.')} />;
   }
 
+  // One dialog, at the same place in the tree whether the library is empty or not: otherwise the first
+  // book added would swap it for a fresh one, losing whatever else was being added.
+  const addDialog = isAddBookOpen && (
+    <AddBookDialog
+      initialQuery={addQuery || addStart.query || ''}
+      initialCandidate={addStart.candidate}
+      startManual={addStart.manual}
+      initialManualTitle={addStart.title}
+      onClose={closeAddBook}
+      onAdded={(workId, title) => {
+        closeAddBook();
+        setAddedBook({ workId, title });
+      }}
+    />
+  );
+
   // A reader with no books at all gets the first-run welcome, in place of
   // the bookcase chrome entirely (absorbed from the old Library page).
   if (allItems.length === 0) {
     return (
+      <>
       <div className="flex flex-col gap-6">
         <section className="max-w-2xl py-6" aria-labelledby="welcome-heading">
           <h1 id="welcome-heading" className="font-display text-2xl text-paper-900">
@@ -309,16 +396,6 @@ export function ShelvesPage() {
           </ol>
         </section>
 
-        {isAddBookOpen && (
-          <AddBookDialog
-            initialQuery={addQuery}
-            onClose={closeAddBook}
-            onAdded={(workId, title) => {
-              closeAddBook();
-              setAddedBook({ workId, title });
-            }}
-          />
-        )}
         {quickActionWorkId && <BookQuickActionModal workId={quickActionWorkId} onClose={() => setQuickActionWorkId(null)} />}
         {addedBook && (
           <AddedBookToast
@@ -338,98 +415,13 @@ export function ShelvesPage() {
           <AddEditionDialog workId={addingCopyTo} onClose={() => setAddingCopyTo(null)} onAdded={() => setAddingCopyTo(null)} />
         )}
       </div>
+      {addDialog}
+      </>
     );
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      {/* Page Title */}
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
-          <p className="mt-1 text-sm text-paper-600">Your personal bookcase, arranged however you like.</p>
-        </div>
-
-        <LibrarySearchBox
-          works={allItems}
-          onOpenWork={openBook}
-          onPickCandidate={(candidate, query) => openAddBook({ candidate, manual: false, query })}
-          onAddManually={(title) => openAddBook({ candidate: null, manual: true, title })}
-        />
-      </div>
-
-      {/* Status filter — cross-cutting across every shelf row below, not a view to switch to (T-116) */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="font-serif text-xs italic tracking-wider text-paper-600">Your shelves</span>
-          {!isCreating && (
-            <button
-              type="button"
-              onClick={() => setIsCreating(true)}
-              className="focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-xs text-paper-700 hover:bg-paper-200/60 hover:text-paper-900 transition-colors"
-            >
-              <Plus className="h-3.5 w-3.5 text-wood-600" />
-              <span>New Shelf</span>
-            </button>
-          )}
-        </div>
-
-        <div
-          className="scrollbar-paper flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5"
-          style={{ maskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)' }}
-        >
-          {statusButtons.map((tab) => {
-            const isActive = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                aria-pressed={isActive}
-                aria-label={`${tab.label}, ${tab.count} ${tab.count === 1 ? 'book' : 'books'}`}
-                className={`group focus-visible:focus-ring relative flex flex-shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs transition-all duration-150 ${
-                  isActive
-                    ? 'bg-[#382315] text-wood-200 shadow-md ring-1 ring-wood-400/50'
-                    : 'bg-paper-100/90 text-paper-700 hover:bg-paper-200/90 hover:text-paper-900 border border-paper-300/70'
-                }`}
-              >
-                {isActive && <span className="h-1.5 w-1.5 rounded-full bg-wood-200 shadow-[0_0_6px_rgba(201,168,119,0.9)]" />}
-                <span className="font-display font-medium tracking-wide">{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-sans ${
-                    isActive ? 'bg-wood-900/80 text-wood-200' : 'bg-paper-200 text-paper-600'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {error && <ErrorBanner message={error} />}
-      {moved && (
-        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-moss-300 bg-moss-50 px-3 py-2 text-sm text-moss-900">
-          <span>
-            Moved <span className="font-medium">{moved.title}</span> to {moved.to}.
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              const undo = moved.undo;
-              setMoved(null);
-              void moveWork({ workId: undo.workId, fromShelfId: undo.fromShelfId }, undo.toShelfId).then(() => setMoved(null));
-            }}
-            className="focus-visible:focus-ring rounded font-medium underline underline-offset-4"
-          >
-            Undo
-          </button>
-        </p>
-      )}
-
-      {/* Page-level controls (T-116): apply to every shelf row below at once, rather than one shelf at a time */}
-      <div className="flex flex-wrap items-center justify-end gap-3">
+  const viewControls = (
+    <>
         <select
           aria-label="Sort every shelf by"
           value={activeSort ?? ''}
@@ -467,7 +459,7 @@ export function ShelvesPage() {
             onClick={() => setViewMode('cover')}
             aria-pressed={viewMode === 'cover'}
             className={`rounded-md px-2.5 py-1 transition-colors ${
-              viewMode === 'cover' ? 'bg-wood-700 text-paper-50 shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
+              viewMode === 'cover' ? 'bg-wood-700 text-cream shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
             }`}
           >
             Covers
@@ -477,14 +469,14 @@ export function ShelvesPage() {
             onClick={() => setViewMode('spine')}
             aria-pressed={viewMode === 'spine'}
             className={`rounded-md px-2.5 py-1 transition-colors ${
-              viewMode === 'spine' ? 'bg-wood-700 text-paper-50 shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
+              viewMode === 'spine' ? 'bg-wood-700 text-cream shadow-sm font-semibold' : 'text-paper-700 hover:bg-paper-200/70'
             }`}
           >
             Spines
           </button>
         </div>
 
-        <div className="relative w-48 sm:w-56">
+        <div className="relative w-full md:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-paper-400" />
           <input
             value={query}
@@ -493,13 +485,90 @@ export function ShelvesPage() {
             className="focus-visible:focus-ring w-full rounded-md border border-paper-300 bg-paper-50 py-1.5 pl-8 pr-2.5 text-xs text-paper-800 placeholder:text-paper-400"
           />
         </div>
+    </>
+  );
+
+  return (
+    <>
+    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
+        {/* Status filter: cuts across every shelf, not a view to switch to (T-116) */}
+        <div className="scrollbar-paper order-last flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto py-1 md:order-none md:w-auto md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
+          {statusButtons.map((tab) => {
+            const isActive = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                aria-pressed={isActive}
+                aria-label={`${tab.label}, ${tab.count} ${tab.count === 1 ? 'book' : 'books'}`}
+                className={`group focus-visible:focus-ring relative flex flex-shrink-0 items-center justify-center gap-2 rounded-lg px-2 py-2.5 text-xs md:px-3.5 md:py-2 transition-all duration-150 ${
+                  isActive
+                    ? 'bg-[#382315] text-wood-200 shadow-md ring-1 ring-wood-400/50'
+                    : 'bg-paper-100/90 text-paper-700 hover:bg-paper-200/90 hover:text-paper-900 border border-paper-300/70'
+                }`}
+              >
+                {isActive && <span className="h-1.5 w-1.5 rounded-full bg-wood-200 shadow-[0_0_6px_rgba(201,168,119,0.9)]" />}
+                <span className="font-display font-medium tracking-wide">{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-sans ${
+                    isActive ? 'bg-wood-900/80 text-wood-200' : 'bg-paper-200 text-paper-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => setArranging(true)}
+          aria-label="View and arrange"
+          className="focus-visible:focus-ring ml-auto flex h-11 w-11 items-center justify-center rounded-full border border-paper-300 text-paper-800 md:hidden"
+        >
+          <SlidersHorizontal aria-hidden="true" className="h-5 w-5" />
+        </button>
+        <div className="min-w-0 grow max-md:hidden">
+          <div className="flex flex-wrap items-center gap-2 xl:justify-end">{viewControls}</div>
+        </div>
       </div>
+      {arranging && (
+        <Modal title="View and arrange" onClose={() => setArranging(false)}>
+          <div className="flex flex-col items-start gap-3">{viewControls}</div>
+        </Modal>
+      )}
+
+      {error && <ErrorBanner message={error} />}
+      {moved && (
+        <p role="status" className="fixed inset-x-0 bottom-20 z-30 mx-auto flex w-fit max-w-[90vw] flex-wrap items-center gap-x-3 gap-y-1 shadow-lg md:bottom-6 rounded-lg border border-moss-300 bg-moss-50 px-3 py-2 text-sm text-moss-900">
+          <span>
+            Moved <span className="font-medium">{moved.title}</span> to {moved.to}.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const undo = moved.undo;
+              setMoved(null);
+              void moveWork(undo, undo.toShelfId).then(() => setMoved(null));
+            }}
+            className="focus-visible:focus-ring rounded font-medium underline underline-offset-4"
+          >
+            Undo
+          </button>
+        </p>
+      )}
 
       {/* Every shelf, always, stacked as rows of one single bookcase (T-116) */}
       <div ref={setCabinetEl}>
-      <div className="bg-wood-frame flex flex-col gap-5 rounded-xl border border-wood-900/40 p-4 shadow-card">
+      <div
+        className="grid items-end"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: RACK_GAP, rowGap: flows ? RACK_GAP : 0 }}
+      >
         {!anyRowVisible && (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-8 text-center">
+          <div className="col-span-full flex flex-col items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-8 text-center">
             <p className="font-display text-lg text-paper-900">No books match</p>
             <p className="text-sm text-paper-700">
               {query.trim() ? `Nothing on your shelves matches “${query.trim()}”` : 'Nothing on your shelves has that status'}
@@ -519,8 +588,7 @@ export function ShelvesPage() {
             statusFilter={statusFilter}
             query={query}
             viewMode={viewMode}
-            isWideViewport={isWideViewport}
-            cabinetWidth={cabinetWidth}
+            {...windowOf(`shelf:${shelf.id}`)}
             sortSignal={sortSignal}
             initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}
             drag={drag}
@@ -528,8 +596,11 @@ export function ShelvesPage() {
             onDragEndWork={() => setDrag(null)}
             onMoveWork={moveWork}
             onOpen={openBook}
-            onRemove={(workId) => void moveWork({ workId, fromShelfId: shelf.id }, null)}
+            onRemove={(workId, volumeIds) => void moveWork({ workId, volumeIds, fromShelfId: shelf.id }, null)}
             onDeleteShelf={() => setDeleteShelfTarget({ id: shelf.id, name: shelf.name })}
+            onRenameShelf={(name) => renameShelf.mutateAsync({ shelfId: shelf.id, name })}
+            // Dragging does not work by finger; a tap on a book offers the shelves.
+            emptyMessage={flows ? 'No books yet. Tap a book, then choose this shelf.' : undefined}
           />
         ))}
 
@@ -542,8 +613,7 @@ export function ShelvesPage() {
           statusFilter={statusFilter}
           query={query}
           viewMode={viewMode}
-          isWideViewport={isWideViewport}
-          cabinetWidth={cabinetWidth}
+          {...windowOf('unshelved')}
           sortSignal={sortSignal}
           initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}
           drag={drag}
@@ -551,10 +621,10 @@ export function ShelvesPage() {
           onDragEndWork={() => setDrag(null)}
           onMoveWork={moveWork}
           onOpen={openBook}
-          emptyMessage="Books you add without a shelf wait here. Drag one onto a shelf to put it away."
+          emptyMessage={`Books you add without a shelf wait here. ${flows ? 'Tap one to choose its shelf.' : 'Drag one onto a shelf to put it away.'}`}
         />
 
-        {isCreating && (
+        {formOnPage && (
           <NewShelfRow
             isCreating={createShelf.isPending}
             error={createError}
@@ -565,21 +635,52 @@ export function ShelvesPage() {
             }}
           />
         )}
+        {anyRowVisible && newShelfInCase && (
+          <EmptyRack boards={Math.min(minBoards, maxBoards)}>
+            <button
+              type="button"
+              onClick={startShelf}
+              className="focus-visible:focus-ring group flex items-center gap-2 rounded-full border border-dashed border-cream/40 px-4 py-2 font-display text-sm italic text-cream/80 hover:border-cream hover:text-cream"
+            >
+              <Plus aria-hidden="true" className="h-4 w-4 transition-transform motion-safe:group-hover:rotate-90" />
+              New Shelf
+            </button>
+          </EmptyRack>
+        )}
       </div>
       </div>
 
-      {isAddBookOpen && (
-        <AddBookDialog
-          initialQuery={addQuery || addStart.query || ''}
-          initialCandidate={addStart.candidate}
-          startManual={addStart.manual}
-          initialManualTitle={addStart.title}
-          onClose={closeAddBook}
-          onAdded={(workId, title) => {
-            closeAddBook();
-            setAddedBook({ workId, title });
-          }}
-        />
+      {!flows && (pages > 1 || (!newShelfInCase && !isCreating)) && (
+        <nav aria-label="Bookcase pages" className="flex items-center justify-start gap-2 whitespace-nowrap sm:justify-center sm:gap-4 text-sm text-paper-700">
+          {([-1, 1] as const).map((step) => (
+            <button
+              key={step}
+              type="button"
+              aria-label={step < 0 ? 'Previous shelves' : 'Next shelves'}
+              disabled={step < 0 ? current === 0 : current === pages - 1}
+              onClick={() => turn(step)}
+              // Holding a dragged book over an arrow turns the page, so it can be moved there.
+              onDragEnter={() => drag && turn(step)}
+              onDragOver={(e) => e.preventDefault()}
+              className={`focus-visible:focus-ring flex h-9 w-14 items-center justify-center rounded-full border border-paper-300 hover:bg-paper-200 disabled:opacity-35 ${step < 0 ? 'order-1' : 'order-3'}`}
+            >
+              {step < 0 ? <ChevronLeft aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" />}
+            </button>
+          ))}
+          <span className="order-2" aria-live="polite">
+            Page {current + 1} of {pages}
+          </span>
+          {!newShelfInCase && !isCreating && (
+            <button
+              type="button"
+              onClick={startShelf}
+              aria-label="New Shelf"
+              className="focus-visible:focus-ring order-4 flex h-9 items-center gap-1.5 rounded-full border border-paper-300 px-3 sm:ml-4 sm:px-4 hover:bg-paper-200"
+            >
+              <Plus aria-hidden="true" className="h-4 w-4" /> <span className="hidden sm:inline">New Shelf</span>
+            </button>
+          )}
+        </nav>
       )}
 
       {quickActionWorkId && (
@@ -618,5 +719,7 @@ export function ShelvesPage() {
         />
       )}
     </div>
+    {addDialog}
+    </>
   );
 }

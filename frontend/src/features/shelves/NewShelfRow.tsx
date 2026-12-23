@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { ShelfRow } from './ShelfRow';
 
 // A new, mostly-empty rack at the bottom of the one bookcase (T-117) — "New Shelf" appends one of
 // these rather than opening a form at the top of the page. The name goes directly into an edit
@@ -32,12 +31,13 @@ export function NewShelfRow({
   const visibleError = error && name.trim() === submittedName ? error : null;
 
   return (
-    <section aria-label="New shelf" className="flex flex-col gap-3">
+    <section aria-label="New shelf" className="bookcase bg-wood-frame flex min-w-0 flex-col">
+      <div className="h-[30px]" />
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-3 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        className="bg-shelf-back flex h-[164px] flex-col justify-center gap-2 px-4"
       >
-        <div className="flex w-full flex-col gap-1.5 sm:max-w-xs">
+        <div className="flex w-full flex-col gap-1.5">
           <input
             autoFocus
             value={name}
@@ -46,7 +46,7 @@ export function NewShelfRow({
             aria-label="New shelf name"
             aria-invalid={visibleError ? true : undefined}
             disabled={isCreating}
-            className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-paper-50 placeholder:text-wood-200/80 placeholder:not-italic"
+            className="focus-visible:focus-ring w-full rounded-md border border-wood-900/60 bg-[#25180f] px-3 py-1.5 font-display text-sm italic text-cream placeholder:text-wood-200/80 placeholder:not-italic"
           />
           {visibleError && (
             <p role="alert" className="text-xs font-medium text-ember-400">
@@ -66,14 +66,14 @@ export function NewShelfRow({
           <button
             type="submit"
             disabled={isCreating || !name.trim()}
-            className="focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md border border-wood-400/60 px-2.5 py-1 text-xs font-medium text-paper-100 hover:bg-white/10 disabled:opacity-50"
+            className="focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md border border-wood-400/60 px-2.5 py-1 text-xs font-medium text-cream-dim hover:bg-white/10 disabled:opacity-50"
           >
             {isCreating ? 'Creating…' : 'Create'}
           </button>
         </div>
       </form>
 
-      <ShelfRow works={[]} onMoveBook={() => undefined} orderedWorkIds={[]} onOpen={() => undefined} />
+      <div className="bg-wood-plank relative z-[1] h-[26px] w-full shadow-plank" />
     </section>
   );
 }

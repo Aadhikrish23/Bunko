@@ -22,6 +22,11 @@ test.describe('GET /metadata/search (T-013a)', () => {
 
   test('searching a universe returns constituent works (e.g. grishaverse)', async ({ authedRequest }) => {
     const response = await authedRequest.get('/api/v1/metadata/search?q=grishaverse');
+    // These ask the live catalogues: when none answers, the API says so (T-013a, a retryable error).
+    if (response.status() === 503) {
+      expect((await response.json()).error.code).toBe('CATALOGUE_UNAVAILABLE');
+      return;
+    }
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(Array.isArray(body.data)).toBe(true);
@@ -33,6 +38,11 @@ test.describe('GET /metadata/search (T-013a)', () => {
 
   test('supports non-Latin and multi-language queries (e.g. Tamil)', async ({ authedRequest }) => {
     const response = await authedRequest.get('/api/v1/metadata/search?q=' + encodeURIComponent('பொன்னியின் செல்வன்'));
+    // These ask the live catalogues: when none answers, the API says so (T-013a, a retryable error).
+    if (response.status() === 503) {
+      expect((await response.json()).error.code).toBe('CATALOGUE_UNAVAILABLE');
+      return;
+    }
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(Array.isArray(body.data)).toBe(true);
@@ -166,7 +176,61 @@ test.describe('search and filter (T-017)', () => {
   });
 });
 
+test.describe('a reader’s own details and volumes (T-147)', () => {
+  test('corrections stay on the reader’s copy, and null goes back to the original', async ({ authedRequest }) => {
+    const title = `Original ${randomUUID()}`;
+    const created = await (await authedRequest.post('/api/v1/works', { data: { title, authors: ['Kalki'] } })).json();
+    const id = created.data.id as string;
+
+    const corrected = await (
+      await authedRequest.patch(`/api/v1/works/${id}`, {
+        data: { details: { title: 'Sivagamiyin Sabatham', authors: ['Kalki Krishnamurthy'], pageCount: 900, description: 'A vow.' } },
+      })
+    ).json();
+    expect(corrected.data).toMatchObject({ title: 'Sivagamiyin Sabatham', authors: ['Kalki Krishnamurthy'], pageCount: 900, description: 'A vow.' });
+
+    const found = await (await authedRequest.get('/api/v1/works?q=sivagamiyin')).json();
+    expect(found.data.map((w: { id: string }) => w.id)).toContain(id);
+
+    const reset = await (await authedRequest.patch(`/api/v1/works/${id}`, { data: { details: { title: null } } })).json();
+    expect(reset.data).toMatchObject({ title, pageCount: 900 });
+    expect((await authedRequest.patch(`/api/v1/works/${id}`, { data: { details: { title: '  ' } } })).status()).toBe(400);
+  });
+
+  test('volumes are separate books grouped as one numbered set', async ({ authedRequest }) => {
+    const set = `Velpari ${randomUUID()}`;
+    const ids: string[] = [];
+    for (const n of [1, 2]) {
+      const res = await authedRequest.post('/api/v1/works', {
+        data: { title: `${set}, Volume ${n}`, seriesName: set, seriesPosition: n, volumeSet: true },
+      });
+      const body = await res.json();
+      expect(body.data).toMatchObject({ seriesName: set, seriesPosition: n, volumeSet: true });
+      ids.push(body.data.id);
+    }
+    expect(new Set(ids).size).toBe(2);
+  });
+});
+
 test.describe('shelves (T-016)', () => {
+  test('renames a shelf, refusing a name another shelf has', async ({ authedRequest }) => {
+    const create = async (name: string) =>
+      (await (await authedRequest.post('/api/v1/shelves', { data: { name } })).json()).data.id as string;
+    const first = `Before ${randomUUID()}`;
+    const other = `Taken ${randomUUID()}`;
+    const id = await create(first);
+    await create(other);
+
+    const renamed = await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: `  After ${first}  ` } });
+    expect(renamed.status()).toBe(200);
+    expect((await renamed.json()).data).toEqual({ id, name: `After ${first}` });
+    // Its own name in another case is fine; another shelf's is not, nor is a blank one.
+    expect((await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: `AFTER ${first}` } })).status()).toBe(200);
+    expect((await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: other.toLowerCase() } })).status()).toBe(409);
+    expect((await authedRequest.patch(`/api/v1/shelves/${id}`, { data: { name: '   ' } })).status()).toBe(400);
+    expect((await authedRequest.patch(`/api/v1/shelves/${randomUUID()}`, { data: { name: 'x' } })).status()).toBe(404);
+  });
+
   test('shelf name is unique per user', async ({ authedRequest }) => {
     const name = `My Shelf ${randomUUID()}`;
     const first = await authedRequest.post('/api/v1/shelves', { data: { name } });

@@ -29,3 +29,12 @@ export async function createCopyHandler(
     next(err);
   }
 }
+
+export async function deleteEditionHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    await editionsService.deleteEdition(requireUserId(req), String(req.params.editionId));
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+}

@@ -1,14 +1,22 @@
-import { Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReadingStatus, Work } from '../../lib/api/types';
 import { useSaveShelfArrangement, useShelfArrangement } from '../../lib/api/shelves';
+import { Modal } from '../../components/ui/Modal';
+import { BookCover } from '../library/BookCover';
+import { StatusBadge } from '../library/StatusBadge';
+import { foldVolumes, volumesOf, type ShelfEntry } from '../library/volumes';
+import { RackName } from './RackName';
 import { groupWorksForShelf } from './group-works';
 import { filterShelfWorks } from './shelf-filter';
-import { chunkWorks, computeBooksPerRack } from './rack-layout';
 import { getShelfOrder, saveShelfOrder, sortWorksByOrder } from './shelf-order';
 import type { SortOption } from './shelf-sort';
 import { sortWorksForOption } from './shelf-sort';
 import { ShelfRow } from './ShelfRow';
+import { splitIntoLevels, splitIntoRacks } from './bookcase-layout';
+import { Ornament } from './Ornament';
+import { shelfBook } from './rack-layout';
+import { slotWidth } from './book-geometry';
+import { setWidth } from './VolumeSpines';
 
 export interface SortSignal {
   option: SortOption;
@@ -21,6 +29,8 @@ export interface SortSignal {
 export interface ShelfDrag {
   workId: string;
   fromShelfId: string | null;
+  /** Set when a whole set of volumes is being dragged. */
+  volumeIds?: string[];
 }
 
 interface ShelfSectionProps {
@@ -32,8 +42,17 @@ interface ShelfSectionProps {
   statusFilter: ReadingStatus | 'all';
   query: string;
   viewMode: 'cover' | 'spine';
-  isWideViewport: boolean;
-  cabinetWidth: number;
+  /** The width books have on one board. */
+  levelWidth: number;
+  /** How many boards tall a rack can be on this screen. */
+  maxBoards: number;
+  /** The fewest boards a rack is drawn with. */
+  minBoards: number;
+  /** Which of this shelf's racks are on the page being shown: from, and up to but not including. */
+  from: number;
+  to: number;
+  /** How many racks this shelf fills, so the page can count its pages. */
+  onRacks: (shelfKey: string, count: number) => void;
   sortSignal: SortSignal | null;
   /** The arrangement the page says is active: a shelf with no order of its own yet starts in it. */
   initialSort?: { option: SortOption; descending: boolean } | null;
@@ -43,8 +62,9 @@ interface ShelfSectionProps {
   /** A book from another row was dropped here; resolves once it has really moved. */
   onMoveWork: (drag: ShelfDrag, toShelfId: string | null) => Promise<boolean>;
   onOpen: (workId: string) => void;
-  onRemove?: (workId: string) => void;
+  onRemove?: (workId: string, volumeIds?: string[]) => void;
   onDeleteShelf?: () => void;
+  onRenameShelf?: (name: string) => Promise<unknown>;
   emptyMessage?: string;
 }
 
@@ -59,8 +79,12 @@ export function ShelfSection({
   statusFilter,
   query,
   viewMode,
-  isWideViewport,
-  cabinetWidth,
+  levelWidth,
+  from,
+  to,
+  maxBoards,
+  minBoards,
+  onRacks,
   sortSignal,
   initialSort,
   drag,
@@ -70,6 +94,7 @@ export function ShelfSection({
   onOpen,
   onRemove,
   onDeleteShelf,
+  onRenameShelf,
   emptyMessage,
 }: ShelfSectionProps) {
   const tabKey = shelfId ? `shelf:${shelfId}` : 'unshelved';
@@ -121,6 +146,8 @@ export function ShelfSection({
   }, [noOrderYet, settled, savedOnServer, works.length]);
 
   const orderedWorks = useMemo(() => sortWorksByOrder(works, order), [works, order]);
+  // The set whose volumes are being picked from.
+  const [openSet, setOpenSet] = useState<ShelfEntry<Work> | null>(null);
 
   const lowerQuery = query.trim().toLowerCase();
   const visibleWorks = useMemo(
@@ -128,24 +155,39 @@ export function ShelfSection({
     [orderedWorks, name, statusFilter, query],
   );
 
-  const booksPerRack = useMemo(
-    () => computeBooksPerRack(cabinetWidth, viewMode, isWideViewport),
-    [cabinetWidth, viewMode, isWideViewport],
+  // One rack per shelf. With an arrangement picked the books stand in that order; with none they are
+  // grouped by series and genre, each run named beside its first book.
+  // A work in volumes stands as one book.
+  const entries = useMemo(() => foldVolumes(visibleWorks), [visibleWorks]);
+  const { rack, groupStarts } = useMemo(() => {
+    const groups = initialSort ? [] : groupWorksForShelf(entries);
+    if (groups.length <= 1) return { rack: entries, groupStarts: {} as Record<string, string> };
+    return {
+      rack: groups.flatMap((group) => group.works),
+      groupStarts: Object.fromEntries(groups.map((group) => [group.works[0]!.id, group.label])),
+    };
+  }, [entries, initialSort]);
+
+  // Books that do not fit one board carry on to the next. A spine photo can make a book as thick
+  // as they come, so those are given the most room.
+  const levels = useMemo(
+    () =>
+      splitIntoLevels(
+        rack,
+        (work) => {
+          const book = shelfBook(work, viewMode);
+          const room = work.spineImageUrl ? slotWidth(book.width, 64, book.angle) : book.slot;
+          return room + setWidth(work.volumes?.length ?? 0, viewMode) + (groupStarts[work.id] ? 20 : 0);
+        },
+        levelWidth,
+        viewMode === 'cover' ? 8 : 2,
+      ),
+    [rack, groupStarts, viewMode, levelWidth],
   );
-  const racks = useMemo(() => {
-    // With an arrangement picked (Title, Date added...) the books stand in that order on every rack; with none, they
-    // are grouped by series and genre the way a physical bookcase would be.
-    const groups = initialSort ? [] : groupWorksForShelf(visibleWorks);
-    if (groups.length <= 1) {
-      return chunkWorks(visibleWorks, booksPerRack).map((rackWorks) => ({ label: null as string | null, works: rackWorks }));
-    }
-    return groups.flatMap((group) =>
-      chunkWorks(group.works, booksPerRack).map((rackWorks, i) => ({
-        label: i === 0 ? group.label : null,
-        works: rackWorks,
-      })),
-    );
-  }, [visibleWorks, booksPerRack, initialSort]);
+  const shown = visibleWorks.length > 0 || (statusFilter === 'all' && lowerQuery === '');
+  const racks = splitIntoRacks(levels, maxBoards, minBoards);
+  const rackCount = shown ? racks.length : 0;
+  useLayoutEffect(() => onRacks(tabKey, rackCount), [onRacks, tabKey, rackCount]);
 
   const draggedWorkId = drag?.workId ?? null;
   // A book picked up from a different row: dropping it here moves it onto this shelf.
@@ -212,21 +254,22 @@ export function ShelfSection({
     setDragOverTarget(null);
   }
 
-  function handleDropEndZone(rackIndex: number) {
+  function handleDropEndZone(level = levels.length - 1) {
     if (!drag) return;
     if (isForeignDrag) {
       const foreign = drag;
       setIsDropTarget(false);
       onDragEndWork();
-      void moveIn(foreign, orderedWorks.length);
+      const last = levels[level]?.[levels[level]!.length - 1];
+      void moveIn(foreign, last ? orderedWorks.findIndex((w) => w.id === last.id) + 1 : orderedWorks.length);
       return;
     }
     const currentOrder = orderedWorks.map((w) => w.id);
     const fromIndex = currentOrder.indexOf(drag.workId);
     if (fromIndex === -1) return;
 
-    const rackWorks = racks[rackIndex]?.works ?? [];
-    const lastInRack = rackWorks[rackWorks.length - 1];
+    const onBoard = levels[level] ?? [];
+    const lastInRack = onBoard[onBoard.length - 1];
 
     const newOrder = [...currentOrder];
     newOrder.splice(fromIndex, 1);
@@ -253,81 +296,104 @@ export function ShelfSection({
   }
 
   // Hidden only when the status filter or search narrows it to nothing (not when it's simply an
-  // empty shelf under "All books" — that still shows, with ShelfRow's own empty-shelf message,
-  // so a freshly created shelf doesn't vanish the moment it's made).
-  const isFiltered = statusFilter !== 'all' || lowerQuery !== '';
-  if (visibleWorks.length === 0 && isFiltered) return null;
+  // empty shelf under "All books" — that still shows, with its own empty-shelf message, so a
+  // freshly created shelf doesn't vanish the moment it's made).
+  if (!shown) return null;
 
+  const firstBoard = (index: number) => (index === 0 ? 0 : index * maxBoards);
+  const count = `${visibleWorks.length} ${visibleWorks.length === 1 ? 'book' : 'books'}`;
   return (
-    <section
-      id={shelfId ? `shelf-${shelfId}` : 'shelf-unshelved'}
-      aria-label={name}
-      onDragOver={(e) => {
-        if (!isForeignDrag) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-        setIsDropTarget(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDropTarget(false);
-      }}
-      onDrop={(e) => {
-        // Dropped on the plaque or between racks, not on a book or a rack: still lands on this shelf.
-        if (!drag || !isForeignDrag) return;
-        e.preventDefault();
-        handleDropEndZone(Math.max(0, racks.length - 1));
-      }}
-      className={`flex flex-col gap-3 rounded-lg transition-shadow ${
-        isForeignDrag && dragActive ? 'ring-1 ring-wood-400/40' : ''
-      } ${isDropTarget ? 'ring-2 ring-wood-200/80 bg-white/5' : ''}`}
-    >
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-wood-900/30 bg-[#342214]/80 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate pr-1.5 font-display text-lg font-medium italic text-wood-200">{name}</h2>
-          {onDeleteShelf && (
-            <button
-              type="button"
-              onClick={onDeleteShelf}
-              title="Delete shelf"
-              aria-label={`Delete ${name} shelf`}
-              className="focus-visible:focus-ring rounded p-1 text-wood-400 hover:bg-black/30 hover:text-wood-200 transition-colors"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
-          <span className="shrink-0 text-xs text-wood-200/85">
-            {visibleWorks.length} {visibleWorks.length === 1 ? 'book' : 'books'}
-          </span>
-        </div>
-        {isForeignDrag && dragActive && (
-          <span className="shrink-0 text-xs italic text-wood-200/85">Drop here to move it to {name}</span>
-        )}
-      </div>
-
-      {racks.map((rack, rackIdx) => (
-        <ShelfRow
-          key={`rack-${rackIdx}`}
-          label={rack.label ?? undefined}
-          works={rack.works}
-          viewMode={viewMode}
-          draggedWorkId={draggedWorkId}
-          dragOverTarget={dragOverTarget}
-          onDragStartBook={(workId) => onDragStartWork({ workId, fromShelfId: shelfId })}
-          onDragOverBook={handleDragOverBook}
-          onDragLeaveBook={handleDragLeaveBook}
-          onDropBook={handleDropBook}
-          onDropEndZone={() => handleDropEndZone(rackIdx)}
-          onDragEndBook={() => {
-            onDragEndWork();
-            setDragOverTarget(null);
+    <>
+      {racks.map((boards, index) => (
+        <section
+          key={index}
+          id={index ? undefined : shelfId ? `shelf-${shelfId}` : 'shelf-unshelved'}
+          aria-label={index ? `${name}, continued` : name}
+          onDragOver={(e) => {
+            if (!isForeignDrag) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setIsDropTarget(true);
           }}
-          onMoveBook={handleMoveBook}
-          orderedWorkIds={orderedWorks.map((w) => w.id)}
-          onOpen={onOpen}
-          onRemove={onRemove}
-          emptyMessage={emptyMessage}
-        />
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDropTarget(false);
+          }}
+          onDrop={(e) => {
+            // Dropped on the label, not on a book or a board: still lands on this shelf.
+            if (!drag || !isForeignDrag) return;
+            e.preventDefault();
+            handleDropEndZone(firstBoard(index) + boards.length - 1);
+          }}
+          className={`bookcase bg-wood-frame shelf-settle min-w-0 flex-col ${index >= from && index < to ? 'flex' : 'hidden'} ${
+            isDropTarget ? 'ring-2 ring-wood-200/80' : ''
+          }`}
+        >
+          {/* The rack's name board. */}
+          <div className="flex h-[30px] min-w-0 items-center justify-center gap-2 px-2">
+            {index === 0 ? (
+              <RackName name={name} onRename={onRenameShelf} onDelete={onDeleteShelf}>
+                <span className="shrink-0 text-[11px] text-cream/90">{count}</span>
+              </RackName>
+            ) : (
+              <span aria-hidden="true" className="truncate font-display text-xs italic text-cream/85">
+                {name}, continued
+              </span>
+            )}
+          </div>
+          {boards.map((level, board) => (
+          <ShelfRow
+            key={board}
+            groupStarts={groupStarts}
+            works={level}
+            viewMode={viewMode}
+            draggedWorkId={draggedWorkId}
+            dragOverTarget={dragOverTarget}
+            onDragStartBook={(workId) => onDragStartWork({ workId, fromShelfId: shelfId, volumeIds: rack.find((w) => w.id === workId)?.volumeIds })}
+            onDragOverBook={handleDragOverBook}
+            onDragLeaveBook={handleDragLeaveBook}
+            onDropBook={handleDropBook}
+            onDropEndZone={() => handleDropEndZone(firstBoard(index) + board)}
+            onDragEndBook={() => {
+              onDragEndWork();
+              setDragOverTarget(null);
+            }}
+            onMoveBook={handleMoveBook}
+            orderedWorkIds={orderedWorks.map((w) => w.id)}
+            onOpen={(workId) => {
+              const set = rack.find((w) => w.id === workId && w.volumeIds);
+              if (set) setOpenSet(set);
+              else onOpen(workId);
+            }}
+            onRemove={onRemove && ((workId) => onRemove(workId, rack.find((w) => w.id === workId)?.volumeIds))}
+            emptyMessage={index === 0 && board === 0 ? emptyMessage : <Ornament seed={`${name}-${index}-${board}`} />}
+          />
+          ))}
+        </section>
       ))}
-    </section>
+      {openSet && (
+        <Modal title={openSet.title} onClose={() => setOpenSet(null)}>
+          <ul className="flex flex-col divide-y divide-paper-200">
+            {volumesOf(works, openSet.title).map((volume) => (
+              <li key={volume.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenSet(null);
+                    onOpen(volume.id);
+                  }}
+                  className="focus-visible:focus-ring flex w-full items-center gap-3 py-2 text-left"
+                >
+                  <span className="w-10 flex-shrink-0">
+                    <BookCover title={volume.title} coverImageUrl={volume.coverImageUrl} workId={volume.id} />
+                  </span>
+                  <span className="flex-1 text-sm text-paper-900">Volume {volume.seriesPosition ?? '?'}</span>
+                  <StatusBadge status={volume.status} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+    </>
   );
 }

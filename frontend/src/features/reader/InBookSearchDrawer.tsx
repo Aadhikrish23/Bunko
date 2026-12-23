@@ -39,7 +39,7 @@ export function InBookSearchDrawer({ onSearch, onSelectResult, onClose }: InBook
   }
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-paper-300 bg-paper-50 p-4 shadow-2xl transition-all sm:rounded-l-2xl">
+    <div className="fixed bottom-0 right-0 top-12 z-50 flex w-full max-w-sm flex-col border-l border-paper-300 bg-paper-50 p-4 shadow-2xl transition-all sm:rounded-l-2xl">
       <div className="flex items-center justify-between border-b border-paper-200 pb-3">
         <h3 className="text-sm font-bold uppercase tracking-wider text-paper-800">In-Book Search</h3>
         <button

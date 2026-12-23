@@ -21,7 +21,7 @@ test('physical progress maps to a digital edition via the confirmation prompt', 
   // Adding opens the book's quick-action modal, not the detail page
   // directly; a manually-added book has no edition yet, so "View book
   // details" is its only navigating action.
-  await page.getByRole('button', { name: 'View book details' }).click();
+  await page.getByRole('button', { name: 'View details' }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
   // Physical reading up to "Chapter 10" — this becomes the journey's

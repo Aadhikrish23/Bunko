@@ -38,7 +38,7 @@ function buildPrompt(title: string, authors: string[], language: string | null):
  * instead."
  */
 export async function generateSpineArt(title: string, authors: string[], language: string | null): Promise<SpineArtResult | null> {
-  if (!env.NVIDIA_API_KEY) return null;
+  if (!env.NVIDIA_API_KEY || !env.NVIDIA_IMAGE_MODEL) return null;
 
   try {
     const response = await axios.post<{ artifacts?: { base64?: string; finishReason?: string }[] }>(
@@ -57,7 +57,8 @@ export async function generateSpineArt(title: string, authors: string[], languag
     );
 
     const artifact = response.data.artifacts?.[0];
-    if (!artifact?.base64 || artifact.finishReason === 'ERROR') {
+    // Anything but success is no picture: a filtered request still carries bytes, of a blank image.
+    if (!artifact?.base64 || (artifact.finishReason && artifact.finishReason !== 'SUCCESS')) {
       logger.warn({ title, finishReason: artifact?.finishReason }, 'Spine art generation returned no usable image');
       return null;
     }

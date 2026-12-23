@@ -39,7 +39,8 @@ const envSchema = z.object({
   HARDCOVER_API_KEY: z.string().optional(),
   // Phase 10 AI layer (ARCHITECTURE.md §8). Unset = AI features report
   // "unavailable" rather than failing.
-  AI_SERVICE_URL: z.string().url().optional(),
+  // "off" switches it off even when .env sets it (Windows drops empty variables, so empty can't say that).
+  AI_SERVICE_URL: z.preprocess((v) => (v === 'off' ? undefined : v || undefined), z.string().url().optional()),
   AI_SERVICE_TOKEN: z.string().min(16).optional(),
   AI_DAILY_GENERATION_LIMIT: z.coerce.number().int().min(0).default(30),
   // Phase 11: characters of book text a user can have translated per day.
@@ -51,7 +52,9 @@ const envSchema = z.object({
   // generation lives on a different host/path than chat completions.
   NVIDIA_API_KEY: z.string().optional(),
   NVIDIA_IMAGE_BASE_URL: z.string().default('https://ai.api.nvidia.com/v1/genai'),
-  NVIDIA_IMAGE_MODEL: z.string().default('black-forest-labs/flux.1-schnell'),
+  // Empty turns generated spine art off: NVIDIA withdrew flux.1-schnell (HTTP 410), and spines are drawn from the
+  // cover's colour without it.
+  NVIDIA_IMAGE_MODEL: z.string().default(''),
 });
 
 export const env = envSchema.parse(process.env);

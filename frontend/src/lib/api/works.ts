@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type PaginatedResult } from './client';
-import type { ReadingStatus, Work } from './types';
+import type { BookDetailsPatch, ReadingStatus, Work } from './types';
 
 export interface WorksFilter {
   status?: ReadingStatus;
@@ -15,6 +15,24 @@ export function useWorks(filter: WorksFilter = {}) {
     queryKey: ['works', filter],
     queryFn: () => api.getPaginated<Work>('/works', { ...filter }),
     placeholderData: (previous) => previous as PaginatedResult<Work> | undefined,
+  });
+}
+
+const PAGE = 100;
+
+/** Every book in the library (or matching the filter), however many: the shelves and pickers need them all. */
+export function useAllWorks(filter: Omit<WorksFilter, 'page' | 'pageSize'> = {}) {
+  return useQuery({
+    queryKey: ['works', { ...filter, all: true }],
+    queryFn: async (): Promise<PaginatedResult<Work>> => {
+      const first = await api.getPaginated<Work>('/works', { ...filter, page: 1, pageSize: PAGE });
+      const pages = Math.ceil(first.total / PAGE);
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, pages - 1) }, (_, i) => api.getPaginated<Work>('/works', { ...filter, page: i + 2, pageSize: PAGE })),
+      );
+      return { ...first, items: [first, ...rest].flatMap((page) => page.items) };
+    },
+    placeholderData: (previous) => previous,
   });
 }
 
@@ -38,6 +56,7 @@ export type CreateWorkInput =
       coverImageSource?: 'metadata' | 'upload';
       /** The reader's own spine photo (T-109); omit to let generation fill it in later. */
       spineImageUrl?: string | null;
+      backImageUrl?: string | null;
       externalSource?: string | null;
       externalId?: string | null;
       description?: string | null;
@@ -53,6 +72,8 @@ export type CreateWorkInput =
       status?: ReadingStatus;
       /** Only meaningful with status: 'FINISHED'; null means "don't know when" (SRS §18.2). */
       finishedAt?: string | null;
+      seriesPosition?: number;
+      volumeSet?: boolean;
       /** Puts the book straight on this shelf at creation (T-119/T-115); exclusive — one shelf. */
       shelfId?: string;
     };
@@ -78,8 +99,12 @@ export function useUpdateWorkStatus() {
   const queryClient = useQueryClient();
   return useMutation({
     // finishedAt: a chosen date, or null for "read it long ago, don't know when" (R4-05).
-    mutationFn: ({ workId, status, finishedAt }: { workId: string; status?: ReadingStatus; finishedAt?: string | null }) =>
-      api.patch<Work>(`/works/${workId}`, { ...(status ? { status } : {}), ...(finishedAt !== undefined ? { finishedAt } : {}) }),
+    mutationFn: ({ workId, status, finishedAt, removeEarlierFinish }: { workId: string; status?: ReadingStatus; finishedAt?: string | null; removeEarlierFinish?: string }) =>
+      api.patch<Work>(`/works/${workId}`, {
+        ...(status ? { status } : {}),
+        ...(finishedAt !== undefined ? { finishedAt } : {}),
+        ...(removeEarlierFinish ? { removeEarlierFinish } : {}),
+      }),
     // Show the new status at once; the server catches up (and wins) a moment later.
     onMutate: async ({ workId, status, finishedAt }) => {
       await queryClient.cancelQueries({ queryKey: ['works', workId] });
@@ -107,15 +132,20 @@ export function useUpdateWorkStatus() {
 export function useUpdateWorkCover() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ workId, coverImageUrl, spineImageUrl }: { workId: string; coverImageUrl?: string | null; spineImageUrl?: string | null }) =>
-      api.patch<Work>(`/works/${workId}`, {
-        ...(coverImageUrl !== undefined ? { coverImageUrl } : {}),
-        ...(spineImageUrl !== undefined ? { spineImageUrl } : {}),
-      }),
+    mutationFn: ({ workId, ...photos }: { workId: string; coverImageUrl?: string | null; spineImageUrl?: string | null; backImageUrl?: string | null }) =>
+      api.patch<Work>(`/works/${workId}`, photos),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['works'] });
       queryClient.invalidateQueries({ queryKey: ['works', variables.workId] });
     },
+  });
+}
+
+export function useUpdateDetails() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ workId, details }: { workId: string; details: BookDetailsPatch }) => api.patch<Work>(`/works/${workId}`, { details }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['works'] }),
   });
 }
 
@@ -126,5 +156,13 @@ export function useDeleteWork() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['works'] });
     },
+  });
+}
+
+export function useDeleteEdition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (editionId: string) => api.delete(`/editions/${editionId}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['works'] }),
   });
 }

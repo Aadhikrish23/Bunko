@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bookDetailsShape, detailsPatchSchema } from './book-details';
 
 const readingStatusEnum = z.enum(['WANT_TO_READ', 'READING', 'FINISHED', 'DID_NOT_FINISH']);
 
@@ -34,6 +35,8 @@ const newWorkSchema = z
     // The reader's own spine photo (T-109); omit to let generation fill it
     // in later. Never sourced from metadata (no provider supplies one).
     spineImageUrl: z.string().url().nullable().optional(),
+    // The reader's own back cover (T-134).
+    backImageUrl: z.string().url().nullable().optional(),
     externalSource: z.string().min(1).nullable().optional(),
     externalId: z.string().min(1).nullable().optional(),
     description: z.string().nullable().optional(),
@@ -47,6 +50,9 @@ const newWorkSchema = z
     status: readingStatusEnum.optional(),
     finishedAt: z.coerce.date().nullable().optional(),
     shelfId: z.string().uuid().optional(),
+    // A volume of a work, or a numbered book of a series.
+    seriesPosition: bookDetailsShape.seriesPosition.optional(),
+    volumeSet: bookDetailsShape.volumeSet.optional(),
   })
   .strict();
 
@@ -62,6 +68,10 @@ export const updateWorkSchema = z
     // Null clears it back to automatic (metadata lookup / generation).
     coverImageUrl: z.string().url().nullable().optional(),
     spineImageUrl: z.string().url().nullable().optional(),
+    backImageUrl: z.string().url().nullable().optional(),
+    details: detailsPatchSchema.optional(),
+    // Takes back a finish date from an earlier reading that was recorded by mistake.
+    removeEarlierFinish: z.coerce.date().optional(),
   })
   .strict();
 

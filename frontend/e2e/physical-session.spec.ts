@@ -16,7 +16,7 @@ test('start and end a physical reading session, then see it in the journal', asy
   // Adding opens the book's quick-action modal, not the detail page
   // directly; a manually-added book has no edition yet, so "View book
   // details" is its only navigating action.
-  await page.getByRole('button', { name: 'View book details' }).click();
+  await page.getByRole('button', { name: 'View details' }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add edition' }).click();

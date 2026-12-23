@@ -37,21 +37,45 @@ export interface SeriesSibling {
   inLibrary: boolean;
 }
 
+/** A reader's own corrections to a book; null goes back to the original. */
+export interface BookDetailsPatch {
+  title?: string | null;
+  authors?: string[] | null;
+  description?: string | null;
+  pageCount?: number | null;
+  publisher?: string | null;
+  firstPublishYear?: number | null;
+  seriesName?: string | null;
+  seriesPosition?: number | null;
+  volumeSet?: boolean | null;
+}
+
 export interface Work {
+  /** Set on the answer to "add" when the book was already held. */
+  alreadyInLibrary?: boolean;
   id: string;
   title: string;
   authors: string[];
   status: ReadingStatus;
   /** When it was marked Finished; null otherwise. */
   finishedAt: string | null;
+  /** Finish dates from before the book was started again. */
+  earlierFinishes?: string[];
   editions: EditionSummary[];
   journeyId: string | null;
   genres: string[];
   seriesName: string | null;
+  seriesPosition?: number | null;
+  /** seriesName is one work printed in volumes. */
+  volumeSet?: boolean;
   shelfIds: string[];
   coverImageUrl: string | null;
   /** Uploaded or NVIDIA-generated spine art; null falls back to the shelf's placeholder spine. */
   spineImageUrl: string | null;
+  /** The reader's own back cover photo; null draws one. */
+  backImageUrl?: string | null;
+  /** Which photos are this reader's own; the rest is shared art. */
+  ownPhotos?: ('cover' | 'spine' | 'back')[];
   description: string | null;
   originalLanguage?: string | null;
   language?: string | null;
@@ -70,6 +94,7 @@ export interface Work {
 }
 
 export interface MetadataCandidate {
+  seriesPosition?: number | null;
   externalSource: string;
   externalId: string;
   title: string;

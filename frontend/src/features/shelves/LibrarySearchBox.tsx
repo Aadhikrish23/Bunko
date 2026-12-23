@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
+import { errorMessage } from '../../lib/error-message';
 import { useShelves } from '../../lib/api/shelves';
 import type { MetadataCandidate, Work } from '../../lib/api/types';
 import { fuzzyMatches } from '../../lib/fuzzy-match';
@@ -83,7 +84,7 @@ export function LibrarySearchBox({
   }
 
   return (
-    <div ref={rootRef} className="relative w-full sm:w-80">
+    <div ref={rootRef} className="relative w-full sm:max-w-md">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-paper-500" aria-hidden="true" />
       <input
         type="search"
@@ -108,7 +109,7 @@ export function LibrarySearchBox({
       {showPanel && (
         <div
           id="library-search-results"
-          className="absolute left-0 right-0 top-full z-30 mt-1.5 flex max-h-[70vh] flex-col gap-3 overflow-y-auto rounded-xl border border-paper-300 bg-paper-50 p-3 shadow-card sm:left-auto sm:w-[26rem]"
+          className="fixed inset-x-3 top-16 z-50 flex max-h-[70vh] flex-col gap-3 overflow-y-auto rounded-xl border border-paper-300 bg-paper-50 p-3 shadow-card sm:absolute sm:inset-x-0 sm:top-full sm:mt-1.5 sm:min-w-[26rem]"
         >
           <div className="flex flex-col gap-1">
             <h3 className="text-xs font-bold uppercase tracking-wider text-paper-600">In your library</h3>
@@ -158,7 +159,11 @@ export function LibrarySearchBox({
                 </p>
               </div>
             )}
-            {!searching && outside.length === 0 && <p className="py-1.5 text-sm text-paper-700">No other books found.</p>}
+            {!searching && outside.length === 0 && (
+              <p className="py-1.5 text-sm text-paper-700">
+                {search.isError ? errorMessage(search.error, 'The book catalogues are not answering.') : 'No other books found.'}
+              </p>
+            )}
             <ul className="flex flex-col">
               {outside.map((candidate) => (
                 <li key={`${candidate.externalSource}-${candidate.externalId}`}>

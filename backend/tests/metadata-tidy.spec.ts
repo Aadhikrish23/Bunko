@@ -1,8 +1,19 @@
 import { test, expect } from '@playwright/test';
-import { authorsOwnBooksFirst, isNotTheBook, queryCoverage, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
+import { authorsOwnBooksFirst, hardcoverHitsToCandidates, googleBooksResting, isNotTheBook, queryCoverage, searchGoogleBooks, searchBookMetadata, searchForReader, tidyResults, type MetadataCandidate } from '../src/modules/metadata/metadata.service';
+import { redisConnection } from '../src/lib/queue';
+import { env } from '../src/config/env';
 
 // Black-box rounds 15-16: catalogue results full of other editions, box sets, study guides and books
 // that have nothing to do with what was typed.
+
+// The Hardcover tests stub fetch, so any key will do; CI has none and the code skips Hardcover without one.
+const realKey = env.HARDCOVER_API_KEY;
+test.beforeAll(() => {
+  env.HARDCOVER_API_KEY ||= 'test-key';
+});
+test.afterAll(() => {
+  env.HARDCOVER_API_KEY = realKey;
+});
 
 const c = (over: Partial<MetadataCandidate>): MetadataCandidate => ({
   externalSource: 'google-books',
@@ -15,6 +26,28 @@ const c = (over: Partial<MetadataCandidate>): MetadataCandidate => ({
 });
 
 test.describe('tidyResults', () => {
+  test('books of a series that share the name before a colon stay apart', () => {
+    const results = tidyResults('mistborn', [
+      c({ title: 'Mistborn: The Final Empire', authors: ['Brandon Sanderson'] }),
+      c({ title: 'Mistborn: The Well of Ascension', authors: ['Brandon Sanderson'] }),
+      c({ title: 'Mistborn: The Well of Ascension', authors: ['Brandon Sanderson'] }),
+    ]);
+    expect(results.map((r) => r.title)).toEqual(['Mistborn: The Final Empire', 'Mistborn: The Well of Ascension']);
+  });
+
+  test('a series name finds its books, whose titles do not contain it', () => {
+    const results = tidyResults('mistborn', [
+      c({ title: 'The Final Empire', authors: ['Brandon Sanderson'], seriesName: 'Mistborn' }),
+      c({ title: 'The Well of Ascension', authors: ['Brandon Sanderson'], seriesName: 'Mistborn' }),
+    ]);
+    expect(results).toHaveLength(2);
+  });
+
+  test('a subtitle that only says what kind of book it is does not split it', () => {
+    const results = tidyResults('circe', [c({ title: 'Circe', authors: ['Madeline Miller'] }), c({ title: 'Circe: A Novel', authors: ['Madeline Miller'] })]);
+    expect(results).toHaveLength(1);
+  });
+
   test('one entry per book: the edition credited to fewest people, then the richest', () => {
     const results = tidyResults('the hobbit', [
       c({ title: 'The Hobbit', authors: ['Charles Dixon', 'Sean Deming', 'J.R.R. Tolkien'], coverImageUrl: 'x' }),
@@ -139,4 +172,217 @@ test.describe('round 24: edition labels do not make another book', () => {
     ]);
     expect(results).toHaveLength(1);
   });
+});
+
+// Owner report, 2026-12-22: one book listed several times, and searches taking seconds.
+test.describe('the same book under different credits', () => {
+  test('spellings of a name, and translators or narrators joined to it, are one book', () => {
+    const results = tidyResults('crime and punishment', [
+      c({ title: 'Crime and Punishment', authors: ['Dostoyevsky'] }),
+      c({ title: 'Crime and Punishment', authors: ['Fyodor Dostoevsky & Priscilla Meyer'] }),
+      c({ title: 'Crime And Punishment', authors: ['Fyodor Dostoevsky'], coverImageUrl: 'x', firstPublishYear: 1866 }),
+      c({ title: 'Crime and Punishment', authors: ['Constance Garnett & Fyodor Dostoevsky & George Guidall'] }),
+    ]);
+    expect(results.map((r) => r.authors)).toEqual([['Fyodor Dostoevsky']]);
+  });
+
+  test('an author spelled two ways with the same given name is one book', () => {
+    const results = tidyResults('ponniyin selvan', [
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki R. Krishnamurthy'], coverImageUrl: 'x' }),
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki Kirushnamoorthy'], coverImageUrl: 'y' }),
+    ]);
+    expect(results).toHaveLength(1);
+  });
+
+  test('a one-word pen name is the same person as the fuller credit', () => {
+    const results = tidyResults('ponniyin selvan', [
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki R. Krishnamurthy'], coverImageUrl: 'x' }),
+      c({ title: 'Ponniyin selvan', authors: ['Kalki'], coverImageUrl: 'y' }),
+    ]);
+    expect(results).toHaveLength(1);
+  });
+
+  test('summary and discussion booklets are not the book', () => {
+    expect(isNotTheBook('Summary - a Man Called Ove', 'a man called ove')).toBe(true);
+    expect(isNotTheBook('Conversations on a Man Called Ove', 'a man called ove')).toBe(true);
+    expect(isNotTheBook('Conversations with Friends', 'conversations with friends')).toBe(false);
+  });
+
+  test('a bare entry with no cover or year goes when a real one has the same title', () => {
+    const results = tidyResults('crime and punishment', [
+      c({ title: 'Crime and Punishment', authors: ['Leo Tolstoy'] }),
+      c({ title: 'Crime and Punishment', authors: ['Fyodor Dostoevsky'], coverImageUrl: 'x' }),
+    ]);
+    expect(results.map((r) => r.authors[0])).toEqual(['Fyodor Dostoevsky']);
+  });
+
+  test('different books that share a title all stay', () => {
+    const results = tidyResults('white nights', [
+      c({ title: 'White Nights', authors: ['Ann Cleeves'], coverImageUrl: 'a' }),
+      c({ title: 'White Nights', authors: ['Fyodor Dostoevsky'], coverImageUrl: 'b' }),
+      c({ title: 'White Nights', authors: ['Menachem Begin'], coverImageUrl: 'c' }),
+    ]);
+    expect(results).toHaveLength(3);
+  });
+});
+
+test('Google Books is left alone for a while once it says the quota is gone', async () => {
+  const real = global.fetch;
+  let asked = 0;
+  global.fetch = (async () => {
+    asked += 1;
+    return new Response('{}', { status: 429 });
+  }) as typeof fetch;
+  try {
+    expect(await searchGoogleBooks('dune', 'key')).toEqual([]);
+    expect(googleBooksResting()).toBe(true);
+    expect(await searchGoogleBooks('emma', 'key')).toEqual([]);
+    expect(asked).toBe(1);
+  } finally {
+    global.fetch = real;
+  }
+});
+
+test('how widely a book is read decides which of one title comes first', async () => {
+  const real = global.fetch;
+  const author = (n: string) => [{ author: { name: n } }];
+  global.fetch = (async (input: unknown) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'api.hardcover.app') {
+      const books = ['Ann Cleeves', 'Menachem Begin', 'Fyodor Dostoevsky'].map((n, i) => ({ id: i + 1, title: 'Zzq Nights', contributions: author(n), users_count: i === 2 ? 126 : 1 }));
+      return Response.json({ data: { books } });
+    }
+    if (url.hostname === 'openlibrary.org' && url.pathname === '/search.json') {
+      return Response.json({ docs: [] });
+    }
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  try {
+    const results = await searchBookMetadata(`Zzq Nights`, undefined);
+    expect(results[0]?.authors).toEqual(['Fyodor Dostoevsky']);
+    expect(results[0]?.readers).toBe(126);
+  } finally {
+    global.fetch = real;
+    await redisConnection.del('metadata:search:v6:any:zzq nights');
+  }
+});
+
+test('several copies of one book are not enough of an answer: the main catalogue is joined in', async () => {
+  const real = global.fetch;
+  const asked: string[] = [];
+  global.fetch = (async (input: unknown, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'api.hardcover.app') {
+      asked.push(String(init?.body));
+      const books = [1, 2, 3].map((id) => ({ id, title: 'Zzq Selvan', contributions: [{ author: { name: 'Kalki' } }] }));
+      return Response.json({ data: { books } });
+    }
+    if (url.hostname === 'openlibrary.org' && url.pathname === '/search.json') {
+      return Response.json({ docs: [{ key: '/works/OL2W', title: 'Zzq Selvan - Part 1', author_name: ['Kalki'], cover_i: 1 }] });
+    }
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  try {
+    const results = await searchBookMetadata('Zzq Selvan');
+    expect(results.map((r) => r.title)).toEqual(['Zzq Selvan', 'Zzq Selvan - Part 1']);
+    // Without a key (CI) Hardcover is not asked at all.
+    for (const body of asked) expect(body).toContain('order_by: {users_count: desc}');
+  } finally {
+    global.fetch = real;
+    await redisConnection.del('metadata:search:v6:any:zzq selvan');
+  }
+});
+
+test.describe('order and leftovers', () => {
+  test('books that share a title are listed by how widely they are held', () => {
+    const results = tidyResults('white nights', [
+      c({ title: 'White Nights', authors: ['Melissa De La Cruz'], coverImageUrl: 'a', readers: 3 }),
+      c({ title: 'White Nights', authors: ['Ann Cleeves'], coverImageUrl: 'b' }),
+      c({ title: 'White Nights', authors: ['Fyodor Dostoevsky'], coverImageUrl: 'c', readers: 126 }),
+    ]);
+    expect(results.map((r) => r.authors[0])).toEqual(['Fyodor Dostoevsky', 'Melissa De La Cruz', 'Ann Cleeves']);
+  });
+
+  test("the author's name in front of a title or a language after it is the same book", () => {
+    const results = tidyResults('ponniyin selvan', [
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki'], coverImageUrl: 'a' }),
+      c({ title: "Kalki R. Krishnamurthy's Ponniyin selvan", authors: ['Kalki'], coverImageUrl: 'b' }),
+      c({ title: 'Ponniyin Selvan - Tamil', authors: ['Kalki', 'GIRI'], coverImageUrl: 'c' }),
+    ]);
+    expect(results.map((r) => r.title)).toEqual(['Ponniyin Selvan']);
+  });
+
+  test('volumes stay, in order, after the whole work; a set of volumes is dropped', () => {
+    const results = tidyResults('ponniyin selvan', [
+      c({ title: 'Ponniyin Selvan - Part IV', authors: ['Kalki'], coverImageUrl: 'a' }),
+      c({ title: 'Ponniyin Selvan - Part 1', authors: ['Kalki'], coverImageUrl: 'b' }),
+      c({ title: 'Ponniyin Selvan', authors: ['Kalki'], coverImageUrl: 'c' }),
+      c({ title: 'Ponniyin Selvan (Vol 1-3)', authors: ['Kalki'], coverImageUrl: 'd' }),
+      c({ title: 'KALKIYIN PONNIYIN SELVAN / பொன்னியின் செல்வன் (பாகம் 1-3)', authors: ['Kalki'], coverImageUrl: 'e' }),
+    ]);
+    expect(results.map((r) => r.title)).toEqual(['Ponniyin Selvan', 'Ponniyin Selvan - Part 1', 'Ponniyin Selvan - Part IV']);
+  });
+
+  test('an entry naming nobody goes when there are enough with an author', () => {
+    const results = tidyResults('harry potter', [
+      c({ title: 'Harry Potter and the Goblet of Fire', authors: ['J. K. Rowling'] }),
+      c({ title: 'Harry Potter in Calcutta', authors: [], coverImageUrl: 'x' }),
+      c({ title: 'Harry Potter and the Deathly Hallows', authors: ['J. K. Rowling'] }),
+    ]);
+    expect(results.map((r) => r.title)).not.toContain('Harry Potter in Calcutta');
+  });
+});
+
+test('Hardcover search hits keep the volumes and their numbers, and drop fuzzy noise', () => {
+  const series = { position: 2, series: { name: 'Veerayuga Nayagan Velpaari' } };
+  const found = hardcoverHitsToCandidates('velpari', [
+    { document: { id: '3054289', title: 'Veerayuga Nayagan Velpaari, Volume 2', author_names: ['Su. Venkatesan'], release_year: 2016, pages: 800, users_count: 2, featured_series: series } },
+    { document: { id: '569089', title: 'The Roll-Away Pumpkin', author_names: ['Daniela Volpari'], pages: 38 } },
+  ]);
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatchObject({ externalSource: 'hardcover', externalId: '3054289', pageCount: 800, seriesName: 'Veerayuga Nayagan Velpaari', seriesPosition: 2 });
+});
+
+test('a bare series entry does not swallow the books of the series', () => {
+  const by = ['Brandon Sanderson'];
+  const results = tidyResults('mistborn', [
+    c({ title: 'Mistborn', authors: by, readers: 3 }),
+    c({ title: 'Mistborn: The Final Empire', authors: by, readers: 14020 }),
+    c({ title: 'Mistborn: Secret History', authors: by, readers: 2868 }),
+  ]);
+  expect(results.map((r) => r.title)).toEqual(expect.arrayContaining(['Mistborn: The Final Empire', 'Mistborn: Secret History']));
+});
+
+test('a catalogue that cannot be reached is not reported as "no such book"', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new TypeError('fetch failed');
+  }) as typeof fetch;
+  try {
+    await expect(searchForReader(`unreachable ${Date.now()}`)).rejects.toMatchObject({ statusCode: 503 });
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('copies of one entry do not stop the wider Hardcover search', async () => {
+  const real = globalThis.fetch;
+  const books4 = (title: string) => [1, 2, 3, 4].map((id) => ({ id, title, users_count: 3, contributions: [] }));
+  globalThis.fetch = (async (input: unknown, init?: { body?: string }) => {
+    const hardcover = String(input).includes('hardcover');
+    const loose = hardcover && String(init?.body).includes('search(');
+    const word = /wardstone\d+/i.exec(String(init?.body) + decodeURIComponent(String(input)))?.[0] ?? '';
+    const books = books4(word);
+    const hits = ['The Spark', 'The Flame'].map((sub, i) => ({ document: { id: 9 + i, title: `${word}: ${sub}`, author_names: ['A. Writer'], users_count: 900 } }));
+    const body = loose ? { data: { search: { results: { hits } } } } : hardcover ? { data: { books } } : { docs: [], items: [] };
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+  try {
+    // A new word each run, so a cached answer can't stand in for the search.
+    const name = `wardstone${Date.now()}`;
+    const found = await searchBookMetadata(name);
+    expect(found.map((r) => r.title)).toContain(`${name}: The Spark`);
+  } finally {
+    globalThis.fetch = real;
+  }
 });

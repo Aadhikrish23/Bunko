@@ -1365,6 +1365,39 @@ Depends on: T-132
 
 - [ ] Run the next round; every module must score at least 8
 
+### T-134 — 3D shelf and book photos
+Spec: `docs/superpowers/specs/2026-12-22-3d-shelf-and-book-photos-design.md`
+
+- [x] Reader photos (front, spine, back) stored per reader
+- [x] Spine and back processing
+- [x] Four-corner photo editor
+- [x] 3D books on the shelf
+
+
+### T-135 — Top bar, settings tabs and themes
+The layout Akiba and RoninArc use, in place of the sidebar (owner request, 2026-12-22).
+
+- [x] Top bar with book search on every page; bottom tabs on a phone; account menu
+- [x] Settings: reader card beside You / Reading / Devices / AI / Your data
+- [x] Dark by default, with light and follow-the-device
+
+### T-136 — A real bookcase, roomier shelf hover, journal by day
+Owner feedback on T-134/T-135, 2026-12-22.
+
+- [x] Narrower, centred bookcase with uprights, top, plinth, lamp-lit alcoves and ornaments in spare room
+- [x] A pulled-out book never covers its neighbours, which lean aside
+- [x] New Shelf as an empty shelf in the case
+- [x] Journal grouped by day, then book; sessions are not merged (SRS §12.11); quotes and notes given room
+
+### T-137 — Shelves side by side on one page, and a better drag
+Owner feedback on T-136, 2026-12-22.
+
+- [x] Two or three shelves stand side by side; the bookcase turns in pages instead of scrolling down
+- [x] One rack per shelf; a crowded one scrolls sideways
+- [x] Move and remove buttons appear for keyboard use only
+- [x] Dragging shows a held book, neighbours part to make room, books slide into place
+- [x] The move notice floats, so it does not push the bookcase down
+
 ---
 
 ## Ticket Count Summary
@@ -1392,3 +1425,83 @@ Depends on: T-132
 All ten roadmap phases are ticketed, plus Phase 11 (chapter translation, SRS §20.5) and Phase 12 (library assistant chat, SRS §20.6), both added by requirement change. Phase 10 lives in a separate
 `ai-service/` (Python/FastAPI) per `ARCHITECTURE.md` §8 — not a module
 inside `backend/`.
+
+### T-138 — One library bookcase
+Owner feedback on T-137 with two reference photos, 2026-12-22.
+
+- [x] One piece of furniture: thin boards, bays side by side, a name label on each board's edge
+- [x] A shelf with more books than a board holds carries on to the board below; no scrolling
+- [x] Honey-wood finish; unused boards stay standing, some with an ornament
+- [x] Spines view is the default (a saved choice still wins)
+
+### T-139 — One rack to a shelf
+Owner feedback on T-138, 2026-12-22.
+
+- [x] Each shelf is its own free-standing rack, as many boards tall as its books need (two at least, as the screen allows)
+- [x] Racks stand side by side and turn in pages; a shelf too tall for the screen takes a second rack
+- [x] New Shelf is an empty rack after the last one
+
+### T-140 — Faster book search, one entry per book
+Owner feedback, 2026-12-22.
+
+- [x] Hardcover is asked alongside Open Library, not after it
+- [x] Google Books is skipped for an hour once it answers 429
+- [x] Spellings of a name, pen names and joined translator credits count as one author
+- [x] Bare records without cover or year, and summary booklets, are hidden
+
+### T-141 — Search order, leftovers and spine art
+Owner feedback, 2026-12-22.
+
+- [x] Books sharing a title are ordered by how many readers have them (Hardcover)
+- [x] Possessive author labels, language suffixes, volume sets and authorless strays are cleaned up
+- [x] Volumes are listed in order after the whole work
+- [x] Generated spine art (T-109) is off unless NVIDIA_IMAGE_MODEL names a working model
+
+### T-142 — Reader: page turning, long books and controls
+Owner feedback, 2026-12-22 (tried with an EPUB, an English PDF and a 4,000-page Tamil PDF).
+
+- [x] Own 3D page turner that builds only the pages in view; react-pageflip removed
+- [x] Long books are laid out in short turns and open at the reader's place
+- [x] PDF line breaks are rejoined without moving saved places or highlights
+- [x] Reader bars and panels follow the page theme; one panel at a time, toolbar kept in reach
+- [x] Switching between scroll and book view keeps the place
+
+### T-143 — Assistant: books you don't own, and "that book"
+Owner feedback, 2026-12-22.
+
+- [x] "X books" / "X series" questions look X up
+- [x] "That book" means the book last asked about, owned or not
+- [x] The answer describes the book instead of leading with the library
+
+### T-144 — Rename shelves
+Owner request, 2026-12-22.
+
+- [x] PATCH /shelves/{shelfId}; duplicate and blank names refused
+- [x] Pencil on the rack's name plate; Enter saves, Escape cancels
+
+### T-145 — Bunko on a phone as an installable web app
+Owner decision, 2026-12-22.
+
+- [x] Web app manifest and icons; no page scrolls sideways at 390px
+- [x] Scan a book's barcode in "Add a book"
+- [x] ISBN search (Hardcover, Open Library, Google Books)
+- [ ] HTTPS hosting, then install and camera check on a real phone
+
+
+### T-146 — Phone fixes: shelves, settings and book photos
+Owner feedback, 2026-12-22 (tried the installed web app on a phone).
+
+- [x] On a phone the shelves run down one scrolling page, one rack each; wider screens keep side-by-side pages
+- [x] Status filters all on screen; on a phone a book is moved by tapping it and choosing a shelf
+- [x] Settings: compact reader card, all five tabs visible, AI switches and device rows fit
+- [x] Book photos: "Take photo" (rear camera) and "Choose file" for front, spine and back
+- [x] "Change cover" on the book page opens the photo choices in a dialog
+- [ ] Camera check on a real phone
+
+- [x] **T-147** Reader's own book details and volumes (API). `PATCH /works/{id}` takes `details` (title, authors, description,
+  pageCount, publisher, firstPublishYear, seriesName, seriesPosition, volumeSet; null restores the original), stored on the
+  reader's `UserWork`. `POST /works` takes `seriesPosition` and `volumeSet`.
+- [x] **T-148** Volumes and book editing in the app: add several volumes at once, list them on each other, edit details.
+- [x] **T-149** Search: Hardcover spelling-tolerant search when exact titles are few; series books kept apart. Library lists load every book.
+- [x] **T-150** Phone screens from the approved mockup: Add-book tab, Assistant in the top bar, bottom sheets, settings list,
+  book page header and status buttons, view-and-arrange sheet, reader tools in a bottom row, quick session lengths.

@@ -1,10 +1,15 @@
-import { Trash2 } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { Work } from '../../lib/api/types';
+import type { ShelfEntry } from '../library/volumes';
 import { BookSpine } from './BookSpine';
+import { leanFor, partFor } from './lean';
+import { useSettle } from './use-settle';
+import { Ornament } from './Ornament';
 
 interface ShelfRowProps {
-  label?: string;
-  works: Work[];
+  /** Series or genre names, keyed by the first book of each run. */
+  groupStarts?: Record<string, string>;
+  works: ShelfEntry<Work>[];
   viewMode?: 'cover' | 'spine';
   draggedWorkId?: string | null;
   dragOverTarget?: { workId: string; position: 'before' | 'after' } | null;
@@ -18,9 +23,8 @@ interface ShelfRowProps {
   orderedWorkIds: string[];
   onOpen: (workId: string) => void;
   onRemove?: (workId: string) => void;
-  onDeleteShelf?: () => void;
   /** Shown on an empty rack; defaults to the plain shelf wording. */
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
 }
 
 // One tier/rack of the bookcase: an optional label plaque,
@@ -28,7 +32,7 @@ interface ShelfRowProps {
 // recessed "shelf back" behind them for depth. Several of these stack
 // inside each shelf's section of the one bookcase.
 export function ShelfRow({
-  label,
+  groupStarts,
   works,
   viewMode = 'cover',
   draggedWorkId,
@@ -43,27 +47,18 @@ export function ShelfRow({
   orderedWorkIds,
   onOpen,
   onRemove,
-  onDeleteShelf,
-  emptyMessage = 'No books on this shelf yet. Drag books here.',
+  emptyMessage = 'No books yet. Drag some here.',
 }: ShelfRowProps) {
+  // Which book is pulled out, so that the others can lean aside for it.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeIndex = works.findIndex((work) => work.id === activeId);
+  const overIndex = works.findIndex((work) => work.id === dragOverTarget?.workId);
+  const gap = overIndex < 0 ? null : overIndex + (dragOverTarget!.position === 'after' ? 1 : 0);
+  const rack = useSettle(works.map((work) => work.id).join());
   return (
     <div className="flex flex-col">
-      {label && (
-        <div className="mb-1 flex items-center justify-between px-3">
-          <p className="font-display text-sm italic text-wood-200">{label}</p>
-          {onDeleteShelf && (
-            <button
-              type="button"
-              onClick={onDeleteShelf}
-              aria-label={`Delete ${label} shelf`}
-              className="focus-visible:focus-ring rounded p-1 text-wood-200 hover:bg-black/20 hover:text-paper-50"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
       <div
+        ref={rack}
         onDragOver={(e) => {
           if (onDropEndZone) {
             e.preventDefault();
@@ -78,30 +73,39 @@ export function ShelfRow({
             onDropEndZone();
           }
         }}
-        className={`bg-shelf-back relative flex items-end overflow-x-auto overflow-y-hidden rounded-t-sm pb-0 [scrollbar-color:theme(colors.wood.700)_transparent] [scrollbar-width:thin] ${
-          works.length === 0 ? 'min-h-[88px] px-4 pt-3' : viewMode === 'cover' ? 'min-h-[164px] gap-3.5 px-4 pt-5' : 'min-h-[240px] gap-2 px-3 pt-5'
-        }`}
+        className={`bg-shelf-back relative flex h-[164px] items-end px-3 pb-1.5 ${viewMode === 'cover' ? 'gap-2' : 'gap-0.5'}`}
       >
         {works.length === 0 ? (
-          <div className="flex h-24 w-full items-center justify-center">
+          <div className="ornament-space flex h-full w-full items-center justify-center text-center">
             <p className="font-display italic text-xs text-wood-200/85">{emptyMessage}</p>
           </div>
         ) : (
-          works.map((work) => (
+          works.map((work, index) => (
+            <Fragment key={work.id}>
+              {groupStarts?.[work.id] && (
+                <p className="max-h-full shrink-0 rotate-180 self-end truncate pb-1 font-display text-[11px] italic text-wood-200 [writing-mode:vertical-rl]">
+                  {groupStarts[work.id]}
+                </p>
+              )}
             <BookSpine
-              key={work.id}
               workId={work.id}
+              volumes={work.volumes}
               title={work.title}
               coverImageUrl={work.coverImageUrl}
               spineImageUrl={work.spineImageUrl}
+              backImageUrl={work.backImageUrl}
+              description={work.description}
+              pageCount={work.pageCount}
               authors={work.authors}
               originalLanguage={work.originalLanguage}
               language={work.language}
               partsCount={work.partsCount}
               chaptersCount={work.chaptersCount}
               viewMode={viewMode}
+              lean={gap !== null ? partFor(index, gap) : draggedWorkId ? 0 : leanFor(index, activeIndex < 0 ? null : activeIndex)}
+              parting={gap !== null}
+              onActiveChange={(on) => setActiveId((current) => (on ? work.id : current === work.id ? null : current))}
               isDragging={draggedWorkId === work.id}
-              dragOverPosition={dragOverTarget?.workId === work.id ? dragOverTarget.position : null}
               onDragStart={(e) => {
                 // Firefox won't start a drag without some data on it.
                 e.dataTransfer.setData('text/plain', work.id);
@@ -137,13 +141,14 @@ export function ShelfRow({
               onOpen={onOpen}
               onRemove={onRemove}
             />
+            </Fragment>
           ))
         )}
 
         {/* Empty shelf trailing drop zone */}
         {works.length > 0 && onDropEndZone && (
           <div
-            className="flex-1 min-w-[24px] self-stretch"
+            className="ornament-space relative flex min-w-[8px] flex-1 items-end justify-end self-stretch"
             onDragOver={(e) => {
               e.preventDefault();
               e.dataTransfer.dropEffect = 'move';
@@ -153,10 +158,12 @@ export function ShelfRow({
               e.stopPropagation();
               onDropEndZone();
             }}
-          />
+          >
+            <Ornament seed={works[0]!.id} />
+          </div>
         )}
       </div>
-      <div className="bg-wood-plank h-3.5 w-full rounded-b-sm shadow-plank" />
+      <div className="bg-wood-plank relative z-[1] h-[26px] w-full shadow-plank" />
     </div>
   );
 }

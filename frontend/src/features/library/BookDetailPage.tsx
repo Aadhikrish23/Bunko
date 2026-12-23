@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, FileText, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Clock, FileText, ImagePlus, Layers, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAssistantPageBook } from '../assistant/AssistantPageContext';
@@ -6,9 +6,10 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { Modal } from '../../components/ui/Modal';
 import { PageSpinner } from '../../components/ui/Spinner';
 import type { Work } from '../../lib/api/types';
-import { useDeleteWork, useUpdateWorkCover, useUpdateWorkStatus, useWork } from '../../lib/api/works';
+import { useDeleteEdition, useDeleteWork, useUpdateWorkCover, useUpdateWorkStatus, useWork } from '../../lib/api/works';
 import { errorMessage } from '../../lib/error-message';
 import { BookSummaryPanel } from '../ai/BookSummaryPanel';
 import { BookHighlights } from '../notes/BookHighlights';
@@ -20,8 +21,11 @@ import { Toast } from '../../components/ui/Toast';
 import { LogSessionDialog } from '../journal/LogSessionDialog';
 import { AddEditionDialog } from './AddEditionDialog';
 import { BookCover } from './BookCover';
+import { CombineVolumesDialog } from './CombineVolumesDialog';
 import { ContinueReadingButton } from './ContinueReadingButton';
-import { CoverPhotoUpload } from './CoverPhotoUpload';
+import { EditDetailsDialog } from './EditDetailsDialog';
+import { VolumesPanel } from './VolumesPanel';
+import { BookPhotos } from './photos/BookPhotos';
 import { PhysicalSessionPanel } from './PhysicalSessionPanel';
 import { SeriesPanel } from './SeriesPanel';
 import { ShelfAssignmentPanel } from './ShelfAssignmentPanel';
@@ -96,9 +100,13 @@ export function BookDetailPage() {
   const [isAddEditionOpen, setIsAddEditionOpen] = useState(false);
   const [attachTo, setAttachTo] = useState<{ editionId: string; format: 'EPUB' | 'PDF' } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const deleteEdition = useDeleteEdition();
+  const [removingEdition, setRemovingEdition] = useState<string | null>(null);
   const [logging, setLogging] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [isEditingCover, setIsEditingCover] = useState(false);
+  const [isEditingDetails, setIsEditingDetails] = useState(false);
+  const [isCombining, setIsCombining] = useState(false);
 
   if (work.isLoading) return <PageSpinner />;
   if (work.isError || !work.data) {
@@ -118,44 +126,79 @@ export function BookDetailPage() {
       </button>
 
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-        <div className="w-32 sm:w-36 flex-shrink-0">
+        {/* On a phone the book stands on a shelf across the top of its page. */}
+        <div className="relative w-full flex-shrink-0 sm:w-36 max-sm:flex max-sm:justify-center max-sm:rounded-xl max-sm:border-b-[10px] max-sm:border-wood-700 max-sm:bg-[#3b2112] max-sm:pt-6">
+          <button
+            type="button"
+            onClick={() => setIsEditingCover(true)}
+            className="focus-visible:focus-ring absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-xs font-medium text-white sm:hidden"
+          >
+            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" /> Photos
+          </button>
+          <div className="w-32 sm:w-full">
           <BookCover title={data.title} coverImageUrl={data.coverImageUrl} workId={data.id} authors={data.authors} />
           <button
             type="button"
-            onClick={() => setIsEditingCover((v) => !v)}
-            className="focus-visible:focus-ring mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-paper-300 py-1.5 text-xs font-medium text-paper-700 hover:bg-paper-100"
+            onClick={() => setIsEditingCover(true)}
+            className="focus-visible:focus-ring mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-paper-300 py-1.5 text-xs font-medium text-paper-700 hover:bg-paper-100 max-sm:hidden"
           >
             <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-            {isEditingCover ? 'Done' : 'Change cover'}
+            Change cover
           </button>
-          {isEditingCover && (
-            <div className="mt-3 flex flex-col gap-4 rounded-md border border-paper-200 bg-paper-50 p-3">
-              <CoverPhotoUpload
-                label="Cover photo"
-                url={data.coverImageUrl}
-                onChange={(url) => updateCover.mutate({ workId: data.id, coverImageUrl: url })}
-              />
-              <CoverPhotoUpload
-                label="Spine photo"
-                url={data.spineImageUrl}
-                onChange={(url) => updateCover.mutate({ workId: data.id, spineImageUrl: url })}
-              />
-            </div>
-          )}
+          </div>
         </div>
         <div className="flex flex-1 flex-col gap-3 w-full">
           <div>
             <h1 className="font-display text-2xl text-paper-900">{data.title}</h1>
             <p className="mt-1 text-paper-600">{data.authors.join(', ') || 'Unknown author'}</p>
-            {data.seriesName && <p className="text-sm italic text-paper-700">{data.seriesName}</p>}
+            {data.seriesName && (
+              <p className="text-sm italic text-paper-700">
+                {data.seriesName}
+                {data.seriesPosition ? `, ${data.volumeSet ? 'volume' : 'book'} ${data.seriesPosition}` : ''}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsEditingDetails(true)}
+              className="focus-visible:focus-ring mt-1 flex items-center gap-1.5 text-sm font-medium text-moss-700 hover:underline max-sm:py-2"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit details
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsCombining(true)}
+              className="focus-visible:focus-ring mt-1 flex items-center gap-1.5 text-sm font-medium text-moss-700 hover:underline max-sm:py-2"
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" /> Combine into volumes
+            </button>
           </div>
 
           {data.description && <Synopsis text={cleanSynopsis(data.description)} />}
 
           <BookFacts work={data} />
 
+          <fieldset className="sm:hidden">
+            <legend className="sr-only">Status</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-paper-100 p-1">
+              {STATUS_OPTIONS.map((option) => (
+                <label key={option.value} className="relative">
+                  <input
+                    type="radio"
+                    name="status-segment"
+                    checked={data.status === option.value}
+                    onChange={() => updateStatus.mutate({ workId: data.id, status: option.value })}
+                    className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  />
+                  <span className="pointer-events-none block rounded-lg px-2 py-2.5 text-center text-xs font-medium text-paper-700 peer-checked:bg-moss-600 peer-checked:text-paper-50 peer-focus-visible:focus-ring">
+                    {option.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <label htmlFor={`status-${data.id}`} className="text-sm text-paper-700">
+            <label htmlFor={`status-${data.id}`} className="text-sm text-paper-700 max-sm:hidden">
               Status
             </label>
             <select
@@ -164,7 +207,7 @@ export function BookDetailPage() {
               onChange={(e) =>
                 updateStatus.mutate({ workId: data.id, status: e.target.value as (typeof STATUS_OPTIONS)[number]['value'] })
               }
-              className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-sm text-paper-700"
+              className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-sm text-paper-700 max-sm:hidden"
             >
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -188,6 +231,23 @@ export function BookDetailPage() {
               </label>
             )}
           </div>
+          {(data.earlierFinishes?.length ?? 0) > 0 && (
+            <ul aria-label="Earlier finishes" className="flex flex-col gap-1 text-sm text-paper-700">
+              {data.earlierFinishes!.map((date) => (
+                <li key={date} className="flex items-center gap-2">
+                  Also finished on {new Date(date).toLocaleDateString()}
+                  <button
+                    type="button"
+                    aria-label={`Remove the finish on ${new Date(date).toLocaleDateString()}`}
+                    onClick={() => updateStatus.mutate({ workId: data.id, removeEarlierFinish: date })}
+                    className="focus-visible:focus-ring rounded text-xs underline underline-offset-4 hover:text-ember-600"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <button
             type="button"
@@ -198,6 +258,25 @@ export function BookDetailPage() {
           </button>
         </div>
       </div>
+
+      {isCombining && <CombineVolumesDialog work={data} onClose={() => setIsCombining(false)} />}
+
+      {isEditingDetails && <EditDetailsDialog work={data} onClose={() => setIsEditingDetails(false)} />}
+
+      {isEditingCover && (
+        <Modal title="Book photos" onClose={() => setIsEditingCover(false)}>
+          <BookPhotos
+            title={data.title}
+            author={data.authors[0]}
+            pageCount={data.pageCount}
+            description={data.description}
+            workId={data.id}
+            urls={{ cover: data.coverImageUrl, spine: data.spineImageUrl, back: data.backImageUrl ?? null }}
+            removable={data.ownPhotos}
+            onChange={(slot, url) => updateCover.mutate({ workId: data.id, [`${slot}ImageUrl`]: url })}
+          />
+        </Modal>
+      )}
 
       <Card className="p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -222,6 +301,14 @@ export function BookDetailPage() {
                   <FileText className="h-4 w-4 text-paper-400" />
                   <span className="text-sm font-medium text-paper-800">{FORMAT_LABELS[edition.format]}</span>
                   {edition.publisher && <span className="text-xs text-paper-700">· {edition.publisher}</span>}
+                  <button
+                    type="button"
+                    onClick={() => setRemovingEdition(edition.id)}
+                    className="focus-visible:focus-ring ml-auto rounded p-1.5 text-paper-600 hover:text-ember-600"
+                    aria-label={`Remove this ${FORMAT_LABELS[edition.format]} edition`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
                 {edition.format === 'PHYSICAL' && edition.copyId && (
                   <PhysicalSessionPanel copyId={edition.copyId} workId={data.id} />
@@ -278,7 +365,9 @@ export function BookDetailPage() {
         <BookSoundtrackPanel workId={data.id} />
       </Card>
 
-      {data.seriesName && <SeriesPanel seriesName={data.seriesName} currentTitle={data.title} siblings={data.seriesWorks} />}
+      {data.seriesName && data.volumeSet && <VolumesPanel work={{ ...data, seriesName: data.seriesName }} />}
+
+      {data.seriesName && !data.volumeSet && <SeriesPanel seriesName={data.seriesName} currentTitle={data.title} siblings={data.seriesWorks} />}
 
       {logging && <LogSessionDialog workId={data.id} onSaved={setSavedNote} onClose={() => setLogging(false)} />}
       {savedNote && <Toast message={savedNote} onDismiss={() => setSavedNote(null)} />}
@@ -290,7 +379,7 @@ export function BookDetailPage() {
       {confirmRemove && (
         <ConfirmDialog
           title={`Remove ${data.title}?`}
-          message="It comes off your shelves too. Your reading history, notes and review are kept, and you can add it back any time."
+          message="It comes off your shelves too. Your reading history, notes and review are kept, and you can add it back any time. Your own photos, edited details and finish dates for it are removed."
           confirmLabel="Remove from library"
           isConfirming={deleteWork.isPending}
           onConfirm={async () => {
@@ -299,6 +388,22 @@ export function BookDetailPage() {
             navigate('/shelves');
           }}
           onClose={() => setConfirmRemove(false)}
+        />
+      )}
+
+      {removingEdition && (
+        <ConfirmDialog
+          title="Remove this edition?"
+          message={deleteEdition.isError ? errorMessage(deleteEdition.error, 'This edition could not be removed.') : 'Its uploaded file is deleted too. An edition with reading history or notes is kept.'}
+          confirmLabel="Remove edition"
+          isConfirming={deleteEdition.isPending}
+          onConfirm={async () => {
+            await deleteEdition.mutateAsync(removingEdition).then(() => setRemovingEdition(null), () => undefined);
+          }}
+          onClose={() => {
+            deleteEdition.reset();
+            setRemovingEdition(null);
+          }}
         />
       )}
 

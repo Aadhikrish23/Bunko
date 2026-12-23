@@ -1,3 +1,4 @@
+import { shownTitle } from '../library/book-details';
 import { prisma } from '../../config/prisma';
 import { toAnnotationDto, type AnnotationDto } from '../annotations/annotations.service';
 import { toNoteDto, type NoteDto } from '../notes/notes.service';
@@ -71,7 +72,7 @@ export async function listJournal(
         copy: {
           select: {
             edition: {
-              select: { id: true, format: true, workId: true, work: { select: { title: true, coverImageUrl: true } } },
+              select: { id: true, format: true, workId: true, work: { select: { title: true, coverImageUrl: true, users: { where: { userId }, select: { details: true } } } } },
             },
           },
         },
@@ -82,6 +83,14 @@ export async function listJournal(
 
   const sessionIds = rows.map((row) => row.id);
   const digitalEditions = [...new Set(rows.filter((r) => r.copy.edition.format !== 'PHYSICAL').map((r) => r.copy.edition.id))];
+  const ownCovers = new Map(
+    (
+      await prisma.userWork.findMany({
+        where: { userId, workId: { in: rows.map((r) => r.copy.edition.workId) }, coverImageUrl: { not: null } },
+        select: { workId: true, coverImageUrl: true },
+      })
+    ).map((uw) => [uw.workId, uw.coverImageUrl]),
+  );
   const [annotationRows, noteRows, labels] = await Promise.all([
     sessionIds.length
       ? prisma.annotation.findMany({ where: { userId, sessionId: { in: sessionIds } } })
@@ -99,8 +108,8 @@ export async function listJournal(
     ...toSessionDto(row),
     book: {
       workId: row.copy.edition.workId,
-      title: row.copy.edition.work.title,
-      coverImageUrl: row.copy.edition.work.coverImageUrl,
+      title: shownTitle(row.copy.edition.work.title, row.copy.edition.work.users[0]?.details),
+      coverImageUrl: ownCovers.get(row.copy.edition.workId) ?? row.copy.edition.work.coverImageUrl,
       format,
     },
     startLabel: positionLabel(row.startPosition, format, units),
