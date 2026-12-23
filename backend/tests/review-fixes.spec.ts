@@ -21,7 +21,7 @@ for (const step of ['remove', 'status'] as const) {
     const title = `Zanzibar Nights ${stamp()}`;
     await authedRequest.patch(`/api/v1/works/${workId}`, { data: { details: { title, seriesPosition: 3 } } });
     const { userId } = testUser;
-    const type = step === 'remove' ? BookIntent.RemoveBook : BookIntent.UpdateStatus;
+    const type = step === 'remove' ? BookIntent.RemoveBook : BookIntent.SetStatus;
     const snapshot = await snapshotBefore(userId, { intents: [{ type, targets: [{ type: IntentTargetType.Book, name: title }] }] } as never);
     if (step === 'remove') await deleteWork(userId, workId);
     else await updateWork(userId, workId, { status: 'READING' });
