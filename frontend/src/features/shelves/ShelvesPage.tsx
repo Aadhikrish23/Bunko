@@ -1,5 +1,5 @@
 import { Modal } from '../../components/ui/Modal';
-import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { CheckSquare, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext, useSearchParams, useLocation } from 'react-router-dom';
 import type { AppShellContext } from '../../components/layout/AppShell';
@@ -80,7 +80,26 @@ export function ShelvesPage() {
   }, [location, navigate]);
   // A book being dragged between rows, and the "moved" line (with Undo) once it lands.
   const [drag, setDrag] = useState<ShelfDrag | null>(null);
-  const [moved, setMoved] = useState<{ title: string; to: string; undo: { workId: string; volumeIds?: string[]; fromShelfId: string | null; toShelfId: string | null } } | null>(null);
+  type MoveUndo = { workId: string; volumeIds?: string[]; fromShelfId: string | null; toShelfId: string | null };
+  const [moved, setMoved] = useState<{ title: string; to: string; undo: MoveUndo[] } | null>(null);
+  // Select mode: books picked to move together, and the shelf chosen for them.
+  const [selecting, setSelecting] = useState(false);
+  const [picks, setPicks] = useState<Map<string, ShelfDrag>>(new Map());
+  const [moveTarget, setMoveTarget] = useState('');
+  const [bulkMoving, setBulkMoving] = useState(false);
+  function toggleSelect(pick: ShelfDrag) {
+    setPicks((current) => {
+      const next = new Map(current);
+      if (next.has(pick.workId)) next.delete(pick.workId);
+      else next.set(pick.workId, pick);
+      return next;
+    });
+  }
+  function stopSelecting() {
+    setSelecting(false);
+    setPicks(new Map());
+    setMoveTarget('');
+  }
   useEffect(() => {
     if (!moved) return;
     const handle = setTimeout(() => setMoved(null), 8000);
@@ -139,12 +158,43 @@ export function ShelvesPage() {
       }
       const title = (works.data?.items ?? []).find((w) => w.id === from.workId)?.title ?? 'The book';
       const toName = toShelfId ? (shelves.data ?? []).find((s) => s.id === toShelfId)?.name ?? 'the shelf' : 'Unshelved';
-      setMoved({ title, to: toName, undo: { workId: from.workId, volumeIds: from.volumeIds, fromShelfId: toShelfId, toShelfId: from.fromShelfId } });
+      setMoved({ title, to: toName, undo: [{ workId: from.workId, volumeIds: from.volumeIds, fromShelfId: toShelfId, toShelfId: from.fromShelfId }] });
       return true;
     } catch (err) {
       setError(errorMessage(err, 'Could not move this book.'));
       return false;
     }
+  }
+
+  // The picked books go to one shelf together (or off their shelves, for Unshelved).
+  async function moveSelected() {
+    const toShelfId = moveTarget === 'unshelved' ? null : moveTarget;
+    if (!moveTarget || bulkMoving) return;
+    const items = [...picks.values()].filter((pick) => pick.fromShelfId !== toShelfId);
+    if (items.length === 0) {
+      stopSelecting();
+      return;
+    }
+    setError(null);
+    setBulkMoving(true);
+    const done: MoveUndo[] = [];
+    try {
+      for (const item of items) {
+        for (const workId of new Set([item.workId, ...(item.volumeIds ?? [])])) {
+          if (toShelfId) await assignToShelf.mutateAsync({ shelfId: toShelfId, workId, confirmMove: true });
+          else if (item.fromShelfId) await removeFromShelf.mutateAsync({ shelfId: item.fromShelfId, workId });
+        }
+        done.push({ workId: item.workId, volumeIds: item.volumeIds, fromShelfId: toShelfId, toShelfId: item.fromShelfId });
+      }
+    } catch (err) {
+      setError(errorMessage(err, 'Could not move every book.'));
+    }
+    setBulkMoving(false);
+    if (done.length > 0) {
+      const toName = toShelfId ? (shelves.data ?? []).find((s) => s.id === toShelfId)?.name ?? 'the shelf' : 'Unshelved';
+      setMoved({ title: `${done.length} ${done.length === 1 ? 'book' : 'books'}`, to: toName, undo: done });
+    }
+    stopSelecting();
   }
 
   // The bookcase is measured once for the whole page: its width sets the columns, and the room
@@ -230,6 +280,7 @@ export function ShelvesPage() {
 
   const allItems = useMemo(() => works.data?.items ?? [], [works.data?.items]);
   const shelfTheme = useShelfTheme();
+  const selectedIds = useMemo(() => new Set(picks.keys()), [picks]);
   const summary = useMemo(() => librarySummary(allItems.map((w) => w.status)), [allItems]);
 
   const statusButtons = useMemo(() => {
@@ -492,6 +543,24 @@ export function ShelvesPage() {
           </button>
         </div>
 
+        <button
+          type="button"
+          onClick={() => {
+            if (selecting) stopSelecting();
+            else {
+              setSelecting(true);
+              setArranging(false);
+            }
+          }}
+          aria-pressed={selecting}
+          className={`focus-visible:focus-ring inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+            selecting ? 'border-moss-400 bg-moss-600 text-white' : 'border-paper-300 bg-paper-50 text-paper-800 hover:bg-paper-100'
+          }`}
+        >
+          <CheckSquare aria-hidden="true" className="h-3.5 w-3.5" />
+          {selecting ? 'Done' : 'Select'}
+        </button>
+
         <div className="relative w-full md:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-paper-400" />
           <input
@@ -561,6 +630,39 @@ export function ShelvesPage() {
       )}
 
       {error && <ErrorBanner message={error} />}
+      {selecting && (
+        <div
+          role="region"
+          aria-label="Move selected books"
+          className="fixed inset-x-0 bottom-20 z-30 mx-auto flex w-fit max-w-[94vw] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-moss-300 bg-paper-50 px-4 py-2.5 text-sm text-paper-900 shadow-lg md:bottom-6"
+        >
+          <span aria-live="polite" className="font-medium">
+            {picks.size === 0 ? 'Tap books to pick them' : `${picks.size} ${picks.size === 1 ? 'book' : 'books'} selected`}
+          </span>
+          <select
+            aria-label="Move selected books to"
+            value={moveTarget}
+            onChange={(e) => setMoveTarget(e.target.value)}
+            className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 py-1.5 pl-2 pr-1.5 text-xs font-medium text-paper-800"
+          >
+            <option value="" disabled>
+              Move to…
+            </option>
+            {(shelves.data ?? []).map((shelf) => (
+              <option key={shelf.id} value={shelf.id}>
+                {shelf.name}
+              </option>
+            ))}
+            <option value="unshelved">Unshelved</option>
+          </select>
+          <Button size="sm" onClick={() => void moveSelected()} disabled={picks.size === 0 || !moveTarget || bulkMoving}>
+            {bulkMoving ? 'Moving…' : 'Move'}
+          </Button>
+          <button type="button" onClick={stopSelecting} className="focus-visible:focus-ring rounded text-xs font-medium underline underline-offset-4">
+            Cancel
+          </button>
+        </div>
+      )}
       {moved && (
         <p role="status" className="fixed inset-x-0 bottom-20 z-30 mx-auto flex w-fit max-w-[90vw] flex-wrap items-center gap-x-3 gap-y-1 shadow-lg md:bottom-6 rounded-lg border border-moss-300 bg-moss-50 px-3 py-2 text-sm text-moss-900">
           <span>
@@ -571,7 +673,10 @@ export function ShelvesPage() {
             onClick={() => {
               const undo = moved.undo;
               setMoved(null);
-              void moveWork(undo, undo.toShelfId).then(() => setMoved(null));
+              void (async () => {
+                for (const step of undo) await moveWork(step, step.toShelfId);
+                setMoved(null);
+              })();
             }}
             className="focus-visible:focus-ring rounded font-medium underline underline-offset-4"
           >
@@ -611,6 +716,9 @@ export function ShelvesPage() {
             sortSignal={sortSignal}
             initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}
             drag={drag}
+            selecting={selecting}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
             onDragStartWork={setDrag}
             onDragEndWork={() => setDrag(null)}
             onMoveWork={moveWork}
@@ -636,6 +744,9 @@ export function ShelvesPage() {
           sortSignal={sortSignal}
           initialSort={activeSort ? { option: activeSort, descending: sortDescending } : null}
           drag={drag}
+          selecting={selecting}
+          selectedIds={selectedIds}
+          onToggleSelect={toggleSelect}
           onDragStartWork={setDrag}
           onDragEndWork={() => setDrag(null)}
           onMoveWork={moveWork}

@@ -1496,13 +1496,14 @@ Owner feedback, 2026-12-22 (tried the installed web app on a phone).
 - [x] Settings: compact reader card, all five tabs visible, AI switches and device rows fit
 - [x] Book photos: "Take photo" (rear camera) and "Choose file" for front, spine and back
 
-### T-147 — Shelf look (step 1 of the SlowRead-inspired polish)
+### T-151 — Shelf look and Select / Move (steps 1–2 of the SlowRead-inspired polish)
 Owner request, 2026-12-27 (reference: the SlowRead app reel).
 
 - [x] Page summary under the title: "6 books · 17% read"
 - [x] Bookcase finish choice on the Shelves toolbar: Seasonal (winter lights in December, honey wood otherwise), Honey wood, Forest, Midnight, Winter lights; kept on the device
-- [x] Three more things for a rack's spare room: a candle, a lamp, a globe
-- [ ] Richer spines (cover colours / cover art on the spine) and a Select / Move mode: later steps
+- [x] Three more things for a rack's spare room: a candle, a lamp, a globe, all drawn with shading, rims and contact shadows (the candle flame flickers unless reduced motion is on)
+- [x] Select mode on the Shelves toolbar: tap books to pick them (tick and glow), choose a shelf or Unshelved, Move; one Undo brings them all back
+- [ ] Richer spines (cover colours / cover art on the spine): later step
 - [x] "Change cover" on the book page opens the photo choices in a dialog
 - [ ] Camera check on a real phone
 

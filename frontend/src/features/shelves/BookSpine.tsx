@@ -42,6 +42,10 @@ interface BookSpineProps {
   onMoveRight?: () => void;
   onOpen: (workId: string) => void;
   onRemove?: (workId: string) => void;
+  /** Select mode: a tap picks the book instead of opening it, and it cannot be dragged. */
+  selecting?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (workId: string) => void;
 }
 
 // Small on-hover/on-focus move buttons — the keyboard- and touch-operable
@@ -125,6 +129,9 @@ export function BookSpine({
   onMoveRight,
   onOpen,
   onRemove,
+  selecting = false,
+  selected = false,
+  onToggleSelect,
 }: BookSpineProps) {
   const style = getSpineStyle(workId);
   const [spineRatio, setSpineRatio] = useState<number | null>(null);
@@ -161,7 +168,7 @@ export function BookSpine({
   return (
     <div
       data-book={workId}
-      draggable={Boolean(onDragStart)}
+      draggable={Boolean(onDragStart) && !selecting}
       onDragStart={(e) => {
         onDragStart?.(e);
         showDragGhost(e, { title, image: (viewMode === 'cover' ? coverImageUrl : spineImageUrl) ?? coverImageUrl ?? null, color: style.color });
@@ -175,26 +182,38 @@ export function BookSpine({
       onPointerLeave={() => activate(false)}
       onFocus={() => activate(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && activate(false)}
-      className={`group relative flex-shrink-0 cursor-grab select-none self-end active:cursor-grabbing ${
+      className={`group relative flex-shrink-0 select-none self-end ${selecting ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${
         active || opening ? 'z-20' : ''
       } ${isDragging ? 'opacity-25 grayscale' : ''}`}
     >
 
       <button
         type="button"
-        onClick={open}
+        onClick={selecting ? () => onToggleSelect?.(workId) : open}
         title={label}
-        aria-label={label}
+        aria-label={selecting ? `${selected ? 'Deselect' : 'Select'} ${label}` : label}
+        aria-pressed={selecting ? selected : undefined}
         className="focus-visible:focus-ring relative block rounded-sm"
         style={{ width: book.slot + setWidth(volumes?.length ?? 0, viewMode), height: book.height }}
       >
+        {selecting && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -top-2 left-1/2 z-20 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border-2 text-[11px] font-bold shadow-card ${
+              selected ? 'border-moss-200 bg-moss-600 text-white' : 'border-paper-200/80 bg-paper-900/70 text-transparent'
+            }`}
+          >
+            ✓
+          </span>
+        )}
+        {selected && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-sm ring-2 ring-moss-300 shadow-[0_0_14px_rgba(134,196,150,0.7)]" />}
         {/* Contact shadow on the plank. */}
         <span className="pointer-events-none absolute -bottom-1 left-0 right-0 h-2 rounded-[50%] bg-black/45 blur-[3px]" />
         {/* Only the button's own slot takes the pointer. The book turning and leaning inside it
             must never cover the next one. */}
         <span
           className="pointer-events-none absolute top-0 block origin-bottom motion-safe:transition-transform motion-safe:duration-300"
-          style={{ left: (book.slot - book.width) / 2, transform: lean ? `translateX(${lean * (parting ? 26 : 14)}px) rotate(${lean * (parting ? 3 : 5)}deg)` : lift }}
+          style={{ left: (book.slot - book.width) / 2, transform: selected && !lean ? 'translateY(-10px)' : lean ?`translateX(${lean * (parting ? 26 : 14)}px) rotate(${lean * (parting ? 3 : 5)}deg)` : lift }}
         >
           <Book3D
             width={book.width}

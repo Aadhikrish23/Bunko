@@ -229,6 +229,19 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .ornament-flame {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: ornament-flicker 2.4s ease-in-out infinite;
+  }
+}
+@keyframes ornament-flicker {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  30% { transform: scale(0.94, 1.06) rotate(-2deg); }
+  60% { transform: scale(1.04, 0.96) rotate(2deg); }
+}
+
 /* Authentic 3D Book Page Turning Keyframes (Steven Monson & Anya Melnyk References) */
 @keyframes flipNext3D {
   0% {
