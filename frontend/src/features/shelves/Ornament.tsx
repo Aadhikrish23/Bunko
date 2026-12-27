@@ -282,7 +282,7 @@ function Candle() {
   return (
     <>
       <Contact r={15} />
-      <Glow y={52} size={150} alpha={0.55} />
+      <Glow y={52} size={150} alpha={0.4} />
       <Cyl r0={14} h={4} color="#a87d3a" cap={BRASS_CAP} />
       <Cyl r0={7.5} h={40} y={4} color="#fbf4e2" cap={ring('#fff4d4', 55, '#e9dec5')} />
       <Cyl r0={0.9} h={5} y={44} color="#2a1d14" segs={6} />
@@ -309,7 +309,7 @@ function Lamp() {
   return (
     <>
       <Contact r={19} />
-      <Glow y={50} size={170} alpha={0.45} />
+      <Glow y={50} size={150} alpha={0.32} />
       <Cyl r0={13} r1={12} h={5} color="#8f6a2a" cap={BRASS_CAP} />
       <Cyl r0={2.2} h={38} y={5} color={BRASS} segs={10} />
       <Cyl r0={4} h={6} y={34} color="#8f6a2a" segs={10} />
@@ -397,7 +397,7 @@ export function Ornament({ seed }: { seed: string }) {
           transform: `scale(${SCALE}) rotateX(-7deg) rotateY(-16deg)`,
         }}
       >
-        <span style={{ position: 'absolute', left: '50%', bottom: 6, width: 0, height: 0, transformStyle: 'preserve-3d' }}>
+        <span style={{ position: 'absolute', left: '50%', bottom: 0, width: 0, height: 0, transformStyle: 'preserve-3d' }}>
           <span style={{ position: 'absolute', left: 0, top: 0, transformStyle: 'preserve-3d' }}>{scene}</span>
         </span>
       </span>

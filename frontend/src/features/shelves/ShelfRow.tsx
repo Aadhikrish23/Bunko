@@ -83,7 +83,7 @@ export function ShelfRow({
         className={`bg-shelf-back relative flex h-[164px] items-end px-3 pb-1.5 ${viewMode === 'cover' ? 'gap-2' : 'gap-0.5'}`}
       >
         {works.length === 0 ? (
-          <div className="ornament-space flex h-full w-full items-center justify-center text-center">
+          <div className={`ornament-space flex h-full w-full justify-center text-center ${typeof emptyMessage === 'string' ? 'items-center' : 'items-end pb-0.5'}`}>
             <p className="font-display italic text-xs text-wood-200/85">{emptyMessage}</p>
           </div>
         ) : (
