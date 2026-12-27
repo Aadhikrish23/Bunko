@@ -265,7 +265,7 @@ export class AIRuntime {
         if (outcome.success && !outcome.status?.match(/CONFIRMATION|CLARIFICATION/)) {
           const offer = await domain.followUpOffer(userId, plan, cleanRequest).catch(() => undefined);
           if (offer) {
-            pendingConfirmations.put(userId, { run: offer.run, label: offer.label, collection: offer.collection, cancelMessage: offer.cancelMessage });
+            pendingConfirmations.put(userId, { run: offer.run, label: offer.label, collection: offer.collection, cancelMessage: offer.cancelMessage, question: offer.question, keep: true });
             return finish({ ...outcome, message: `${outcome.message} ${offer.question}` });
           }
         }

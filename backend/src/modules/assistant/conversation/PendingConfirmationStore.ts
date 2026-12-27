@@ -10,6 +10,10 @@ interface PendingConfirmation {
   cancelMessage?: string;
   /** What the question named, e.g. "Red Dead Redemption 2". */
   label: string;
+  /** The question as asked, to ask again if another message came in between. */
+  question?: string;
+  /** An offer that can wait out an unrelated message (never a removal). */
+  keep?: boolean;
   expiresAt: number;
 }
 
@@ -20,22 +24,42 @@ const TTL_MS = 5 * 60 * 1000;
  * One pending action per user; it is consumed by the very next message.
  */
 class PendingConfirmationStore {
-  private readonly pending = new Map<string, PendingConfirmation>();
+  // Newest last. A new question goes on top; an offer that waited out another message goes underneath.
+  private readonly pending = new Map<string, PendingConfirmation[]>();
+
+  private live(userId: string): PendingConfirmation[] {
+    const list = (this.pending.get(userId) ?? []).filter((p) => p.expiresAt > Date.now());
+    this.pending.set(userId, list);
+    return list;
+  }
 
   put(userId: string, value: Omit<PendingConfirmation, "expiresAt">) {
-    this.pending.set(userId, { ...value, expiresAt: Date.now() + TTL_MS });
+    const list = this.live(userId).filter((p) => p.label !== value.label);
+    // Removals never wait: a "yes" must always be for the question just asked.
+    const kept = value.keep ? list.filter((p) => p.keep) : list.filter((p) => p.keep);
+    this.pending.set(userId, [...kept, { ...value, expiresAt: Date.now() + TTL_MS }].slice(-3));
+  }
+
+  /** Puts an offer back under whatever was asked since (it was not answered, and not refused). */
+  restore(userId: string, value: PendingConfirmation) {
+    if (value.expiresAt <= Date.now()) return;
+    this.pending.set(userId, [value, ...this.live(userId).filter((p) => p.label !== value.label)].slice(-3));
   }
 
   has(userId: string): boolean {
-    const value = this.pending.get(userId);
-    return !!value && value.expiresAt > Date.now();
+    return this.live(userId).length > 0;
   }
 
-  /** Returns and clears the pending action, if it hasn't expired. */
+  /** The question still waiting underneath, to ask again. */
+  waiting(userId: string): string | undefined {
+    const next = this.live(userId).slice(-1)[0];
+    return next ? next.question ?? next.label : undefined;
+  }
+
+  /** Returns and clears the newest pending action, if it hasn't expired. */
   take(userId: string): PendingConfirmation | null {
-    const value = this.pending.get(userId);
-    this.pending.delete(userId);
-    return value && value.expiresAt > Date.now() ? value : null;
+    const list = this.live(userId);
+    return list.pop() ?? null;
   }
 }
 

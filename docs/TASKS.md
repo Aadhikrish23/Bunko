@@ -1531,3 +1531,11 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] "which books did i give 5 stars", "rated 4 or higher", "what is on my finished list"
 - [x] Vague follow-ups, "undo that too", "delete my account" and "rename X to Y" (no word shelf) get a straight answer
 - [ ] Still open: compound questions answered in full, one pending question at a time, review text next to a messy status clause, "rate dune 10 stars" clamped silently, reading progress cannot be saved
+
+### T-154 — Assistant round 28
+- [x] An offer ("mark it Finished?") waits out an unrelated message instead of being lost; a reply that answers an older question says so
+- [x] Two-part questions answer both halves (and say what they could not answer); average rating
+- [x] "rate dune 10 stars" asks instead of picking 5; a review that ends with its stars keeps the words and the rating
+- [x] Recommendations no longer justify a pick by a shared broad genre ("Fiction"); the model is told to suggest a series by its first book
+- [x] Chat panel stays pinned to the latest message as cards and buttons lay out
+- [ ] Not done: saving reading progress ("page 120") needs a ticket and an SRS decision first; the assistant says so honestly

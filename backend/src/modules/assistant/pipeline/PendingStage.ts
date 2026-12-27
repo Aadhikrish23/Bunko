@@ -17,7 +17,25 @@ export type PendingOutcome =
  * anything else drops it and is handled as a new request.
  */
 export async function handlePending(userId: string, message: string): Promise<PendingOutcome> {
+  const { outcome, taken } = await answerPending(userId, message);
+  // Not answered at all: an offer carries on waiting, under whatever the next message brings.
+  if (outcome.kind === "none" && taken) pendingConfirmations.restore(userId, taken);
+  // Answered, with an older question still open: say so, so a later "yes" is not a surprise.
+  const waiting = pendingConfirmations.waiting(userId);
+  if (waiting && outcome.kind === "reply") {
+    return { kind: "reply", response: { ...outcome.response, message: `${outcome.response.message}\n\nStill waiting on an earlier question: ${waiting}` } };
+  }
+  return outcome;
+}
+
+async function answerPending(userId: string, message: string): Promise<{ outcome: PendingOutcome; taken: ReturnType<typeof pendingConfirmations.take> }> {
   const pending = pendingConfirmations.take(userId);
+  const taken = pending?.keep ? pending : null;
+  const outcome = await decide(userId, message, pending);
+  return { outcome, taken };
+}
+
+async function decide(userId: string, message: string, pending: ReturnType<typeof pendingConfirmations.take>): Promise<PendingOutcome> {
   if (!pending) return { kind: "none" };
 
   const rest = pending.run ? yesAndMore(message) : undefined;

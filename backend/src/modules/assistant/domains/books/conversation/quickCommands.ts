@@ -175,7 +175,18 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
     ];
   }
   if ((m = typed.match(/^(?:please\s+)?review\s+(?:for\s+|of\s+|on\s+)?(.+?)\s*:\s*(.+)$/i))) {
-    return [intent(BookIntent.ReviewBook, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Text, value: m[2]!.trim() }])];
+    // "review for X: loved it, 5 stars. DNF'd? no never": the stars are a rating; a short question tacked on after them is not part of the review.
+    const body = m[2]!.trim();
+    const tail = body.match(/^(.*?)[\s,.;-]*\b([1-5])\s*(?:stars?|\/\s*5)\b[.!]?\s*([^.]*\?.*)?$/i);
+    if (tail && tail[1]!.trim().split(/\s+/).length >= 2) {
+      return [
+        intent(BookIntent.RateBook, [bookT(clean(m[1]!))], [
+          { type: IntentParameterType.Rating, value: Number(tail[2]) },
+          { type: IntentParameterType.Text, value: tail[1]!.trim() },
+        ]),
+      ];
+    }
+    return [intent(BookIntent.ReviewBook, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Text, value: body }])];
   }
   if ((m = text.match(/^(?:actually\s+|no\s+)?(?:please\s+)?(?:make|change|set|update)\s+(that|it|this(?:\s+one)?|that one|.+?)\s+(?:to\s+|a\s+)?(\d+(?:\.\d+)?)\s*(?:stars?|\/\s*5)?$/i)) || (m = text.match(/^(.+?)\s+(?:should|ought to)\s+(?:be|have)\s+(?:a\s+)?(\d+(?:\.\d+)?)\s*(?:stars?|\/\s*5)?(?:\s*,?\s*not\s+\d+(?:\.\d+)?(?:\s*stars?)?)?$/i))) {
     const stars = Number(m[2]);
@@ -330,7 +341,8 @@ export function splitRatingList(message: string): string {
 /** Every clause of a message as intents, or undefined if any clause isn't a plain command. */
 export function parseCommands(message: string, ownedTitles: string[] = [], shelfNames: string[] = []): AIIntent[] | undefined {
   const { text: masked, restore } = maskTitles(message, ownedTitles);
-  const text = splitRatingList(masked);
+  // "review X: loved it, 5 stars. DNF'd? no never": a short question tacked on after the stars is the reader thinking aloud.
+  const text = splitRatingList(masked.replace(/^(\s*(?:please\s+)?review\b.*?\b[1-5]\s*(?:stars?|\/\s*5)\b)[.!]?\s+[^.]{0,40}\?.*$/i, '$1'));
   const clauses = splitClauses(text);
   const out: AIIntent[] = [];
   let lastCreatedShelf: string | undefined;
