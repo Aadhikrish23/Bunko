@@ -91,19 +91,20 @@
   /* Wood-grain textures for the Shelves view (T-016 UI) — CSS-only, no
      image asset, so it stays crisp at any size and costs nothing to load. */
   .bg-wood-frame {
-    background-color: #6b4726;
+    background-color: var(--sh-frame, #6b4726);
     background-image:
       repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 7px),
-      linear-gradient(180deg, #7a5330 0%, #5e3d20 100%);
+      linear-gradient(180deg, var(--sh-frame-top, #7a5330) 0%, var(--sh-frame-bottom, #5e3d20) 100%);
   }
 
   /* The bookcase itself: two uprights, a moulded top that overhangs them and a plinth on feet. */
-  /* A free-standing rack in honey-finish wood: sides, top and plinth. */
+  /* A free-standing rack: sides, top and plinth. The colours come from the page's shelf theme
+     (data-shelf-theme on the Shelves page); with none set it is the honey-finish wood. */
   .bookcase {
     position: relative;
     margin: 18px 6px 16px;
     padding: 0 8px;
-    border-inline: 2px solid #4a200c;
+    border-inline: 2px solid var(--sh-case-4, #4a200c);
     box-shadow:
       inset 6px 0 8px -4px rgba(255, 205, 150, 0.3),
       inset -6px 0 8px -4px rgba(0, 0, 0, 0.45),
@@ -114,7 +115,13 @@
     content: '';
     position: absolute;
     inset-inline: -6px;
-    background: linear-gradient(180deg, #d38a4c 0 3px, #a85a26 4px, #7a3b17 70%, #4a200c 100%);
+    background: linear-gradient(
+      180deg,
+      var(--sh-case-1, #d38a4c) 0 3px,
+      var(--sh-case-2, #a85a26) 4px,
+      var(--sh-case-3, #7a3b17) 70%,
+      var(--sh-case-4, #4a200c) 100%
+    );
     border-radius: 3px;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
   }
@@ -135,23 +142,77 @@
 
   /* A board: its top face catching the light, then the edge that carries the label. */
   .bg-wood-plank {
-    background-color: #95501f;
+    background-color: var(--sh-plank, #95501f);
     background-image:
-      linear-gradient(180deg, #e3a566 0 2px, #c07a3c 3px 5px, #6e3413 6px, #9c5524 8px, #7d3f19 100%),
+      linear-gradient(
+        180deg,
+        var(--sh-plank-1, #e3a566) 0 2px,
+        var(--sh-plank-2, #c07a3c) 3px 5px,
+        var(--sh-plank-3, #6e3413) 6px,
+        var(--sh-plank-4, #9c5524) 8px,
+        var(--sh-plank-5, #7d3f19) 100%
+      ),
       repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 7px);
   }
 
   /* The back panel: vertical boards with their grain, shaded under the board overhead. */
   .bg-shelf-back {
-    background-color: #5c2a10;
+    background-color: var(--sh-back, #5c2a10);
     background-image:
-      linear-gradient(to top, #b06c34 0, #8a461e 5px, rgba(0, 0, 0, 0.4) 8px, transparent 9px),
+      linear-gradient(to top, var(--sh-back-edge-1, #b06c34) 0, var(--sh-back-edge-2, #8a461e) 5px, rgba(0, 0, 0, 0.4) 8px, transparent 9px),
       linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent 34px),
       repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 74px),
       repeating-linear-gradient(94deg, rgba(255, 190, 130, 0.07) 0 3px, transparent 3px 11px, rgba(0, 0, 0, 0.14) 11px 13px, transparent 13px 29px);
     box-shadow:
       inset 12px 0 14px -10px rgba(0, 0, 0, 0.75),
       inset -12px 0 14px -10px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Shelf themes: only the variables change. */
+  [data-shelf-theme='forest'] {
+    --sh-frame: #2f5d3a;
+    --sh-frame-top: #3a6e47;
+    --sh-frame-bottom: #24472d;
+    --sh-case-1: #8fc79a;
+    --sh-case-2: #4d8a5e;
+    --sh-case-3: #2f6a42;
+    --sh-case-4: #163a24;
+    --sh-plank: #2f6a42;
+    --sh-plank-1: #b4e0bb;
+    --sh-plank-2: #6aa87a;
+    --sh-plank-3: #1f4a2e;
+    --sh-plank-4: #3b7a50;
+    --sh-plank-5: #2a5e3b;
+    --sh-back: #12301f;
+    --sh-back-edge-1: #4d8a5e;
+    --sh-back-edge-2: #2f6a42;
+  }
+  [data-shelf-theme='midnight'] {
+    --sh-frame: #27407f;
+    --sh-frame-top: #324d96;
+    --sh-frame-bottom: #1d2f60;
+    --sh-case-1: #8fa8ee;
+    --sh-case-2: #5470c6;
+    --sh-case-3: #2f4a96;
+    --sh-case-4: #141f45;
+    --sh-plank: #2f4a96;
+    --sh-plank-1: #b5c6f6;
+    --sh-plank-2: #6a86d6;
+    --sh-plank-3: #16224d;
+    --sh-plank-4: #3b5aae;
+    --sh-plank-5: #28408a;
+    --sh-back: #0f1633;
+    --sh-back-edge-1: #4a64b8;
+    --sh-back-edge-2: #2f4a96;
+  }
+  /* Winter keeps the wood and hangs a string of lights and a garland along each top rail. */
+  [data-shelf-theme='winter'] .bookcase::before {
+    background:
+      radial-gradient(circle at 9px 11px, #ff5a4d 0 2.6px, transparent 3.4px) 0 0 / 54px 18px repeat-x,
+      radial-gradient(circle at 27px 11px, #ffd34d 0 2.6px, transparent 3.4px) 0 0 / 54px 18px repeat-x,
+      radial-gradient(circle at 45px 11px, #5ad07a 0 2.6px, transparent 3.4px) 0 0 / 54px 18px repeat-x,
+      linear-gradient(180deg, transparent 6px, #2f6b3c 6px 9px, transparent 9px) 0 0 / 100% 18px no-repeat,
+      linear-gradient(180deg, var(--sh-case-1, #d38a4c) 0 3px, var(--sh-case-2, #a85a26) 4px, var(--sh-case-3, #7a3b17) 70%, var(--sh-case-4, #4a200c) 100%);
   }
 
   /* Something on the shelf beside the books, only where there is room for it. */
@@ -166,6 +227,19 @@
       display: block;
     }
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ornament-flame {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: ornament-flicker 2.4s ease-in-out infinite;
+  }
+}
+@keyframes ornament-flicker {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  30% { transform: scale(0.94, 1.06) rotate(-2deg); }
+  60% { transform: scale(1.04, 0.96) rotate(2deg); }
 }
 
 /* Authentic 3D Book Page Turning Keyframes (Steven Monson & Anya Melnyk References) */

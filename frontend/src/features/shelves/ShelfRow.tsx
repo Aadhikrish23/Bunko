@@ -25,6 +25,10 @@ interface ShelfRowProps {
   onRemove?: (workId: string) => void;
   /** Shown on an empty rack; defaults to the plain shelf wording. */
   emptyMessage?: ReactNode;
+  /** Select mode: books are picked, not opened or dragged. */
+  selecting?: boolean;
+  selectedIds?: ReadonlySet<string>;
+  onToggleSelect?: (workId: string) => void;
 }
 
 // One tier/rack of the bookcase: an optional label plaque,
@@ -48,6 +52,9 @@ export function ShelfRow({
   onOpen,
   onRemove,
   emptyMessage = 'No books yet. Drag some here.',
+  selecting = false,
+  selectedIds,
+  onToggleSelect,
 }: ShelfRowProps) {
   // Which book is pulled out, so that the others can lean aside for it.
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -76,7 +83,7 @@ export function ShelfRow({
         className={`bg-shelf-back relative flex h-[164px] items-end px-3 pb-1.5 ${viewMode === 'cover' ? 'gap-2' : 'gap-0.5'}`}
       >
         {works.length === 0 ? (
-          <div className="ornament-space flex h-full w-full items-center justify-center text-center">
+          <div className={`ornament-space flex h-full w-full justify-center text-center ${typeof emptyMessage === 'string' ? 'items-center' : 'items-end pb-0.5'}`}>
             <p className="font-display italic text-xs text-wood-200/85">{emptyMessage}</p>
           </div>
         ) : (
@@ -139,7 +146,10 @@ export function ShelfRow({
                   : undefined
               }
               onOpen={onOpen}
-              onRemove={onRemove}
+              onRemove={selecting ? undefined : onRemove}
+              selecting={selecting}
+              selected={selectedIds?.has(work.id) ?? false}
+              onToggleSelect={onToggleSelect}
             />
             </Fragment>
           ))

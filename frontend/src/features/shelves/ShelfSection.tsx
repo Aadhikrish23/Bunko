@@ -66,6 +66,10 @@ interface ShelfSectionProps {
   onDeleteShelf?: () => void;
   onRenameShelf?: (name: string) => Promise<unknown>;
   emptyMessage?: string;
+  /** Select mode, with the books picked so far (keyed by work id). */
+  selecting?: boolean;
+  selectedIds?: ReadonlySet<string>;
+  onToggleSelect?: (pick: ShelfDrag) => void;
 }
 
 // One shelf's own section of the bookcase (T-116) — every shelf renders one of these, always,
@@ -96,6 +100,9 @@ export function ShelfSection({
   onDeleteShelf,
   onRenameShelf,
   emptyMessage,
+  selecting = false,
+  selectedIds,
+  onToggleSelect,
 }: ShelfSectionProps) {
   const tabKey = shelfId ? `shelf:${shelfId}` : 'unshelved';
   const arrangementQuery = useShelfArrangement(tabKey, Boolean(shelfId));
@@ -365,6 +372,9 @@ export function ShelfSection({
               else onOpen(workId);
             }}
             onRemove={onRemove && ((workId) => onRemove(workId, rack.find((w) => w.id === workId)?.volumeIds))}
+            selecting={selecting}
+            selectedIds={selectedIds}
+            onToggleSelect={(workId) => onToggleSelect?.({ workId, fromShelfId: shelfId, volumeIds: rack.find((w) => w.id === workId)?.volumeIds })}
             emptyMessage={index === 0 && board === 0 ? emptyMessage : <Ornament seed={`${name}-${index}-${board}`} />}
           />
           ))}
