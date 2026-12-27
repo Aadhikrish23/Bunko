@@ -1539,3 +1539,9 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] Recommendations no longer justify a pick by a shared broad genre ("Fiction"); the model is told to suggest a series by its first book
 - [x] Chat panel stays pinned to the latest message as cards and buttons lay out
 - [ ] Not done: saving reading progress ("page 120") needs a ticket and an SRS decision first; the assistant says so honestly
+
+### T-155 — Spoiler-aware answers (step 4)
+- [x] A plot question about a book in the library ("who is the Other in Piranesi", "does he turn out to be bad") is answered from the chapters the reader has read: up to their saved place, or the whole book once Finished. Later chapters are never sent. Needs the book-text setting and a digital copy; otherwise the reply says what is missing
+- [x] ai-service `/internal/book-answer` (answers only from the text given, says so when it has not come up, never hints at later events)
+- [ ] Not yet checked end to end with a real EPUB and a saved place; the excerpt picker and the prompt are covered by tests
+- [ ] Later: a page-bound answer for books read as physical copies (no text), notes and highlights as extra context

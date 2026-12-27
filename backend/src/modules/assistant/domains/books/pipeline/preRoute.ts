@@ -27,6 +27,8 @@ import {
 import { undoFacets, undoLastChange, UNDO_ASK, UNDO_SCOPED } from './undo';
 import { MOOD_STOPWORDS } from '../actions/readTools';
 import { mainTitle as mainTitleOf } from '../text/match';
+import { answerFromChaptersRead } from '../../../../ai/spoiler-answer.service';
+import { AppError } from '../../../../../lib/app-error';
 import { searchBookMetadata } from '../../../../metadata/metadata.service';
 import { bestCandidate, ownedCopyOf } from '../actions/libraryTools';
 import pendingConfirmations from '../../../conversation/PendingConfirmationStore';
@@ -175,6 +177,18 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // A question about what happens in a book: not answered here, so no spoilers leak and nothing is made up.
   const PLOT_ASK = /\b(?:turn out|twist|spoil\w*|who (?:is|was|are|were|did|killed)\b(?!\s+the (?:author|writer|narrator|translator|publisher|illustrator))|villain|(?:the )?ending|how does (?:it|the book) end|does \w+ die|what happens (?:next|at the end|to \w+))/i;
   if (PLOT_ASK.test(message) && !EXPLICIT_ACTION.test(message) && (namedTitles(message, titles).length > 0 || MENTIONS_POINTER.test(message) || pageTitle)) {
+    // Answered only from the chapters this reader has read (or all of it, once finished). Nothing past their place is used.
+    const subject = namedTitles(message, titles)[0] ?? (MENTIONS_POINTER.test(message) ? currentTitle : undefined) ?? pageTitle ?? undefined;
+    const held = subject ? books.find((b) => b.title === subject) : undefined;
+    if (held) {
+      try {
+        const result = await answerFromChaptersRead(userId, held._id, message);
+        const scope = held.status === 'FINISHED' ? 'the whole book' : `what you’ve read, up to ${result.readThrough}`;
+        return reply(`${result.answer}\n\n(From ${scope}, so nothing later is given away. Answered by AI.)`);
+      } catch (error) {
+        if (error instanceof AppError) return reply(error.message);
+      }
+    }
     return reply('I don’t answer questions about what happens in a book here, so nothing gets spoiled or made up. To catch up safely, ask for a summary of a chapter you’ve read, like “summarize chapter 2 of Piranesi”, or open the book and use its chapter summaries.');
   }
 

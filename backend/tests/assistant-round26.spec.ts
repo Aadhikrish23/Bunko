@@ -2,6 +2,7 @@ import '../src/config/env';
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures/auth.fixture';
 import { prisma } from '../src/config/prisma';
+import { pickExcerpts } from '../src/modules/ai/spoiler-answer.service';
 
 // Round 26: what a messy, natural message does. Every test checks the database as well as the reply.
 
@@ -51,7 +52,7 @@ test.describe('round 26: natural messages', () => {
     await library(authedRequest, ['Piranesi']);
     expect((await chat(authedRequest, 'rename space shelf to sci fi faves')).message).toContain('Rename shelf');
     expect((await chat(authedRequest, 'im about halfway through piranesi, on page 120')).message).toContain('your place');
-    expect((await chat(authedRequest, 'no spoilers pls but who is the other in piranesi and does he turn out to be bad')).message).toContain('spoiled');
+    expect((await chat(authedRequest, 'no spoilers pls but who is the other in piranesi and does he turn out to be bad')).message).toContain('book-text setting');
   });
 });
 
@@ -129,5 +130,26 @@ test.describe('round 28: an offer waits out an unrelated question', () => {
     await chat(authedRequest, 'yes please');
     const row = await prisma.userWork.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Dune! } } });
     expect(row?.status).toBe('FINISHED');
+  });
+});
+
+test.describe('round 29: spoiler-aware answers', () => {
+  const unit = (label: string, text: string) => ({ structuralId: label, label, text }) as never;
+
+  test('only the chapters handed in are used, and the question picks the relevant ones', () => {
+    const filler = 'The corridor was long and quiet and the tide came in. '.repeat(120);
+    const read = [unit('Chapter 1', `${filler}`), unit('Chapter 2', `The Other left a note about the statues. ${filler}`), unit('Chapter 3', filler), unit('Chapter 4', filler), unit('Chapter 5', filler)];
+    const picked = pickExcerpts(read, 'who is the Other', 9000);
+    expect(picked).toContain('[Chapter 2]');
+    expect(picked).toContain('[Chapter 5]');
+    expect(picked.length).toBeLessThan(13_000);
+    expect(pickExcerpts(read.slice(0, 2), 'anything', 100_000)).not.toContain('Chapter 3');
+  });
+
+  test('without a digital copy the answer says why, and nothing is guessed', async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: true } });
+    await library(authedRequest, ['Piranesi']);
+    const reply = (await chat(authedRequest, 'who is the other in piranesi, does he turn out to be bad')).message;
+    expect(reply).toContain('digital copy');
   });
 });

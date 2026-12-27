@@ -254,6 +254,17 @@ def chapter_summary(title: str, chapter_label: str, text: str, llm: Llm) -> dict
     return {"summary": prompts.unescape(summary).strip(), "model": llm.model}
 
 
+def book_answer(title: str, read_through: str, question: str, excerpts: str, llm: Llm) -> dict[str, Any]:
+    """A plot question answered from the chapters the reader has read. Nothing is stored here."""
+    answer = llm.generate_text(
+        system=prompts.BOOK_ANSWER_SYSTEM,
+        prompt=prompts.book_answer_prompt(title, read_through, question, excerpts),
+        max_tokens=1_000,
+        timeout=45.0,
+    )
+    return {"answer": prompts.unescape(answer).strip(), "model": llm.model}
+
+
 def translate(text: str, target_language: str, llm: Llm) -> dict[str, Any]:
     """One segment of a chapter, a page, or a selection the reader owns (T-089). Nothing is
     stored here; the Express API keeps the result for that reader only."""
