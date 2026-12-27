@@ -88,3 +88,46 @@ test.describe('round 27: lists, labels and questions', () => {
     expect((await chat(authedRequest, 'delete my account')).message).toContain('Settings');
   });
 });
+
+test.describe('round 28: questions, ratings over 5, review with stars', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('both halves of a two-part question are answered', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune', 'Circe']);
+    await chat(authedRequest, 'rate dune 5');
+    await chat(authedRequest, 'rate circe 3');
+    const reply = (await chat(authedRequest, 'how many books do i have and whats my average rating')).message;
+    expect(reply).toContain('2 books');
+    expect(reply).toContain('4.0');
+  });
+
+  test('"rate dune 10 stars" asks instead of picking 5', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune']);
+    const reply = (await chat(authedRequest, 'rate dune 10 stars')).message;
+    expect(reply).toContain('1 to 5');
+  });
+
+  test('a review that ends with its stars keeps the words and the rating', async ({ authedRequest, testUser }) => {
+    const ids = await library(authedRequest, ['Piranesi']);
+    await chat(authedRequest, "review for piranesi: the house felt like a character and i cried at the ending, 5 stars. DNF'd? no never");
+    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Piranesi! } } });
+    expect(review).toMatchObject({ rating: 5, body: 'the house felt like a character and i cried at the ending' });
+  });
+});
+
+test.describe('round 28: an offer waits out an unrelated question', () => {
+  test('"yes" still finishes the book after a question in between', async ({ authedRequest, testUser }) => {
+    test.setTimeout(120000);
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+    const ids = await library(authedRequest, ['Dune']);
+    await chat(authedRequest, 'start reading dune');
+    const offer = (await chat(authedRequest, 'rate dune 4')).message;
+    expect(offer).toContain('Finished');
+    await chat(authedRequest, 'what am i reading right now?');
+    await chat(authedRequest, 'yes please');
+    const row = await prisma.userWork.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Dune! } } });
+    expect(row?.status).toBe('FINISHED');
+  });
+});

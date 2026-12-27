@@ -58,6 +58,27 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
     requestAnimationFrame(() => scroller.scrollTo({ top: scroller.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }));
   }, [turns.length, chat.isPending, reducedMotion, status.isLoading]);
 
+  // Cards, buttons and fonts settle after a reply lands, which moves the end of the thread: stay at the bottom
+  // while the reader is already there (or just opened the panel), so the Yes / No buttons are never below the fold.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const content = scroller?.firstElementChild;
+    if (!scroller || !content || typeof ResizeObserver === 'undefined') return;
+    let pinned = true;
+    const onScroll = () => {
+      pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    const observer = new ResizeObserver(() => {
+      if (pinned) scroller.scrollTop = scroller.scrollHeight;
+    });
+    observer.observe(content);
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, [status.isLoading, status.data?.consent.generative]);
+
   // The composer grows with what's typed, up to a few lines.
   useEffect(() => {
     const el = inputRef.current;

@@ -61,12 +61,16 @@ interface Pick {
  * Why a to-read book suits this reader: a book they named ("something like Piranesi") first,
  * then authors and genres of what they loved, then series they're already in.
  */
+// A shared "Fiction" says nothing about taste: only a specific genre counts as a reason.
+const BROAD_GENRES = new Set(['fiction', 'nonfiction', 'non fiction', 'general', 'literature', 'novel', 'novels', 'books', 'juvenile fiction', 'adult']);
+const specific = (g: string) => !BROAD_GENRES.has(norm(g));
+
 function rankToRead(books: BookRecord[], hint: string): Pick[] {
   const loved = books.filter((b) => b.isFavourite || (b.rating ?? 0) >= 4);
   const lovedAuthors = new Map<string, string>();
   for (const b of loved) for (const a of b.authors) lovedAuthors.set(norm(a), b.title);
   const lovedGenres = new Map<string, number>();
-  for (const b of loved) for (const g of b.genres) lovedGenres.set(norm(g), (lovedGenres.get(norm(g)) ?? 0) + 1);
+  for (const b of loved) for (const g of b.genres.filter(specific)) lovedGenres.set(norm(g), (lovedGenres.get(norm(g)) ?? 0) + 1);
   const finishedSeries = new Set(books.filter((b) => b.status === 'FINISHED' && b.seriesName).map((b) => norm(b.seriesName!)));
   // "like Piranesi": the reader's own copy of the book they named, if they have it.
   const like = namedTitles(hint, books.map((b) => b.title))
@@ -82,9 +86,9 @@ function rankToRead(books: BookRecord[], hint: string): Pick[] {
       let score = 0;
       let reason = WAITING;
       const author = book.authors.find((a) => lovedAuthors.has(norm(a)));
-      const genre = book.genres.find((g) => lovedGenres.has(norm(g)));
+      const genre = book.genres.filter(specific).find((g) => lovedGenres.has(norm(g)));
       const likeAuthor = like && book.authors.find((a) => like.authors.some((x) => norm(x) === norm(a)));
-      const likeGenre = like && book.genres.find((g) => like.genres.some((x) => norm(x) === norm(g)));
+      const likeGenre = like && book.genres.filter(specific).find((g) => like.genres.some((x) => norm(x) === norm(g)));
       if (likeAuthor) {
         score += 8;
         reason = `it's by ${likeAuthor}, like ${like!.title}`;

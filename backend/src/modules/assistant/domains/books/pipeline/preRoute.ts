@@ -136,6 +136,14 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     );
   }
 
+  // "rate dune 10 stars": stars only go to 5, so ask instead of quietly picking one.
+  {
+    const over = message.match(/\b(\d+(?:\.\d+)?)\s*stars?\b/i);
+    if (over && Number(over[1]) > 5 && !/\b(?:out of|\/)\s*(?:10|100)\b/i.test(message) && /\b(rate|rated|rating|give|gave|make|set|change|update)\b/i.test(message)) {
+      return reply('Ratings in Bunko are whole stars from 1 to 5, so I didn’t change anything. Which would you like, 1 to 5?');
+    }
+  }
+
   // "and the other one too", "same for the stand": which book, and what to do, is not said.
   if (/^(?:and\s+|also\s+)?(?:the\s+)?(?:other|same)\s+(?:one|book)(?:\s+too)?[.!]*$|^(?:and\s+|also\s+)?same for\b|^(?:and\s+)?the other one too[.!]*$/i.test(message.trim()) && namedTitles(message, titles).length === 0) {
     return reply('Which book do you mean, and what should I do with it? Tell me the title, like “mark Circe as finished” or “rate Dune 4”.');
@@ -274,6 +282,19 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // Questions about the reader's own records, answered from their data.
   const isQuestion = LOOKS_LIKE_QUESTION.test(message.trim()) || isQuestionOnly(message);
   if (isQuestion) {
+    // "whats on my tbr and what have i rated 4 or higher?": each part is answered, none dropped.
+    const parts = message.split(/\?\s+|\s+and\s+(?=(?:what|which|how|who|whats|what's|where|do|did|have|show)\b)|\s*,\s*and\s+(?=(?:what|which|how|who|whats|what's|where|do|did|have|show)\b)/i).map((p) => p.trim().replace(/\?+$/, '')).filter((p) => p.split(/\s+/).length >= 2);
+    if (parts.length >= 2 && parts.length <= 4) {
+      const answers: string[] = [];
+      const unanswered: string[] = [];
+      for (const part of parts) {
+        const one = await answerFromLibrary(withPageBook(part + '?', pageTitle), { userId, books, shelves, currentTitle });
+        if (one) answers.push(one);
+        else unanswered.push(part);
+      }
+      if (answers.length === parts.length) return reply(answers.join(' '));
+      if (answers.length > 0) return reply(`${answers.join(' ')} I couldn’t answer “${unanswered.join('”, “')}” from your library, so I left that part out.`);
+    }
     const answer = await answerFromLibrary(withPageBook(message, pageTitle), { userId, books, shelves, currentTitle });
     if (answer) return reply(answer);
   }

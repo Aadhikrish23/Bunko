@@ -185,6 +185,14 @@ export async function answerFromLibrary(question: string, ctx: AnswerContext): P
     return matching.length ? `${ask.some(matching.length)} ${titlesOf(matching)}.` : ask.none;
   }
 
+  // "what's my average rating"
+  if (/\baverage\b.*\brating\b|\brating\b.*\baverage\b|\bhow (?:do|did) i rate on average\b/.test(q)) {
+    const rated = books.filter((b) => b.rating);
+    if (rated.length === 0) return "You haven't rated any books yet.";
+    const mean = rated.reduce((sum, b) => sum + (b.rating ?? 0), 0) / rated.length;
+    return `Your average rating is ${mean.toFixed(1)} stars across ${countWord(rated.length, 'rated book')}.`;
+  }
+
   // "which books did i give 5 stars", "what have i rated 4 or higher": by the reader's own ratings.
   const byRating = /\b([1-5])\s*(?:-?\s*stars?)?\s*(or (?:higher|more|above|better|up)|and (?:up|above)|\+)?/.exec(q);
   if (byRating && /\b(which|what|list|show|any)\b/.test(q) && /\b(rated|rate|gave|give|stars?|rating)\b/.test(q)) {
