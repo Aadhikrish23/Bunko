@@ -68,7 +68,7 @@ export function sameAuthors(held: string[], wanted: string[]): boolean {
 }
 
 /** Best metadata match for what the reader asked for: title first, author as a tie-breaker. */
-function bestCandidate(query: string, candidates: MetadataCandidate[]): { candidate: MetadataCandidate; score: number } | undefined {
+export function bestCandidate(query: string, candidates: MetadataCandidate[]): { candidate: MetadataCandidate; score: number } | undefined {
   const [titlePart, authorPart] = query.split(/\s+by\s+/i);
   const scored = candidates.map((candidate) => {
     let score = titleScore(titlePart ?? query, candidate.title);

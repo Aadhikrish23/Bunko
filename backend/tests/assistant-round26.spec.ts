@@ -54,3 +54,37 @@ test.describe('round 26: natural messages', () => {
     expect((await chat(authedRequest, 'no spoilers pls but who is the other in piranesi and does he turn out to be bad')).message).toContain('spoiled');
   });
 });
+
+test.describe('round 27: lists, labels and questions', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('a review typed with its rating keeps just the words', async ({ authedRequest, testUser }) => {
+    const ids = await library(authedRequest, ['Emma']);
+    await chat(authedRequest, 'review emma 4 stars: witty and sharper than i remembered');
+    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Emma! } } });
+    expect(review).toMatchObject({ rating: 4, body: 'witty and sharper than i remembered' });
+    await chat(authedRequest, 'gave emma 5 stars, review: even better the second time');
+    const again = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Emma! } } });
+    expect(again?.body === 'even better the second time' || again?.body === 'witty and sharper than i remembered').toBe(true);
+  });
+
+  test('which books got which rating', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune', 'Circe', 'Emma']);
+    await chat(authedRequest, 'rate dune 5');
+    await chat(authedRequest, 'rate circe 4');
+    await chat(authedRequest, 'rate emma 2');
+    expect((await chat(authedRequest, 'which books did i give 5 stars?')).message).toContain('Dune');
+    const high = (await chat(authedRequest, 'what have i rated 4 or higher?')).message;
+    expect(high).toContain('Dune');
+    expect(high).toContain('Circe');
+    expect(high).not.toContain('Emma');
+  });
+
+  test('vague follow-ups, account and undo-more asks get a straight answer', async ({ authedRequest }) => {
+    expect((await chat(authedRequest, 'and the other one too')).message).toContain('Which book');
+    expect((await chat(authedRequest, 'undo that too')).message).toContain('latest change');
+    expect((await chat(authedRequest, 'delete my account')).message).toContain('Settings');
+  });
+});

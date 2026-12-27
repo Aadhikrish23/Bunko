@@ -27,6 +27,8 @@ import {
 import { undoFacets, undoLastChange, UNDO_ASK, UNDO_SCOPED } from './undo';
 import { MOOD_STOPWORDS } from '../actions/readTools';
 import { mainTitle as mainTitleOf } from '../text/match';
+import { searchBookMetadata } from '../../../../metadata/metadata.service';
+import { bestCandidate, ownedCopyOf } from '../actions/libraryTools';
 import pendingConfirmations from '../../../conversation/PendingConfirmationStore';
 import { confirmationResponse } from '../../../pipeline/Replies';
 import { AddBookTool, sameAuthors } from '../actions/libraryTools';
@@ -134,8 +136,23 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     );
   }
 
+  // "and the other one too", "same for the stand": which book, and what to do, is not said.
+  if (/^(?:and\s+|also\s+)?(?:the\s+)?(?:other|same)\s+(?:one|book)(?:\s+too)?[.!]*$|^(?:and\s+|also\s+)?same for\b|^(?:and\s+)?the other one too[.!]*$/i.test(message.trim()) && namedTitles(message, titles).length === 0) {
+    return reply('Which book do you mean, and what should I do with it? Tell me the title, like “mark Circe as finished” or “rate Dune 4”.');
+  }
+
+  // "undo that too", "undo the last 3 things": only the latest change can be taken back.
+  if (/^undo\b.*\b(?:too|also|again|everything|all|last\s+(?:\d+|two|three|few)|\d+\s+things)\b/i.test(message.trim())) {
+    return reply('I can only undo my latest change, one at a time, for half an hour after I make it. Say “undo” to take back the last one.');
+  }
+
+  // "delete my account": not something the assistant can touch.
+  if (/\b(?:delete|close|remove|cancel)\s+my\s+(?:account|profile|data)\b/i.test(message)) {
+    return reply('I can’t change your account from here. Account and data settings are in Settings.');
+  }
+
   // "rename space shelf to sci fi faves": renaming is done on the Shelves page.
-  if (/\b(?:rename|change the name of|retitle)\b[^.?!]*\bshel(?:f|ves)\b/i.test(message)) {
+  if (/\b(?:rename|change the name of|retitle)\b[^.?!]*\bshel(?:f|ves)\b/i.test(message) || (/^(?:(?:can|could|would) you\s+)?(?:please\s+)?rename\b/i.test(message.trim()) && shelves.some((s) => norm(message).includes(norm(s.name))))) {
     const named = shelves.find((s) => norm(message).includes(norm(s.name)));
     return reply(
       `I can’t rename shelves yet. Open the ⋯ menu beside ${named ? `“${named.name}”` : 'the shelf’s name'} on the Shelves page and choose Rename shelf.`,
@@ -306,6 +323,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
         i.targets = i.targets.map((t) => (t.type === IntentTargetType.Book && POINTS_BACK.test(t.name.trim()) ? { ...t, name: named[0]! } : t));
       }
     }
+    await splitUnownedLists(quick, books);
     // "make that 4 stars", "note: ...": "that" is the book the conversation is about.
     const POINTER_NAME = /^(?:it|this|that|this one|that one|that book|this book)$/i;
     if (currentTitle) {
@@ -325,5 +343,27 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
       if (answer) return reply(answer);
     }
     throw error;
+  }
+}
+
+/**
+ * "finished emma and circe", "add the hobbit and the martian to my tbr": when the whole text is not a book anyone
+ * has (nor one the catalogue knows), it is a list, and each part becomes its own command. Titles that hold an "and"
+ * ("Pride and Prejudice") are known to the catalogue as a whole, so they stay together.
+ */
+async function splitUnownedLists(intents: AIIntent[], books: { title: string }[]): Promise<void> {
+  const separators = /\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+/i;
+  for (let at = 0; at < intents.length; at++) {
+    const intent = intents[at]!;
+    const target = intent.targets.find((t) => t.type === IntentTargetType.Library || t.type === IntentTargetType.Book);
+    if (!target || ![BookIntent.AddBook, BookIntent.SetStatus].includes(intent.type as BookIntent)) continue;
+    const whole = target.name.trim();
+    const pieces = whole.split(separators).map((p) => p.trim()).filter(Boolean);
+    if (pieces.length < 2 || ownedCopyOf(whole, books)) continue;
+    if (pieces.every((p) => ownedCopyOf(p, books))) continue;
+    const found = bestCandidate(whole, await searchBookMetadata(whole).catch(() => []));
+    if (found && found.score >= 90) continue;
+    intents.splice(at, 1, ...pieces.map((name) => ({ ...intent, parameters: intent.parameters.map((p) => ({ ...p })), targets: intent.targets.map((t) => (t === target ? { ...t, name } : t)) })));
+    at += pieces.length - 1;
   }
 }

@@ -1524,3 +1524,10 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] Adding "X by Author" is not blocked by a same-titled book by someone else; the catalogue pick prefers an exact title and the book more readers have
 - [x] Honest replies for rename shelf, reading progress and plot/spoiler questions; delete-shelf help names the ⋯ menu
 - [ ] Compound question ("how many finished and what is the longest"), "emma: currently reading" asked a status it was given, bare undo while a question is pending
+
+### T-153 — Assistant round 27
+- [x] Lists of books not yet in the library ("finished emma and circe", "add the hobbit and the martian to my tbr") are split into one command each, unless the whole is a title the catalogue knows
+- [x] "review emma 4 stars: ..." is a rating with its words; a typed "review:" label is not part of the review; "note: ..." after another clause is a note on that book; "emma 5 stars, circe 3 stars"
+- [x] "which books did i give 5 stars", "rated 4 or higher", "what is on my finished list"
+- [x] Vague follow-ups, "undo that too", "delete my account" and "rename X to Y" (no word shelf) get a straight answer
+- [ ] Still open: compound questions answered in full, one pending question at a time, review text next to a messy status clause, "rate dune 10 stars" clamped silently, reading progress cannot be saved
