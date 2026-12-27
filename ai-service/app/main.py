@@ -43,6 +43,13 @@ class ChapterSummaryRequest(UserRequest):
     text: str = Field(min_length=1, max_length=20_000)
 
 
+class BookAnswerRequest(UserRequest):
+    title: str = Field(min_length=1, max_length=500)
+    readThrough: str = Field(min_length=1, max_length=500)
+    question: str = Field(min_length=1, max_length=1_000)
+    excerpts: str = Field(min_length=1, max_length=30_000)
+
+
 class TranslateRequest(UserRequest):
     # One segment of a chapter; Express splits chapters to stay under this.
     text: str = Field(min_length=1, max_length=12_000)
@@ -104,6 +111,11 @@ def recommendations(request: UserRequest, llm: Llm = Depends(get_llm)) -> dict[s
 @app.post("/internal/chapter-summary", dependencies=internal)
 def chapter_summary(request: ChapterSummaryRequest, llm: Llm = Depends(get_llm)) -> dict[str, Any]:
     return _generated(lambda: features.chapter_summary(request.title, request.chapterLabel, request.text, llm))
+
+
+@app.post("/internal/book-answer", dependencies=internal)
+def book_answer(request: BookAnswerRequest, llm: Llm = Depends(get_llm)) -> dict[str, Any]:
+    return _generated(lambda: features.book_answer(request.title, request.readThrough, request.question, request.excerpts, llm))
 
 
 @app.post("/internal/translate", dependencies=internal)
