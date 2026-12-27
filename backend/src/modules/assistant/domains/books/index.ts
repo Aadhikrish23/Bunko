@@ -70,7 +70,7 @@ export const booksPack: DomainPack = {
     keepModelReply: KEEP_MODEL_REPLY,
     looksLikeQuestion: LOOKS_LIKE_QUESTION,
     claimsAction: CLAIMS_ACTION,
-    notSureWhatToChange: "I'm not sure what you'd like me to change, so I left everything as it is. Could you say it another way?",
+    notSureWhatToChange: "I'm not sure what you'd like me to change, so I left everything as it is. Could you say it another way, like \"rate Dune 4\" or \"mark Circe as finished\"?",
     notSureWhich: "I'm not sure which book you mean, so I didn't change anything. Tell me the title and I'll do it.",
     missing: (names) =>
       `${names.map((n) => `"${n}"`).join(' and ')} ${names.length === 1 ? "isn't" : "aren't"} in your library, so I skipped that. Say "add ${names[0]}" first if you'd like it.`,

@@ -79,4 +79,4 @@ export function statedScore(message: string): { value: number; scale: number } |
 
 /** "it", "that one", "this book"... */
 export const POINTS_BACK = /^(it|that|this|that one|this one|that book|this book|the book|the one|same one|same book)$/i;
-export const MENTIONS_POINTER = /\b(it|that one|this one|that book|this book|the book)\b/i;
+export const MENTIONS_POINTER = /\b(it|that one|this one|that book|this book|the book)\b|\b(?:make|change|set|rate|mark|put|move|give|gave)\s+(?:that|this)\b/i;

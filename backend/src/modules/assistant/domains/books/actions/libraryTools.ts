@@ -61,15 +61,27 @@ export function ownedCopyOf<T extends { title: string }>(title: string, owned: T
     .sort((a, b) => b.likeness - a.likeness)[0]?.book;
 }
 
+/** Whether two author lists could be the same book's: either is unknown, or they share a name ("stephen king" ~ "Stephen King"). */
+export function sameAuthors(held: string[], wanted: string[]): boolean {
+  if (held.length === 0 || wanted.length === 0) return true;
+  return held.some((h) => wanted.some((w) => norm(h).includes(norm(w)) || norm(w).includes(norm(h))));
+}
+
 /** Best metadata match for what the reader asked for: title first, author as a tie-breaker. */
-function bestCandidate(query: string, candidates: MetadataCandidate[]): { candidate: MetadataCandidate; score: number } | undefined {
+export function bestCandidate(query: string, candidates: MetadataCandidate[]): { candidate: MetadataCandidate; score: number } | undefined {
   const [titlePart, authorPart] = query.split(/\s+by\s+/i);
   const scored = candidates.map((candidate) => {
     let score = titleScore(titlePart ?? query, candidate.title);
     if (authorPart && candidate.authors.some((a) => norm(a).includes(norm(authorPart)) || norm(authorPart).includes(norm(a)))) score += 10;
+    // The title as typed, article and all ("the stand" is The Stand, not Stand).
+    if (norm(titlePart ?? query) === norm(candidate.title)) score += 3;
+    // A book by someone named like the title (an etcher called Piranesi) is rarely what a reader asking for the title means.
+    const typed = norm(titlePart ?? query);
+    if (!authorPart && typed.length >= 4 && candidate.authors.some((a) => norm(a).includes(typed))) score -= 12;
     return { candidate, score };
   });
-  return scored.sort((a, b) => b.score - a.score)[0];
+  // Among equal matches, the book more readers have.
+  return scored.sort((a, b) => b.score - a.score || (b.candidate.readers ?? 0) - (a.candidate.readers ?? 0))[0];
 }
 
 export class AddBookTool extends BaseTool<{ bookName: string; status?: string }, BookResult> {
@@ -88,7 +100,10 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
     // Already on their shelves, perhaps under a typo or without the article: say so, never add a second copy.
     const owned = await loadLibrary(context.userId);
     const typedTitle = (asked.split(/\s+by\s+/i)[0] ?? asked).trim();
-    const existing = ownedCopyOf(typedTitle, owned);
+    // "the stand by stephen king" is not the Stand they already hold if that one is someone else's.
+    const wantedAuthor = /\s+by\s+(.+)$/i.exec(asked)?.[1]?.trim();
+    const heldCopy = ownedCopyOf(typedTitle, owned);
+    const existing = heldCopy && (!wantedAuthor || sameAuthors(heldCopy.authors, [wantedAuthor])) ? heldCopy : undefined;
     const nearby = !existing && !/\s+by\s+/i.test(asked) ? nearTypoOf(typedTitle, owned) : undefined;
     if (nearby) {
       return this.success(
@@ -115,7 +130,8 @@ export class AddBookTool extends BaseTool<{ bookName: string; status?: string },
 
     const c = best.candidate;
     // The catalogue's own title for it may be the one already held (a copy added without a catalogue id).
-    const sameTitle = ownedCopyOf(c.title, owned);
+    const heldTitle = ownedCopyOf(c.title, owned);
+    const sameTitle = heldTitle && sameAuthors(heldTitle.authors, c.authors) ? heldTitle : undefined;
     if (sameTitle) {
       return this.success({ title: sameTitle.title, workId: sameTitle._id }, `${sameTitle.title} is already in your library (${STATUS_LABEL[sameTitle.status]}).`, { alreadyInLibrary: true });
     }

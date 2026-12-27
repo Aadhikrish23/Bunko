@@ -39,7 +39,7 @@ const STATUS_ASKS: { pattern: RegExp; status: ReadingStatus; none: string; some:
     some: (n) => `You didn't finish ${countWord(n, 'book')}:`,
   },
   {
-    pattern: /\b(what (books )?(have i|did i) (finish|finished|read)|books i'?ve (finished|read)|finished books|what i'?ve read|have i read)\b/,
+    pattern: /\b(what (books )?(have i|did i) (finish|finished|read)|books i'?ve (finished|read)|finished books|finished list|what i'?ve read|have i read|my finished|on my finished)\b/,
     status: 'FINISHED',
     none: "You haven't marked any books Finished yet.",
     some: (n) => `You've finished ${countWord(n, 'book')}:`,
@@ -183,6 +183,15 @@ export async function answerFromLibrary(question: string, ctx: AnswerContext): P
     if (ask.status === 'WANT_TO_READ' && /\b(next|recommend|suggest|should i)\b/.test(q)) return undefined;
     const matching = books.filter((b) => b.status === ask.status);
     return matching.length ? `${ask.some(matching.length)} ${titlesOf(matching)}.` : ask.none;
+  }
+
+  // "which books did i give 5 stars", "what have i rated 4 or higher": by the reader's own ratings.
+  const byRating = /\b([1-5])\s*(?:-?\s*stars?)?\s*(or (?:higher|more|above|better|up)|and (?:up|above)|\+)?/.exec(q);
+  if (byRating && /\b(which|what|list|show|any)\b/.test(q) && /\b(rated|rate|gave|give|stars?|rating)\b/.test(q)) {
+    const stars = Number(byRating[1]);
+    const hits = books.filter((b) => b.rating && (byRating[2] ? b.rating >= stars : b.rating === stars));
+    const label = byRating[2] ? `${stars} stars or more` : `${stars} ${stars === 1 ? 'star' : 'stars'}`;
+    return hits.length ? `You rated ${countWord(hits.length, 'book')} ${label}: ${titlesOf(hits)}.` : `You haven't rated any book ${label}.`;
   }
 
   if (/\b(favou?rites?|top rated|best rated|highest rated|loved|5 star|five star)\b/.test(q)) {
