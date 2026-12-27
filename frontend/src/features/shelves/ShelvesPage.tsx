@@ -15,6 +15,7 @@ import { errorMessage } from '../../lib/error-message';
 import { useMediaQuery } from '../../lib/use-media-query';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 import { SORT_DIRECTION_LABELS, SORT_OPTIONS, type SortOption } from './shelf-sort';
+import { SHELF_THEMES, librarySummary, useShelfTheme, type ShelfThemeChoice } from './shelf-theme';
 import { NewShelfRow } from './NewShelfRow';
 import { EmptyRack } from './EmptyRack';
 import { bookcaseLayout, RACK_GAP } from './bookcase-layout';
@@ -228,6 +229,8 @@ export function ShelvesPage() {
   }
 
   const allItems = useMemo(() => works.data?.items ?? [], [works.data?.items]);
+  const shelfTheme = useShelfTheme();
+  const summary = useMemo(() => librarySummary(allItems.map((w) => w.status)), [allItems]);
 
   const statusButtons = useMemo(() => {
     const tabs: { id: ReadingStatus | 'all'; label: string; count: number }[] = [
@@ -453,6 +456,19 @@ export function ShelvesPage() {
           </button>
         )}
 
+        <select
+          aria-label="Bookcase finish"
+          value={shelfTheme.choice}
+          onChange={(e) => shelfTheme.setChoice(e.target.value as ShelfThemeChoice)}
+          className="focus-visible:focus-ring rounded-md border border-paper-300 bg-paper-50 py-1.5 pl-2 pr-1.5 text-xs font-medium text-paper-800"
+        >
+          {SHELF_THEMES.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+
         <div className="inline-flex rounded-lg border border-paper-300 bg-paper-50 p-0.5 text-xs font-medium">
           <button
             type="button"
@@ -490,9 +506,12 @@ export function ShelvesPage() {
 
   return (
     <>
-    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
+    <div data-shelf-theme={shelfTheme.theme} className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
+        <div className="flex flex-col">
+          <h1 className="font-display text-2xl text-paper-900">Shelves</h1>
+          {!works.isLoading && <p className="text-xs text-paper-600">{summary}</p>}
+        </div>
         {/* Status filter: cuts across every shelf, not a view to switch to (T-116) */}
         <div className="scrollbar-paper order-last flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto py-1 md:order-none md:w-auto md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
           {statusButtons.map((tab) => {
