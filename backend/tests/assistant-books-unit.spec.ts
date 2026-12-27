@@ -275,3 +275,46 @@ test.describe('questions about a book and chapter summaries', () => {
     expect(tasteSummary([])).toBeUndefined();
   });
 });
+
+test.describe('round 26: plain-language commands', () => {
+  const owned = ['Piranesi', 'Klara and the Sun', 'Circe', 'Dune'];
+
+  test('one rating per book when several are rated in one message', () => {
+    const out = parseCommands('finished piranesi and klara and the sun, gave piranesi 5 stars and klara 3', owned, [])!;
+    const ratings = out.filter((i) => i.type === 'RateBook');
+    expect(ratings.map((i) => [i.targets[0]!.name, i.parameters[0]!.value])).toEqual([
+      ['piranesi', 5],
+      ['klara', 3],
+    ]);
+  });
+
+  test('"start reading" and "actually reading it" set Reading', () => {
+    const start = parseCommands('start reading emma', owned, [])!;
+    expect(start[0]!.parameters[0]!.value).toBe('READING');
+    const now = parseCommands('actually reading Dune now', owned, [])!;
+    expect(now[0]!.parameters[0]!.value).toBe('READING');
+  });
+
+  test('rating corrections: "make that 4 stars", "klara should be 3 stars not 5"', () => {
+    const that = parseCommands('actually make that 4 stars', owned, [])!;
+    expect(that[0]!.targets[0]!.name).toBe('that');
+    expect(that[0]!.parameters[0]!.value).toBe(4);
+    const klara = parseCommands('klara should be 3 stars not 5', owned, [])!;
+    expect(klara[0]!.targets[0]!.name).toBe('klara');
+    expect(klara[0]!.parameters[0]!.value).toBe(3);
+  });
+
+  test('a review without a rating, and a note keep their own words', () => {
+    const review = parseCommands('review for circe: gorgeous prose, bit slow in the middle but the ending wrecked me', owned, [])!;
+    expect(review[0]!.targets[0]!.name).toBe('circe');
+    expect(review[0]!.parameters[0]!.value).toBe('gorgeous prose, bit slow in the middle but the ending wrecked me');
+    const note = parseCommands('note on dune: lost in the politics already', owned, [])!;
+    expect(note[0]!.parameters[0]!.value).toBe('lost in the politics already');
+  });
+
+  test('a remark before "put a note that ..." is not a blocker', () => {
+    const out = parseCommands("its a bit dense tbh, put a note that i'm lost in the politics", owned, [])!;
+    expect(out[0]!.parameters[0]!.value).toBe("i'm lost in the politics");
+    expect(out[0]!.targets[0]!.name).toBe('it');
+  });
+});

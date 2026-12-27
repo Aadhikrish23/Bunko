@@ -1514,3 +1514,13 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] **T-149** Search: Hardcover spelling-tolerant search when exact titles are few; series books kept apart. Library lists load every book.
 - [x] **T-150** Phone screens from the approved mockup: Add-book tab, Assistant in the top bar, bottom sheets, settings list,
   book page header and status buttons, view-and-arrange sheet, reader tools in a bottom row, quick session lengths.
+
+### T-152 — Assistant round 26 (natural messages)
+- [x] Several ratings in one message each go to their own book ("gave piranesi 5 stars and klara 3")
+- [x] "make that 4 stars", "klara should be 3 stars not 5", "start reading emma", "actually reading it now"
+- [x] A review with no rating is saved; notes and reviews keep the reader's own words
+- [x] "it" / "that" in a plain command is the book the conversation is about
+- [x] Fixing the wrong book: "no, i mean the susanna clarke one" asks, then swaps it in (same status) and takes the old copy out by id
+- [x] Adding "X by Author" is not blocked by a same-titled book by someone else; the catalogue pick prefers an exact title and the book more readers have
+- [x] Honest replies for rename shelf, reading progress and plot/spoiler questions; delete-shelf help names the ⋯ menu
+- [ ] Compound question ("how many finished and what is the longest"), "emma: currently reading" asked a status it was given, bare undo while a question is pending

@@ -26,6 +26,11 @@ import {
 } from '../conversation/bookTalk';
 import { undoFacets, undoLastChange, UNDO_ASK, UNDO_SCOPED } from './undo';
 import { MOOD_STOPWORDS } from '../actions/readTools';
+import { mainTitle as mainTitleOf } from '../text/match';
+import pendingConfirmations from '../../../conversation/PendingConfirmationStore';
+import { confirmationResponse } from '../../../pipeline/Replies';
+import { AddBookTool, sameAuthors } from '../actions/libraryTools';
+import { deleteWork, updateWork } from '../../../../library/library.service';
 
 /**
  * Everything before (and instead of) the model: questions answered from the reader's own
@@ -124,9 +129,70 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     const named = shelves.find((s) => norm(message).includes(norm(s.name))) ?? matchShelf(message.replace(/^.*?\b(?:the|my)\s+/i, ''), shelves);
     return reply(
       named
-        ? `I can’t delete shelves yet. Use the bin icon on the “${named.name}” row on the Shelves page; the books on it stay in your library.`
-        : 'I can’t delete shelves yet. Use the bin icon on the shelf’s row on the Shelves page; the books on it stay in your library.',
+        ? `I can’t delete shelves yet. Open the ⋯ menu beside “${named.name}” on the Shelves page and choose Delete shelf; the books on it stay in your library.`
+        : 'I can’t delete shelves yet. Open the ⋯ menu beside the shelf’s name on the Shelves page and choose Delete shelf; the books on it stay in your library.',
     );
+  }
+
+  // "rename space shelf to sci fi faves": renaming is done on the Shelves page.
+  if (/\b(?:rename|change the name of|retitle)\b[^.?!]*\bshel(?:f|ves)\b/i.test(message)) {
+    const named = shelves.find((s) => norm(message).includes(norm(s.name)));
+    return reply(
+      `I can’t rename shelves yet. Open the ⋯ menu beside ${named ? `“${named.name}”` : 'the shelf’s name'} on the Shelves page and choose Rename shelf.`,
+    );
+  }
+
+  // "im about halfway through piranesi, on page 120": where the reader is stays with the reader.
+  if (/^(?:i'?m|im|i am)\s+(?:about\s+|around\s+|just\s+)?(?:halfway|half way|(?:on|at)\s+(?:page|p\.?|chapter)\s*\d+|\d+\s*%|(?:a\s+)?(?:third|quarter)\s+(?:of the way\s+)?through)\b/i.test(message.trim())) {
+    return reply('I can’t record how far you are from here: the reader keeps your place as you read, or end a session from the book’s page and say where you stopped. Tell me if you’d like the book marked as Reading.');
+  }
+
+  // A question about what happens in a book: not answered here, so no spoilers leak and nothing is made up.
+  const PLOT_ASK = /\b(?:turn out|twist|spoil\w*|who (?:is|was|are|were|did|killed)\b(?!\s+the (?:author|writer|narrator|translator|publisher|illustrator))|villain|(?:the )?ending|how does (?:it|the book) end|does \w+ die|what happens (?:next|at the end|to \w+))/i;
+  if (PLOT_ASK.test(message) && !EXPLICIT_ACTION.test(message) && (namedTitles(message, titles).length > 0 || MENTIONS_POINTER.test(message) || pageTitle)) {
+    return reply('I don’t answer questions about what happens in a book here, so nothing gets spoiled or made up. To catch up safely, ask for a summary of a chapter you’ve read, like “summarize chapter 2 of Piranesi”, or open the book and use its chapter summaries.');
+  }
+
+  // Fixing the book that was just added: "no, i mean the susanna clarke one", "swap piranesi for piranesi by susanna clarke".
+  const swap = /^(?:swap|replace|change)\s+(.+?)\s+(?:for|with|to)\s+(.+)$/i.exec(message.trim());
+  const meant = /^(?:no[,.!\s]+)?(?:wait[,.!\s]+)?(?:i\s+(?:mean|meant)\s+(?:the\s+)?(.+?)(?:\s+(?:one|version|edition|book))?|(?:it'?s|its|it is)\s+the\s+(.+?)\s+(?:one|version|edition))\s*[.!]*$/i.exec(message.trim());
+  const otherEdition = /^(?:no[,.!\s]+)?(?:(?:the|a)\s+)?(?:other|different|another)\s+(?:edition|version|one|book)\b/i.test(message.trim());
+  if ((swap || meant || otherEdition) && !EXPLICIT_ACTION.test(message.replace(/^(?:swap|replace|change)\b/i, ''))) {
+    const old = swap ? namedTitles(swap[1]!, titles)[0] : currentTitle;
+    if (!old) return reply('Which book should I swap? Tell me its title, like “swap Piranesi for Piranesi by Susanna Clarke”.');
+    if (otherEdition || !(swap || meant)) {
+      return reply(`Tell me more about the ${old} you meant, like its author (“${old} by …”), and I’ll swap it.`);
+    }
+    const detail = (swap ? swap[2]! : (meant![1] ?? meant![2])!).trim();
+    // "susanna clarke" is an author; "piranesi by susanna clarke" is the whole thing.
+    const wanted = /\bby\b/i.test(detail) ? detail : `${mainTitleOf(old)} by ${detail}`;
+    // Asked first, then done in one step: the new book is added, and only then is the old copy taken out by its
+    // own id (the two can share a title, so a name would pick the wrong one).
+    const heldOld = books.find((b) => b.title === old);
+    if (!heldOld) return reply('Which book should I swap? Tell me its title, like “swap Piranesi for Piranesi by Susanna Clarke”.');
+    const wantedBy = /\s+by\s+(.+)$/i.exec(wanted)?.[1];
+    if (wantedBy && heldOld.authors.length > 0 && sameAuthors(heldOld.authors, [wantedBy])) {
+      return reply(`${heldOld.title} by ${heldOld.authors[0]} is already the one in your library.`);
+    }
+    const label = `${heldOld.title}${heldOld.authors[0] ? ` by ${heldOld.authors[0]}` : ''}`;
+    pendingConfirmations.put(userId, {
+      label,
+      cancelMessage: `Okay, ${label} stays in your library.`,
+      run: async () => {
+        const added = await new AddBookTool().execute({ bookName: wanted }, { userId, requestId });
+        if (!added.success) return added.message ?? `I couldn't find "${wanted}", so ${label} stays.`;
+        if (added.data?.workId && added.data.workId !== heldOld._id) {
+          // The new copy carries on where the old one was.
+          if (heldOld.status !== 'WANT_TO_READ') await updateWork(userId, added.data.workId, { status: heldOld.status });
+          await deleteWork(userId, heldOld._id);
+        }
+        return `${added.message ?? ''} I took ${label} out of your library.`.trim();
+      },
+    });
+    return {
+      kind: 'reply',
+      response: confirmationResponse(requestId, message, `Swap ${label} for “${wanted}”?`, 'Yes, swap it', 'Your reading history, notes and review of the old copy stay.'),
+    };
   }
 
   // "add it to my tbr" after a question about a book the reader doesn't hold: "it" is that book.
@@ -238,6 +304,13 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     if (named.length === 1) {
       for (const i of quick) {
         i.targets = i.targets.map((t) => (t.type === IntentTargetType.Book && POINTS_BACK.test(t.name.trim()) ? { ...t, name: named[0]! } : t));
+      }
+    }
+    // "make that 4 stars", "note: ...": "that" is the book the conversation is about.
+    const POINTER_NAME = /^(?:it|this|that|this one|that one|that book|this book)$/i;
+    if (currentTitle) {
+      for (const i of quick) {
+        i.targets = i.targets.map((t) => (t.type === IntentTargetType.Book && POINTER_NAME.test(t.name.trim()) ? { ...t, name: currentTitle } : t));
       }
     }
     return plan(quick);

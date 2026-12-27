@@ -36,7 +36,7 @@ const clean = (s: string) =>
 // not part of it -- without the optional group, "reading" fell into the title match and the
 // whole phrase was searched for as "reading circe" (R5-05).
 const STATUS_VERBS =
-  /^(?:i\s*(?:'m|am|have|'ve)?\s*)?(?:just\s+|finally\s+|now\s+)?(started|starting|began|begun|finished|completed|dnf|gave up on|giving up on|abandoned|dropped|quit|am reading|'m reading|reading)(?:\s+reading)?\s+(.+)$/i;
+  /^(?:i\s*(?:'m|am|have|'ve)?\s*)?(?:just\s+|finally\s+|now\s+|actually\s+)*(started|starting|start|began|begun|finished|completed|dnf|gave up on|giving up on|abandoned|dropped|quit|am reading|'m reading|reading)(?:\s+reading)?\s+(.+)$/i;
 
 /**
  * "dune and circe", "dune, circe & piranesi" -> separate books -- but "Pride and Prejudice"
@@ -106,6 +106,8 @@ const LIBRARY_PLACE = /^(?:my\s+)?(?:library|list|reading list|want to read list
 
 function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: string[] = []): AIIntent[] | undefined {
   const text = clean(clause);
+  // What a note or review says is the reader's own words: not trimmed like a title is.
+  const typed = clause.trim().replace(/^["'“”]+|["'“”]+$/g, '');
   if (!text) return undefined;
   let m: RegExpMatchArray | null;
 
@@ -153,7 +155,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
       return [intent(BookIntent.OrganizeShelf, [shelfT(known?.name ?? clean(place)), bookT(clean(book))])];
     }
   }
-  if ((m = text.match(/^(?:please\s+)?(?:add\s+(?:a\s+)?note|note)\s+(?:for|on|to|about)\s+(.+?)\s*:\s*(.+)$/i))) {
+  if ((m = typed.match(/^(?:please\s+)?(?:add\s+(?:a\s+)?note|note)\s+(?:for|on|to|about)\s+(.+?)\s*:\s*(.+)$/i))) {
     return [intent(BookIntent.AddNote, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Text, value: m[2]!.trim() }])];
   }
   if ((m = text.match(/^(?:please\s+)?(?:favou?rite|star)\s+(.+)$/i)) || (m = text.match(/^(?:please\s+)?(?:mark|make|set)\s+(.+?)\s+(?:as\s+)?(?:a\s+)?favou?rite$/i))) {
@@ -162,8 +164,12 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:delete|remove|clear)\s+(?:my\s+)?(?:review|rating)\s+(?:of|for|on)\s+(.+)$/i))) {
     return [intent(BookIntent.DeleteReview, [bookT(clean(m[1]!))])];
   }
-  if ((m = text.match(/^(?:please\s+)?review\s+(.+?)\s*:\s*(.+)$/i))) {
+  if ((m = typed.match(/^(?:please\s+)?review\s+(?:for\s+|of\s+|on\s+)?(.+?)\s*:\s*(.+)$/i))) {
     return [intent(BookIntent.ReviewBook, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Text, value: m[2]!.trim() }])];
+  }
+  if ((m = text.match(/^(?:actually\s+|no\s+)?(?:please\s+)?(?:make|change|set|update)\s+(that|it|this(?:\s+one)?|that one|.+?)\s+(?:to\s+|a\s+)?(\d+(?:\.\d+)?)\s*(?:stars?|\/\s*5)?$/i)) || (m = text.match(/^(.+?)\s+(?:should|ought to)\s+(?:be|have)\s+(?:a\s+)?(\d+(?:\.\d+)?)\s*(?:stars?|\/\s*5)?(?:\s*,?\s*not\s+\d+(?:\.\d+)?(?:\s*stars?)?)?$/i))) {
+    const stars = Number(m[2]);
+    if (stars >= 0 && stars <= 5) return [intent(BookIntent.RateBook, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Rating, value: stars }])];
   }
   if ((m = text.match(/^(?:please\s+)?(?:i\s+)?(?:rate|rated|give|gave)\s+(.+?)\s+(?:a\s+)?(\d+(?:\.\d+)?)(?:\s*(?:\/\s*(?:5|10)|out of (?:5|10)|stars?))?(?:\s*[,.:;-]+\s*(.+))?$/i))) {
     const score = statedScore(text);
@@ -282,10 +288,13 @@ export function splitClauses(message: string): string[] {
 // title + "to it"). Resolved deterministically here instead, with
 // cross-clause state parseSingle doesn't have.
 // "make a note that dana's first trip back is brutal": the note is about the book the clause before it named.
-const NOTE_THAT = /^(?:please\s+)?(?:(?:make|add|leave|write|jot down|save)\s+(?:a\s+)?)?note\s+(?:that|saying|:)\s*(.+)$/i;
+const NOTE_THAT = /^(?:please\s+)?(?:(?:make|add|leave|write|jot down|save|put|drop)\s+(?:a\s+)?)?note\s+(?:that|saying|:)\s*(.+)$/i;
 
 // A reason tacked on after a command ("... dont need it", "because it was too slow") is not a command.
 const JUST_A_REASON = /^(?:because\b.*|(?:i\s+)?(?:don'?t|do not|no longer) (?:need|want|like) (?:it|that|this|them)(?: anymore)?|it(?: was|'s| is) (?:too |so |really )?\w+(?: \w+)?|loved it|hated it)$/i;
+
+// "its a bit dense tbh": a remark about the book, ahead of what the reader wants done.
+const OPINION = /^(?:it'?s|its|it is|it was|this is|that was)\s+(?:a\s+bit\s+|a\s+little\s+|so\s+|really\s+|very\s+|kinda\s+|pretty\s+|quite\s+)?[\w'-]+(?:\s+[\w'-]+){0,2}$/i;
 
 const PRONOUN_BOOK = /^(?:it|this|that|this one|that one|them)(?: back)?$/i;
 
@@ -293,9 +302,20 @@ const FAVOURITE_IT = /(?:^|[,;]\s*)(?:and\s+)?favou?rite\s+(?:it|this|that)\b[\s
 
 const ADD_TO_IT = /^(?:please\s+)?(?:put|add|move|shelve|file)\s+(.+?)\s+(?:on it|onto it|to it|in it|into it|under it)\.?$/i;
 
+/**
+ * "gave piranesi 5 stars and klara 3" -> two ratings, one per book (the first score used to cover both books),
+ * and a rating clause after a comma is its own clause.
+ */
+export function splitRatingList(message: string): string {
+  const score = '(\\d+(?:\\.\\d+)?)(?:\\s*(?:stars?|\\/\\s*5))?';
+  const list = new RegExp(`\\b(?:gave|give|rated|rate)\\s+(.+?)\\s+${score}\\s*(?:,\\s*(?:and\\s+)?|\\s+and\\s+)(.+?)\\s+${score}(?=\\s*(?:[.;,!]|$))`, 'i');
+  return message.replace(/,\s+(?=(?:and\s+)?(?:gave|give)\b)/gi, '; ').replace(list, (_m, a: string, x: string, b: string, y: string) => `rate ${a} ${x}; rate ${b} ${y}`);
+}
+
 /** Every clause of a message as intents, or undefined if any clause isn't a plain command. */
 export function parseCommands(message: string, ownedTitles: string[] = [], shelfNames: string[] = []): AIIntent[] | undefined {
-  const { text, restore } = maskTitles(message, ownedTitles);
+  const { text: masked, restore } = maskTitles(message, ownedTitles);
+  const text = splitRatingList(masked);
   const clauses = splitClauses(text);
   const out: AIIntent[] = [];
   let lastCreatedShelf: string | undefined;
@@ -303,8 +323,7 @@ export function parseCommands(message: string, ownedTitles: string[] = [], shelf
     const noteThat = clause.match(NOTE_THAT);
     if (noteThat) {
       const book = [...out].reverse().flatMap((i) => i.targets).find((t) => t.type === IntentTargetType.Book);
-      if (!book) return undefined;
-      out.push(intent(BookIntent.AddNote, [bookT(book.name)], [{ type: IntentParameterType.Text, value: noteThat[1]!.trim() }]));
+      out.push(intent(BookIntent.AddNote, [bookT(book?.name ?? 'it')], [{ type: IntentParameterType.Text, value: noteThat[1]!.trim() }]));
       continue;
     }
     const addToIt = clause.match(ADD_TO_IT);
@@ -314,7 +333,10 @@ export function parseCommands(message: string, ownedTitles: string[] = [], shelf
     }
     if (out.length > 0 && JUST_A_REASON.test(clean(clause))) continue;
     const parsed = parseCommand(clause, ownedTitles, shelfNames);
-    if (!parsed) return undefined;
+    if (!parsed) {
+      if (out.length === 0 && clauses.length > 1 && OPINION.test(clean(clause))) continue;
+      return undefined;
+    }
     // "rate it 4 stars" after "finished circe": "it" is the book the clause before it named.
     const lastBook = [...out].reverse().flatMap((i) => i.targets).find((t) => t.type === IntentTargetType.Book && !PRONOUN_BOOK.test(t.name))?.name;
     if (lastBook) {
