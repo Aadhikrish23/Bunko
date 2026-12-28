@@ -119,6 +119,71 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/UserResponse" }
 
+  /imports/goodreads:
+    post:
+      summary: Import a Goodreads library export (T-159)
+      description: >
+        The body carries the text of the reader's own Goodreads CSV export. With commit false (default)
+        nothing changes and a preview is returned; with commit true the new books are added with status,
+        rating, review and finish date. Books already in the library (same title and author) are skipped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [csv]
+              properties:
+                csv: { type: string }
+                commit: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Preview (total, newBooks, alreadyInLibrary, rated, reviewed, byStatus, sample) and, when committed, added and failed.
+        "400":
+          description: Not a Goodreads export, empty, or more than 5000 books.
+
+  /imports/kindle:
+    post:
+      summary: Import Kindle highlights from My Clippings.txt (T-160)
+      description: >
+        The body carries the text of the reader's own My Clippings.txt. With commit false (default) the books
+        and highlight counts are listed; with commit true highlights are added as notes on the matching book
+        (and, when addMissingBooks is true, books not yet in the library are added first). A highlight already
+        imported is skipped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clippings]
+              properties:
+                clippings: { type: string }
+                commit: { type: boolean, default: false }
+                addMissingBooks: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Preview (highlights, books[]) and, when committed, notesAdded, booksAdded, skippedDuplicates.
+        "400":
+          description: No highlights found in the file.
+
+  /works/{workId}/buy-links:
+    get:
+      summary: Links to buy the physical book (T-161)
+      description: >
+        Bookshop.org and Amazon search links (by ISBN when an edition has one, otherwise title and author).
+        Carries the owner's affiliate tags when configured; affiliate tells the page to say so.
+      parameters:
+        - in: path
+          name: workId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: "{ links: [{ store, label, url }], affiliate: boolean }"
+        "404":
+          description: Not in the reader's library.
+
   /metadata/search:
     get:
       summary: Search external book metadata to populate an "add book" flow (SRS §16)

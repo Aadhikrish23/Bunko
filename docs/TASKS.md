@@ -1562,3 +1562,17 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] "thats the wrong edition of emma" says how to fix it; "im halfway through X, whats going on…?" is answered as a question; undo of a rating alone no longer mentions a review
 - [x] Author searches list her novels before interviews and studies carrying her name; "- Slytherin Edition" variants stand after the plain book; database-down answers 503 with a plain message
 - [ ] Open: a pending question is lost when another question is asked in between (a bare "5" after "which rating?"); assistant replies take 8-20 s with the live model; no button to Settings in the book-text message; many search results have no cover
+
+### T-159 — Goodreads library import
+- [x] `POST /imports/goodreads` (preview, then commit): reads the reader's own Goodreads CSV export; shelves become statuses, rating, review and finish date kept; series split off the title; books already in the library skipped; nothing fetched from Goodreads
+- [x] Settings, Your data: choose a file, see "N new books to add", press Import
+- [ ] Later: Goodreads custom shelves as Bunko shelves; a one-step undo for a whole import
+
+### T-160 — Kindle highlights import
+- [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
+- [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
+
+### T-161 — "Get a copy" links
+- [x] `GET /works/:workId/buy-links`: Bookshop.org and Amazon search links (ISBN when an edition has one); affiliate tags from `AMAZON_ASSOCIATE_TAG`, `AMAZON_STORE_DOMAIN`, `BOOKSHOP_AFFILIATE_ID`; one quiet line on the book page, "affiliate links" shown when tags are set
+- [ ] Owner: sign up for Amazon Associates and Bookshop.org's affiliate programme and set the tags in `.env`; check the Bookshop affiliate parameter against their current docs
+- [ ] Later: "where can I buy X" in the assistant
