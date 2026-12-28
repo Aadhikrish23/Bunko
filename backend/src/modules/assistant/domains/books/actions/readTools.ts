@@ -115,7 +115,7 @@ function rankToRead(books: BookRecord[], hint: string): Pick[] {
     .sort((a, b) => b.score - a.score);
 }
 
-export const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones', 'mood', 'feel', 'feeling', 'kind', 'sort', 'which']);
+export const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones', 'mood', 'feel', 'feeling', 'kind', 'sort', 'which', 'slump', 'ideas', 'idea', 'lately', 'weeks', 'nothing', 'grabs', 'stuck', 'bored', 'pick', 'help', 'anything', 'hasnt', 'havent', 'ugh']);
 
 /** Nothing on the Want to Read list: say so, and point at what the reader's own ratings suggest, instead of promising ideas that follow nowhere. */
 function emptyListIdeas(books: { title: string; authors: string[]; rating: number | null }[]): string {
@@ -169,7 +169,7 @@ export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: s
     const picks = ranked.slice(0, 3);
     return this.success(
       { titles: picks.map((p) => p.book.title) },
-      `${moodNote}Your ratings don't point at any of these yet, so here are the ones that have waited longest on your Want to Read list:\n${picks.map((p) => `- ${byLine(p)}`).join('\n')}`,
+      `${moodNote}${books.some((b) => b.isFavourite || (b.rating ?? 0) >= 4) ? 'None of these shares an author or genre with the books you rated highly, so here are the ones that have waited longest' : "You haven't rated anything highly yet, so I can't tell your taste; here are the ones that have waited longest"} on your Want to Read list:\n${picks.map((p) => `- ${byLine(p)}`).join('\n')}`,
     );
   }
 }

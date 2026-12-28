@@ -407,6 +407,11 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
         i.targets = i.targets.map((t) => (t.type === IntentTargetType.Book && POINTER_NAME.test(t.name.trim()) ? { ...t, name: currentTitle } : t));
       }
     }
+    // "i want to rate piranesi" for a book not in the library: nothing is added without being asked.
+    const lone = quick.length === 1 && quick[0]!.type === BookIntent.RateBook && quick[0]!.parameters.some((p) => p.type === IntentParameterType.Rating && p.value === '') ? quick[0]!.targets[0]?.name : undefined;
+    if (lone && !POINTER_NAME.test(lone.trim()) && !titles.some((t) => norm(t) === norm(lone) || namedTitles(lone, titles).length > 0)) {
+      return reply(`${lone} isn't in your library yet. Say “finished ${lone}, 4 stars” and I'll add it with your rating, or “add ${lone}” first.`);
+    }
     return plan(quick);
   }
 

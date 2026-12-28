@@ -257,3 +257,44 @@ test.describe('round 32: no made-up rating, add-as-status, empty list', () => {
     expect(reply).not.toContain('here are ideas from your taste instead');
   });
 });
+
+test.describe('round 33: want-to-read phrasing, two starts, slump, rating an unowned book', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('"add the hobbit to my want to read" adds it as Want to Read', async ({ authedRequest, testUser }) => {
+    await chat(authedRequest, 'add the hobbit to my want to read');
+    const row = await prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title: { contains: 'Hobbit' } } } });
+    expect(row?.status).toBe('WANT_TO_READ');
+  });
+
+  test('"i started the stand and i started piranesi" starts both', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['The Stand', 'Piranesi']);
+    await chat(authedRequest, 'i started the stand and i started piranesi');
+    const rows = await prisma.userWork.findMany({ where: { userId: testUser.userId }, include: { work: true } });
+    expect(rows.map((r) => r.status)).toEqual(['READING', 'READING']);
+  });
+
+  test('"i finished circe and im reading dune" does both', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['Circe', 'Dune']);
+    await chat(authedRequest, 'i finished circe and im reading dune');
+    const by = async (title: string) => (await prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title } } }))?.status;
+    expect(await by('Circe')).toBe('FINISHED');
+    expect(await by('Dune')).toBe('READING');
+  });
+
+  test('a slump message gets a recommendation from the list, not a canned library summary', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune', 'Piranesi']);
+    const reply = (await chat(authedRequest, "ugh i'm in such a slump, nothing grabs me. any ideas?")).message;
+    expect(reply).not.toContain("I'm not sure how to answer");
+    expect(reply).not.toContain('slump and ideas');
+    expect(reply).toMatch(/Dune|Piranesi|Want to Read/);
+  });
+
+  test('"i want to rate piranesi" for a book not in the library adds nothing', async ({ authedRequest, testUser }) => {
+    const reply = (await chat(authedRequest, 'i want to rate piranesi')).message;
+    expect(reply).toContain("isn't in your library");
+    expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(0);
+  });
+});

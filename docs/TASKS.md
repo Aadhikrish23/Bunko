@@ -1572,6 +1572,13 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-164 — Round 31 assistant findings (overall 7.5; assistant 6, every other area 8 or 9)
+- [x] "add X to (my) want to read" / "add X to finished" add the book with that status; "i started X and i started Y" and "i finished X and im reading Y" run both parts
+- [x] A slump message ("any ideas?", "nothing grabs me") is a recommendation request; "slump", "ideas" and similar are no longer read as mood words; the "ratings don't point at any of these" line says what is actually true
+- [x] "i want to rate X" for a book not in the library adds nothing and says how to add it with a rating
+- [x] Chat: a new message or reply always scrolls to the end; a message sent while a reply is coming waits its turn and shows "(sends after this reply)"; "where can i buy X" has an "Open X" link
+- [ ] Open: live-model replies take 6-12 s on free-form messages; shelf quick-view does not show the rating; Spanish-title search results mix in study guides
+
 ### T-163 — Round 30 black-box findings (overall 7; assistant 5, finding books 6, journal and statistics 7, look and speed 7)
 - [x] Assistant: "rate X" / "i want to rate X" with no number asks how many stars instead of saving a made-up 5 (the plan's rating is dropped when none was said); a following bare "4" answers it
 - [x] Assistant: "add X as finished" adds the book with that status; "add X and mark it finished, then rate Y" and "add X as finished, and rate Y 4" run every part

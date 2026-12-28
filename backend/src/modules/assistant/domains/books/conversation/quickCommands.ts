@@ -38,7 +38,7 @@ const REVIEW_LABEL = /^(?:my\s+)?review\s*[:-]\s*/i;
 // not part of it -- without the optional group, "reading" fell into the title match and the
 // whole phrase was searched for as "reading circe" (R5-05).
 const STATUS_VERBS =
-  /^(?:i\s*(?:'m|am|have|'ve)?\s*)?(?:just\s+|finally\s+|now\s+|actually\s+)*(started|starting|start|began|begun|finished|completed|dnf|gave up on|giving up on|abandoned|dropped|quit|am reading|'m reading|reading)(?:\s+reading)?\s+(.+)$/i;
+  /^(?:i\s*(?:'m|m|am|have|'ve)?\s*)?(?:just\s+|finally\s+|now\s+|actually\s+|currently\s+)*(started|starting|start|began|begun|finished|completed|dnf|gave up on|giving up on|abandoned|dropped|quit|am reading|'m reading|reading)(?:\s+reading)?\s+(.+)$/i;
 
 /**
  * "dune and circe", "dune, circe & piranesi" -> separate books -- but "Pride and Prejudice"
@@ -135,6 +135,14 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   }
   if ((m = text.match(/^(?:please\s+)?(?:put|add|move|shelve|file)\s+(.+?)\s+(?:on|onto|to|in|into|under)\s+(?:my\s+|the\s+)?(.+?)\s+shelf$/i))) {
     return [intent(BookIntent.OrganizeShelf, [shelfT(clean(m[2]!)), bookT(clean(m[1]!.replace(/\s+back$/i, '')))])];
+  }
+  // "add the hobbit to my want to read", "add circe to finished": the book is added with that status.
+  if ((m = text.match(/^(?:please\s+)?(?:add|save)\s+(.+?)\s+(?:to|on|onto|in|into)\s+(?:my\s+)?(want to read|to read|tbr|reading list|wish ?list|currently reading|finished|read|dnf)(?:\s+(?:list|shelf|pile))?$/i)) && !/\bshelf\b/i.test(text) && !shelfNames.some((n) => norm(n) === norm(m![2]!))) {
+    const status = toStatus(m[2]!) ?? 'WANT_TO_READ';
+    return [
+      intent(BookIntent.AddBook, [libraryT(clean(m[1]!))]),
+      ...(status === 'WANT_TO_READ' ? [] : [intent(BookIntent.SetStatus, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Status, value: status }])]),
+    ];
   }
   // "put circe on comfort reads", "add circe to comfort reads": a shelf without the word
   // "shelf". "add" needs a shelf the reader has (otherwise "add X to Y" may be a title);
@@ -299,7 +307,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
 /** "add dune and mark it reading" -> clauses; undefined when splitting would be a guess. */
 export function splitClauses(message: string): string[] {
   return message
-    .split(/\s*(?:;|\.\s+|,\s+(?=(?:can you |could you |please )?(?:move|put|shelve|file|mark|rate|add|remove|delete|favou?rite)\b)|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:can you |could you |would you |please )?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
+    .split(/\s*(?:;|\.\s+|,\s+(?=(?:can you |could you |please )?(?:move|put|shelve|file|mark|rate|add|remove|delete|favou?rite)\b)|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:i'?m|im|i am)\s+(?:currently\s+)?reading\b)|\s+and\s+(?=(?:can you |could you |would you |please )?(?:(?:i(?:'ve| have|'m| am)?|im)\s+(?:just\s+|finally\s+)?(?=started|finished|began|dnf|dropped|abandoned|reading|completed)\b)?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
     .map((c) =>
       c
         .trim()
