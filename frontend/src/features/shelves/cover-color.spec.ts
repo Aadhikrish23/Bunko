@@ -25,7 +25,7 @@ test.describe('spine colour from a cover', () => {
 
   test('white and black both end up inside the readable band', () => {
     for (const rgb of [[255, 255, 255], [0, 0, 0]] as const) {
-      const l = Number(/(\d+)%\)$/.exec(deepen(...rgb))![1]);
+      const l = Number(/(\d+)%\)$/.exec(deepen(rgb[0], rgb[1], rgb[2]))![1]);
       expect(l).toBeGreaterThanOrEqual(17);
       expect(l).toBeLessThanOrEqual(32);
     }
