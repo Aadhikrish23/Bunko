@@ -281,6 +281,15 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
     }
     return out;
   }
+  // "add circe as finished": the book is added, then given that status.
+  if ((m = text.match(/^(?:please\s+)?(?:add|save|track)\s+(.+?)\s+as\s+(?:a\s+)?(finished|read|completed|done|reading|currently reading|want to read|to read|tbr|dnf|did not finish|paused|on hold)$/i)) && !/\bshelf\b/i.test(text)) {
+    const status = toStatus(m[2]!);
+    if (status) return [intent(BookIntent.AddBook, [libraryT(clean(m[1]!))]), intent(BookIntent.SetStatus, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Status, value: status }])];
+  }
+  // "rate the stand", "i want to rate circe": no number was said, so none is made up; the rating tool asks how many stars.
+  if ((m = text.match(/^(?:please\s+)?(?:i\s+)?(?:(?:want|wanna|would like|need|'d like)\s+to\s+)?rate\s+(?!.*(?:\d|\b(?:one|two|three|four|five|half|stars?)\b))(.+)$/i)) && !/\b(?:my|all|every|the books?)\b.*\bbooks?\b/i.test(text)) {
+    return [intent(BookIntent.RateBook, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Rating, value: '' }])];
+  }
   if ((m = text.match(/^(?:please\s+)?(?:add|save|track)\s+(.+?)(?:\s+to\s+(?:my\s+)?(?:library|want to read list|reading list|to read list|wish ?list|list|tbr))?$/i)) && !/\bshelf\b/i.test(text)) {
     return [intent(BookIntent.AddBook, [libraryT(clean(m[1]!))])];
   }

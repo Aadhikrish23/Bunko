@@ -107,7 +107,7 @@ export class ToolValidator {
           const val = parameters[param.name];
           if (param.required && (val === undefined || val === null || val === "")) {
             errors.push(`Validation failed: Step ${stepIndex} (${step.toolName}) is missing required parameter "${param.name}".`);
-          } else if (val !== undefined && val !== null) {
+          } else if (val !== undefined && val !== null && val !== "") {
             const typeOfVal = typeof val;
             if (typeof val === "string" && val.startsWith("{{step:")) {
               continue;

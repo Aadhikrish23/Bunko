@@ -117,6 +117,15 @@ function rankToRead(books: BookRecord[], hint: string): Pick[] {
 
 export const MOOD_STOPWORDS = new Set(['what', 'should', 'read', 'next', 'something', 'recommend', 'suggest', 'book', 'books', 'good', 'give', 'want', 'would', 'could', 'about', 'with', 'that', 'this', 'your', 'some', 'anything', 'tonight', 'like', 'similar', 'more', 'else', 'please', 'have', 'need', 'looking', 'pick', 'right', 'time', 'little', 'bit', 'very', 'really', 'just', 'than', 'then', 'them', 'from', 'into', 'ones', 'mood', 'feel', 'feeling', 'kind', 'sort', 'which']);
 
+/** Nothing on the Want to Read list: say so, and point at what the reader's own ratings suggest, instead of promising ideas that follow nowhere. */
+function emptyListIdeas(books: { title: string; authors: string[]; rating: number | null }[]): string {
+  const loved = books.filter((b) => (b.rating ?? 0) >= 4 && b.authors[0]).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0];
+  const head = 'Your Want to Read list is empty, so there is nothing of yours to pick from.';
+  return loved
+    ? `${head} You rated ${loved.title} ${loved.rating} stars, so more by ${loved.authors[0]} could be a good next read: search their name in the top bar to see their books.`
+    : `${head} Tell me a book you loved, or search an author or a subject in the top bar, and add a few to Want to Read; then I can pick from them.`;
+}
+
 export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: string[] }> {
   readonly category = 'recommendation';
   readonly name = 'recommend_books';
@@ -130,7 +139,7 @@ export class RecommendBooksTool extends BaseTool<{ query?: string }, { titles: s
         { titles: [] },
         books.length === 0
           ? 'Add a few books first and I can suggest what to read next.'
-          : "Nothing is waiting on your Want to Read list to pick from, so here are ideas from your taste instead.",
+          : emptyListIdeas(books),
       );
     }
     // A mood or topic they asked for ("something cozy"): say plainly when nothing on the list is described that way.

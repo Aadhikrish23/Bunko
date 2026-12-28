@@ -217,3 +217,43 @@ test.describe('round 31: an open rating question, where to buy', () => {
     expect(reply).toContain('Get a copy');
   });
 });
+
+test.describe('round 32: no made-up rating, add-as-status, empty list', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('"rate the stand" with no number asks how many stars, and a bare "4" then answers it', async ({ authedRequest, testUser }) => {
+    const ids = await library(authedRequest, ['The Stand']);
+    const ask = (await chat(authedRequest, 'rate the stand')).message;
+    expect(ask).toContain('What would you like to rate');
+    expect(await prisma.review.count({ where: { userId: testUser.userId } })).toBe(0);
+    const done = (await chat(authedRequest, '4')).message;
+    expect(done).toContain('rated The Stand 4 stars');
+    const row = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids['The Stand']! } } });
+    expect(row?.rating).toBe(4);
+  });
+
+  test('"i want to rate circe" asks instead of rating', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['Circe']);
+    const reply = (await chat(authedRequest, 'i want to rate circe')).message;
+    expect(reply).toContain('What would you like to rate');
+    expect(await prisma.review.count({ where: { userId: testUser.userId } })).toBe(0);
+  });
+
+  test('"add circe as finished" adds it as finished, and the rest of a long message is not dropped', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['Dune']);
+    await chat(authedRequest, 'add circe as finished, and rate dune 4');
+    const circe = await prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title: { contains: 'Circe' } } } });
+    expect(circe?.status).toBe('FINISHED');
+    const dune = await prisma.review.findFirst({ where: { userId: testUser.userId, work: { title: 'Dune' } } });
+    expect(dune?.rating).toBe(4);
+  });
+
+  test('with an empty Want to Read list the reply says so and points somewhere', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune']);
+    await chat(authedRequest, 'finished dune');
+    const reply = (await chat(authedRequest, "i'm in a slump, any ideas what to read?")).message;
+    expect(reply).not.toContain('here are ideas from your taste instead');
+  });
+});

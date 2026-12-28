@@ -197,6 +197,15 @@ export function correctPlan(plan: IntentPlan, message: string): number {
     }
   }
 
+  // "rate the stand": no number was said, so none is made up; the rating tool then asks how many stars.
+  if (/\b(?:rate|rating)\b/i.test(message) && !/\d|\b(?:one|two|three|four|five|half|zero)\b|\b(?:loved?|hated?|liked?|disliked?|amazing|masterpiece|terrible|great|awful|favou?rite)\b/i.test(message)) {
+    for (const i of plan.intents) {
+      if (i.type !== BookIntent.RateBook) continue;
+      // An empty rating stays in the plan, so the rating tool asks how many stars rather than the intent being dropped as empty.
+      i.parameters = [...(i.parameters ?? []).filter((p) => p.type !== IntentParameterType.Rating), { type: IntentParameterType.Rating, value: '' }];
+    }
+  }
+
   // "read me my notes on X" is never a note to save.
   if (/\b(read|show|what are|list|see)\b[^.?!]*\bnotes?\b/i.test(message) && !/\b(add|save|jot|write)\b/i.test(message)) {
     plan.intents = plan.intents.map((i) =>

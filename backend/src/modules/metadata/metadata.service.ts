@@ -1865,7 +1865,9 @@ export function isNotTheBook(title: string, query: string): boolean {
 export function queryCoverage(query: string, title: string, authors: string[]): number {
   const typed = titleKey(query).split(' ').filter((w) => w.length >= 3 && !['the', 'and', 'for'].includes(w));
   if (typed.length === 0) return 1;
-  const have = titleKey(`${title} ${authors.join(' ')}`).split(' ');
+  const words = titleKey(`${title} ${authors.join(' ')}`).split(' ');
+  // "lefthand" typed for "left hand": two neighbouring words run together are a word too.
+  const have = [...words, ...words.slice(0, -1).map((w, i) => w + words[i + 1]!)];
   // One slip is forgiven in a word of five letters or more; in a four-letter word only two swapped letters are ("wnid").
   const sameLetters = (a: string, b: string) => [...a].sort().join('') === [...b].sort().join('');
   const near = (a: string, b: string) =>

@@ -4,6 +4,7 @@ import { useAllWorks } from '../../lib/api/works';
 import { Book3D } from '../shelves/Book3D';
 import { shelfBook } from '../shelves/rack-layout';
 import { getSpineStyle } from '../shelves/spine-style';
+import { hoursRead } from './hours-read';
 
 /** The reader's library card: who they are, what they are reading and how far they have come. */
 export function ReaderCard({ name, email }: { name: string; email: string }) {
@@ -14,7 +15,7 @@ export function ReaderCard({ name, email }: { name: string; email: string }) {
   const figures = [
     ['Books finished', statistics.data?.booksCompleted],
     ['Day streak', statistics.data?.currentStreakDays],
-    ['Hours read', statistics.data && Math.round(statistics.data.totalMinutesRead / 60)],
+    ['Hours read', statistics.data && hoursRead(statistics.data.totalMinutesRead)],
   ] as const;
 
   return (

@@ -422,3 +422,10 @@ test.describe('round 30: author searches and themed editions', () => {
     expect(results[0]?.title).toBe("Harry Potter and the Sorcerer's Stone");
   });
 });
+
+test.describe('words run together', () => {
+  test('"lefthand of darknes" still finds The Left Hand of Darkness', () => {
+    expect(queryCoverage('the lefthand of darknes', 'The Left Hand of Darkness', ['Ursula K. Le Guin'])).toBe(1);
+    expect(queryCoverage('the lefthand of darknes', 'Piranesi', ['Susanna Clarke'])).toBe(0);
+  });
+});

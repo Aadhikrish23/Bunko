@@ -1572,6 +1572,15 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-163 — Round 30 black-box findings (overall 7; assistant 5, finding books 6, journal and statistics 7, look and speed 7)
+- [x] Assistant: "rate X" / "i want to rate X" with no number asks how many stars instead of saving a made-up 5 (the plan's rating is dropped when none was said); a following bare "4" answers it
+- [x] Assistant: "add X as finished" adds the book with that status; "add X and mark it finished, then rate Y" and "add X as finished, and rate Y 4" run every part
+- [x] Assistant: an empty Want to Read list says so and points at the author of a book the reader rated highly, instead of promising ideas that never follow
+- [x] Search: "lefthand" for "left hand" counts as a match, so a mistyped title no longer ends in "catalogues not answering"
+- [x] Settings reader card: 30 minutes reads as 0.5 hours; book page: the review's save row keeps its height, so the page below no longer jumps when typing starts
+- [ ] Not changed: pages read for "pages 1 to 40" counts 39 (the position model counts the distance read; changing it would double-count a page when a session resumes where the last ended)
+- [ ] Open: author searches list a writer's books in the catalogue's order (not most-read first); Spanish-language searches mix study guides in; the live-model assistant takes 10-15 s on long messages
+
 ### T-162 — Round 30 fixes (assistant, imports)
 - [x] Assistant: a rating question ("What would you like to rate X?" / "Which would you like, 1 to 5?") stays open for 10 minutes, so a bare "5" still rates that book after another question came in between
 - [x] Assistant: "where can I buy X" points at the book page's "Get a copy" links (or says to add the book first); the book-text message has an "Open AI settings" link
