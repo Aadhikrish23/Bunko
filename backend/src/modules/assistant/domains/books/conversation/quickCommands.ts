@@ -38,7 +38,7 @@ const REVIEW_LABEL = /^(?:my\s+)?review\s*[:-]\s*/i;
 // not part of it -- without the optional group, "reading" fell into the title match and the
 // whole phrase was searched for as "reading circe" (R5-05).
 const STATUS_VERBS =
-  /^(?:i\s*(?:'m|m|am|have|'ve)?\s*)?(?:just\s+|finally\s+|now\s+|actually\s+|currently\s+)*(started|starting|start|began|begun|finished|completed|dnf|gave up on|giving up on|abandoned|dropped|quit|am reading|'m reading|reading)(?:\s+reading)?\s+(.+)$/i;
+  /^(?:i\s*(?:'m|m|am|have|'ve)?\s*)?(?:just\s+|finally\s+|now\s+|actually\s+|currently\s+)*(started|starting|start|began|begun|finished|finsihed|finshed|finihsed|completed|dnf'?d|dnf|gave up on|giving up on|abandoned|dropped|quit|am reading|'m reading|reading)(?:\s+reading)?\s+(.+)$/i;
 
 /**
  * "dune and circe", "dune, circe & piranesi" -> separate books -- but "Pride and Prejudice"
@@ -137,7 +137,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
     return [intent(BookIntent.OrganizeShelf, [shelfT(clean(m[2]!)), bookT(clean(m[1]!.replace(/\s+back$/i, '')))])];
   }
   // "add the hobbit to my want to read", "add circe to finished": the book is added with that status.
-  if ((m = text.match(/^(?:please\s+)?(?:add|save)\s+(.+?)\s+(?:to|on|onto|in|into)\s+(?:my\s+)?(want to read|to read|tbr|reading list|wish ?list|currently reading|finished|read|dnf)(?:\s+(?:list|shelf|pile))?$/i)) && !/\bshelf\b/i.test(text) && !shelfNames.some((n) => norm(n) === norm(m![2]!))) {
+  if ((m = text.match(/^(?:please\s+)?(?:add|save)\s+(.+?)\s+(?<!\bwant\s)(?:to|on|onto|in|into)\s+(?:my\s+)?(want to read|to read|tbr|reading list|wish ?list|currently reading|finished|read|dnf)(?:\s+(?:list|shelf|pile))?$/i)) && !/\bshelf\b/i.test(text) && !shelfNames.some((n) => norm(n) === norm(m![2]!))) {
     const status = toStatus(m[2]!) ?? 'WANT_TO_READ';
     return [
       intent(BookIntent.AddBook, [libraryT(clean(m[1]!))]),
@@ -314,6 +314,9 @@ export function splitClauses(message: string): string[] {
         .replace(/^(?:(?:no|nope)[\s,]+)?(?:i meant|i mean)\b[\s,]*/i, '')
         .replace(/^(?:(?:can|could|would|will) you\s+)?(?:please\s+)?(?=(?:move|put|add|mark|rate|shelve|file|remove|delete|favou?rite|start|finish)\b)/i, '')
         .replace(/^(?:(?:and|also|then|ok|okay|so|oh|well|btw|plus|but|alright|right)\b[\s,]*)+/i, '')
+        // "loved it 5 stars": the rating alone; "... lol", "... next": filler after the command.
+        .replace(/^(?:i\s+)?(?:loved it|love it|loved|gave it|liked it)[\s,]+(?=(?:\d|one|two|three|four|five)\b)/i, '')
+        .replace(/[\s,]+(?:lol|haha|lmao|tbh|next|now|too|thanks|thx)\s*$/i, '')
         .trim(),
     )
     .filter(Boolean);
@@ -357,7 +360,7 @@ export function splitRatingList(message: string): string {
 
 /** Every clause of a message as intents, or undefined if any clause isn't a plain command. */
 export function parseCommands(message: string, ownedTitles: string[] = [], shelfNames: string[] = []): AIIntent[] | undefined {
-  const { text: masked, restore } = maskTitles(message, ownedTitles);
+  const { text: masked, restore } = maskTitles(message.replace(/\b(?:finsihed|finshed|finihsed|fnished|finnished)\b/gi, 'finished'), ownedTitles);
   // "review X: loved it, 5 stars. DNF'd? no never": a short question tacked on after the stars is the reader thinking aloud.
   const text = splitRatingList(masked.replace(/^(\s*(?:please\s+)?review\b.*?\b[1-5]\s*(?:stars?|\/\s*5)\b)[.!]?\s+[^.]{0,40}\?.*$/i, '$1'));
   const clauses = splitClauses(text);

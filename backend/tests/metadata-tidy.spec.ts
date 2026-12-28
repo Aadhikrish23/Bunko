@@ -202,6 +202,14 @@ test.describe('the same book under different credits', () => {
     expect(results).toHaveLength(1);
   });
 
+  test('study guides in other languages are not the book', () => {
+    expect(isNotTheBook('Cien años de soledad: resumen y análisis', 'cien años de soledad')).toBe(true);
+    expect(isNotTheBook('Guía de estudio: Cien años de soledad', 'cien años de soledad')).toBe(true);
+    expect(isNotTheBook('Résumé de L\'Étranger', 'l\'etranger')).toBe(true);
+    expect(isNotTheBook('Cien años de soledad', 'cien años de soledad')).toBe(false);
+    expect(isNotTheBook('Resumen de Dune', 'dune resumen')).toBe(false);
+  });
+
   test('summary and discussion booklets are not the book', () => {
     expect(isNotTheBook('Summary - a Man Called Ove', 'a man called ove')).toBe(true);
     expect(isNotTheBook('Conversations on a Man Called Ove', 'a man called ove')).toBe(true);

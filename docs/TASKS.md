@@ -1572,6 +1572,12 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-165 — Round 32 findings (overall 7; assistant 5, finding books 6)
+- [x] "add X and the Y as want to read" no longer splits the title at "to read"; "dnf'd X lol", "finsihed" and "loved it 5 stars, and im starting Y next" are read as commands
+- [x] "rate X 4 stars" for a book not in the library asks ("Have you read it?") instead of adding it as Want to Read
+- [x] Study guides and summaries in Spanish, French, German, Portuguese and Italian are filtered from catalogue results unless asked for
+- [ ] Open: catalogue search ~8 s when the catalogues are slow; graphic adaptations / duplicate editions can outrank the original; live-model replies 10-35 s
+
 ### T-164 — Round 31 assistant findings (overall 7.5; assistant 6, every other area 8 or 9)
 - [x] "add X to (my) want to read" / "add X to finished" add the book with that status; "i started X and i started Y" and "i finished X and im reading Y" run both parts
 - [x] A slump message ("any ideas?", "nothing grabs me") is a recommendation request; "slump", "ideas" and similar are no longer read as mood words; the "ratings don't point at any of these" line says what is actually true

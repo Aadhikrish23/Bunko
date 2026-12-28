@@ -1731,7 +1731,7 @@ export async function searchForReader(query: string, targetLang?: string): Promi
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v11:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v12:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1854,7 +1854,14 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
 const NOT_THE_BOOK =
   /\b(summary of|summary:|summary(?=\s*[-–])|conversations on|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|(?:vol(?:ume)?s?|parts?)\.? \d+\s*[-–]\s*\d+|books? \d+\s*[-–]\s*\d+)\b|\b\d\s*[-–]\s*\d\)/i;
 
+// The same kind of book in other languages: "Resumen y análisis", "Guía de estudio", "Résumé", "Zusammenfassung".
+// Lookarounds instead of \b, which does not see accented letters.
+const NOT_THE_BOOK_OTHER =
+  /(?<![\p{L}])(res[uú]men(?:es)?|an[aá]lisis|gu[ií]a de (?:estudio|lectura)|gu[ií]a did[aá]ctica|cuaderno de|libro de actividades|fiche de lecture|r[eé]sum[eé]|zusammenfassung|lekt[uü]rehilfe|resumo|riassunto|analisi del)(?![\p{L}])/iu;
+
 export function isNotTheBook(title: string, query: string): boolean {
+  const other = NOT_THE_BOOK_OTHER.exec(title)?.[0];
+  if (other && !query.toLowerCase().includes(other.toLowerCase().split(/\s+/)[0]!)) return true;
   if (!NOT_THE_BOOK.test(title)) return false;
   // Asked for by name: "dune summary", "lord of the rings box set".
   const wanted = NOT_THE_BOOK.exec(title)?.[0]?.toLowerCase().split(/\s+/) ?? [];

@@ -298,3 +298,40 @@ test.describe('round 33: want-to-read phrasing, two starts, slump, rating an uno
     expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(0);
   });
 });
+
+test.describe('round 34: titles with "and", dnf, typos, rating an unowned book', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('"add klara and the sun as want to read" adds one book as Want to Read', async ({ authedRequest, testUser }) => {
+    await chat(authedRequest, 'add klara and the sun as want to read');
+    const rows = await prisma.userWork.findMany({ where: { userId: testUser.userId }, include: { work: true } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.work.title).toMatch(/Klara/);
+    expect(rows[0]!.status).toBe('WANT_TO_READ');
+  });
+
+  test('"dnf\'d X lol" marks it did-not-finish', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['The Name of the Wind']);
+    await chat(authedRequest, "dnf'd the name of the wind lol");
+    const row = await prisma.userWork.findFirst({ where: { userId: testUser.userId } });
+    expect(row?.status).toBe('DID_NOT_FINISH');
+  });
+
+  test('"just finsihed circe, loved it 5 stars, and im starting dune" does all three', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['Circe', 'Dune']);
+    await chat(authedRequest, 'just finsihed circe, loved it 5 stars, and im starting dune');
+    const by = async (title: string) => prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title } } });
+    expect((await by('Circe'))?.status).toBe('FINISHED');
+    const circe = await by('Circe');
+    expect(await ratingOf(testUser.userId, circe!.workId)).toBe(5);
+    expect((await by('Dune'))?.status).toBe('READING');
+  });
+
+  test('"rate dune 4 stars" for a book not in the library asks instead of adding', async ({ authedRequest, testUser }) => {
+    const reply = (await chat(authedRequest, 'rate dune 4 stars')).message;
+    expect(reply).toContain("isn't in your library");
+    expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(0);
+  });
+});
