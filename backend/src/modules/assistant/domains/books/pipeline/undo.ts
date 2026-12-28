@@ -182,7 +182,10 @@ export async function undoLastChange(userId: string, only?: Set<UndoFacet> | nul
     if (wants('rating') && r1 !== r2) {
       if (before.review) await upsertReview(userId, before.workId, before.review);
       else await deleteReview(userId, before.workId);
-      done.push(before.review ? `restored your earlier rating and review of ${before.title}` : `removed the rating and review from ${before.title}`);
+      // Say "review" only where there was one.
+      const had = before.review?.body ? 'rating and review' : 'rating';
+      const gone = now.review?.body ? 'rating and review' : 'rating';
+      done.push(before.review ? `restored your earlier ${had} of ${before.title}` : `removed the ${gone} from ${before.title}`);
     }
     const newNotes = wants('note') ? now.noteIds.filter((id) => !before.noteIds.includes(id)) : [];
     for (const id of newNotes) await deleteNote(userId, id);
