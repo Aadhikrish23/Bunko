@@ -15,7 +15,7 @@ export const EXPLICIT_ACTION =
   /\b(add|put|mark|set|move|remove|delete|rate|review|note|jot|create|make|start|started|finish|finished|dnf|drop|take|save|log|change|update|clear)\b/i;
 
 export const RECOMMEND_ASK =
-  /\b(recommend|suggest|what should i read|what to read|read next|next read|something (like|to read|new)|anything like|books? like|similar to|in the mood for)\b/i;
+  /\b(recommend|suggest|what should i read|what to read|read next|next read|something (like|to read|new)|anything like|books? like|similar to|in the mood for|(?:reading |book )?slump|reading rut|nothing grabs|any ideas|(?:don'?t|dont) know what to read|what (?:should|do|can) i pick up|(?:i'?m|im) bored)\b/i;
 
 /** A recommendation that wants books beyond the reader's own list. */
 export const DISCOVERY_ASK =

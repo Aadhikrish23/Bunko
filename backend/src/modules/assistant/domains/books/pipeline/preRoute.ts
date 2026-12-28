@@ -3,6 +3,7 @@ import { IntentParameterType } from '../../../intent/IntentParameterType';
 import type { AIIntent } from '../../../intent/AIIntent';
 import recentExchanges from '../../../conversation/RecentExchanges';
 import { isConfirmReply } from '../../../conversation/PendingConfirmationStore';
+import openQuestions, { bareStars } from '../../../conversation/OpenQuestions';
 import { BookIntent } from '../intent/BookIntent';
 import { loadLibrary, loadShelves, snapshotOf } from '../data/library';
 import { answerFromLibrary } from '../conversation/libraryAnswers';
@@ -83,6 +84,18 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // "undo" / "undo that": put back what the last message changed.
   if (UNDO_ASK.test(message) || UNDO_SCOPED.test(message)) return reply(await undoLastChange(userId, undoFacets(message), message));
 
+  // "5" after "what would you like to rate Dune?": still the answer, even when another question came in between.
+  {
+    const stars = bareStars(message);
+    const asked = stars ? openQuestions.ratingTitle(userId) : undefined;
+    const held = asked ? books.find((b) => b.title === asked) : undefined;
+    if (stars && held) {
+      openQuestions.clear(userId);
+      const rated = plan([{ type: BookIntent.RateBook, confidence: 1, targets: [{ type: IntentTargetType.Book, name: held.title }], parameters: [{ type: IntentParameterType.Rating, value: stars }] }]);
+      return { ...rated, pinned: `rate ${held.title} ${stars}` } as PreRouteOutcome;
+    }
+  }
+
   // A "yes" with nothing waiting for one (the question expired, or the server restarted).
   if (isConfirmReply(message)) {
     return reply("There's nothing waiting for a yes right now; that question may have expired. Tell me again what you'd like and I'll ask once more.");
@@ -142,7 +155,8 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   {
     const over = message.match(/\b(\d+(?:\.\d+)?)\s*stars?\b/i);
     if (over && Number(over[1]) > 5 && !/\b(?:out of|\/)\s*(?:10|100)\b/i.test(message) && /\b(rate|rated|rating|give|gave|make|set|change|update)\b/i.test(message)) {
-      return reply('Ratings in Bunko are whole stars from 1 to 5, so I didn’t change anything. Which would you like, 1 to 5?');
+      const about = namedTitles(message, titles)[0];
+      return reply(`Ratings in Bunko are whole stars from 1 to 5, so I didn’t change anything${about ? ` on ${about}` : ''}. Which would you like, 1 to 5?`);
     }
   }
 
@@ -154,6 +168,21 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // "undo that too", "undo the last 3 things": only the latest change can be taken back.
   if (/^undo\b.*\b(?:too|also|again|everything|all|last\s+(?:\d+|two|three|few)|\d+\s+things)\b/i.test(message.trim())) {
     return reply('I can only undo my latest change, one at a time, for half an hour after I make it. Say “undo” to take back the last one.');
+  }
+
+  // "where can i buy dune", "buy link for circe": the book's page has "Get a copy" links; the assistant points there.
+  {
+    const buy = /^(?:(?:hey|ok|so)[,\s]+)?(?:where|how)\s+(?:can|could|do|would|should)\s+(?:i|we)\s+(?:buy|get|order|purchase|find)\s+(?:a\s+|the\s+)?(?:(?:physical\s+)?cop(?:y|ies)\s+of\s+)?(.+?)\s*\??$|^(?:(?:a\s+)?(?:buy|purchase|shop(?:ping)?)\s+links?\s+(?:for|to)|i\s+(?:want|wanna|would like)\s+to\s+buy)\s+(.+?)\s*[.?!]*$/i.exec(message.trim());
+    if (buy) {
+      const said = (buy[1] ?? buy[2] ?? '').replace(/\b(?:physical|paper|hard\s?back|paperback)\b|\b(?:copy|copies)\b/gi, '').replace(/\s+/g, ' ').trim();
+      const held = namedTitles(said, titles)[0] ?? (POINTER_WORD.test(said) ? currentTitle : null);
+      if (held) {
+        return reply(`Open ${held} from your library: under the title there’s “Get a copy”, with links to Bookshop.org and Amazon.`);
+      }
+      if (said && !POINTER_WORD.test(said)) {
+        return reply(`Add ${said} to your library first (say “add ${said}”). Its page then shows “Get a copy”, with links to Bookshop.org and Amazon.`);
+      }
+    }
   }
 
   // "delete my account": not something the assistant can touch.
@@ -377,6 +406,11 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
       for (const i of quick) {
         i.targets = i.targets.map((t) => (t.type === IntentTargetType.Book && POINTER_NAME.test(t.name.trim()) ? { ...t, name: currentTitle } : t));
       }
+    }
+    // "i want to rate piranesi" for a book not in the library: nothing is added without being asked.
+    const lone = quick.length === 1 && quick[0]!.type === BookIntent.RateBook && quick[0]!.parameters.some((p) => p.type === IntentParameterType.Rating) ? quick[0]!.targets[0]?.name : undefined;
+    if (lone && !POINTER_NAME.test(lone.trim()) && !titles.some((t) => norm(t) === norm(lone) || namedTitles(lone, titles).length > 0)) {
+      return reply(`${lone} isn't in your library yet. Have you read it? Say “finished ${lone}, 4 stars” and I'll add it with your rating, or “add ${lone}” first.`);
     }
     return plan(quick);
   }

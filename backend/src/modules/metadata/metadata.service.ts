@@ -1731,7 +1731,7 @@ export async function searchForReader(query: string, targetLang?: string): Promi
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v10:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v15:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1763,7 +1763,7 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 
 const SEARCH_DEADLINE_MS = 12_000;
 /** How long a search that Google already answered waits for Hardcover's reader counts. */
-const HARDCOVER_GRACE_MS = 2_500;
+const HARDCOVER_GRACE_MS = 1_500;
 
 /**
  * A search for a person ("ursula le guin") should list her books, not the biographies and studies that carry her
@@ -1779,7 +1779,11 @@ export function authorsOwnBooksFirst<T extends { title: string; authors: string[
   // Her own novels before the interviews, letters and studies that carry her name in the title.
   const carriesName = (c: T) => queryCoverage(query, c.title, []) >= 1;
   const own = [...theirs.filter((c) => !carriesName(c)), ...theirs.filter(carriesName)];
-  return [...own, ...ranked.filter((c) => !byThem(c))];
+  // A book that is titled exactly what was typed ("Piranesi", the novel) comes before a painter's catalogues.
+  const bare = (t: string) => titleKey(t).replace(/^(the|a|an) /, '');
+  const titled = ranked.filter((c) => bare(c.title) === bare(query) && !isTheirName(c));
+  const rest = [...own, ...ranked.filter((c) => !byThem(c))];
+  return [...titled, ...rest.filter((c) => !titled.includes(c))];
 }
 
 /** The book with this ISBN. Its title can't be matched against digits, so the catalogues' answer is taken as it is. */
@@ -1854,7 +1858,14 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
 const NOT_THE_BOOK =
   /\b(summary of|summary:|summary(?=\s*[-–])|conversations on|summaries|book analysis|study guide|analysis of|sparknotes|cliffsnotes|workbook|trivia|companion guide|book set|box(?:ed)? set|boxset|bundle|omnibus|collection set|complete (?:series|collection|works)|\d+[- ]book|(?:vol(?:ume)?s?|parts?)\.? \d+\s*[-–]\s*\d+|books? \d+\s*[-–]\s*\d+)\b|\b\d\s*[-–]\s*\d\)/i;
 
+// The same kind of book in other languages: "Resumen y análisis", "Guía de estudio", "Résumé", "Zusammenfassung".
+// Lookarounds instead of \b, which does not see accented letters.
+const NOT_THE_BOOK_OTHER =
+  /(?<![\p{L}])(res[uú]men(?:es)?|an[aá]lisis|gu[ií]a de (?:estudio|lectura)|gu[ií]a did[aá]ctica|cuaderno de|libro de actividades|fiche de lecture|r[eé]sum[eé]|zusammenfassung|lekt[uü]rehilfe|resumo|riassunto|analisi del)(?![\p{L}])/iu;
+
 export function isNotTheBook(title: string, query: string): boolean {
+  const other = NOT_THE_BOOK_OTHER.exec(title)?.[0];
+  if (other && !query.toLowerCase().includes(other.toLowerCase().split(/\s+/)[0]!)) return true;
   if (!NOT_THE_BOOK.test(title)) return false;
   // Asked for by name: "dune summary", "lord of the rings box set".
   const wanted = NOT_THE_BOOK.exec(title)?.[0]?.toLowerCase().split(/\s+/) ?? [];
@@ -1865,7 +1876,9 @@ export function isNotTheBook(title: string, query: string): boolean {
 export function queryCoverage(query: string, title: string, authors: string[]): number {
   const typed = titleKey(query).split(' ').filter((w) => w.length >= 3 && !['the', 'and', 'for'].includes(w));
   if (typed.length === 0) return 1;
-  const have = titleKey(`${title} ${authors.join(' ')}`).split(' ');
+  const words = titleKey(`${title} ${authors.join(' ')}`).split(' ');
+  // "lefthand" typed for "left hand": two neighbouring words run together are a word too.
+  const have = [...words, ...words.slice(0, -1).map((w, i) => w + words[i + 1]!)];
   // One slip is forgiven in a word of five letters or more; in a four-letter word only two swapped letters are ("wnid").
   const sameLetters = (a: string, b: string) => [...a].sort().join('') === [...b].sort().join('');
   const near = (a: string, b: string) =>
@@ -1932,7 +1945,8 @@ function partNumber(title: string): number {
   return found ? (ROMAN[found] ?? (Number(found) || 0)) : 0;
 }
 
-const surname = (author: string | undefined) => titleKey(author ?? '').split(' ').pop() ?? '';
+// "de Saint-Exupery, Antoine" (surname first) and "Antoine de Saint Exupery" are the same person.
+const surname = (author: string | undefined) => titleKey((author ?? '').includes(',') ? author!.split(',')[0]! : (author ?? '')).split(' ').pop() ?? '';
 
 /** The people in a credit list: some catalogues join a translator and a narrator to the author in one string. */
 const people = (authors: string[]) => authors.flatMap((a) => a.split(/\s*(?:&|;|\/|\band\b)\s*/i)).filter(Boolean);
@@ -2055,10 +2069,38 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
   // Books that share a title are listed by how widely they are read; the places those titles took stay theirs.
   const byHolding = new Map<string, T[]>();
   for (const c of kept) byHolding.set(editionKey(c), [...(byHolding.get(editionKey(c)) ?? []), c]);
-  for (const group of byHolding.values()) group.sort((a, b) => (b.readers ?? 0) - (a.readers ?? 0));
+  // Among books sharing a title, the one most of the entries credit comes first (an adaptation or a namesake is a
+  // lone credit), then the one more widely read, then the older (a retelling comes after the original).
+  // Counted over every edition found, before twins were merged: three catalogue entries for Saint-Exupery outweigh one for Sfar.
+  const consensus = new Map<string, string>();
+  const tally = new Map<string, Map<string, number>>();
+  for (const c of relevant) {
+    const per = tally.get(editionKey(c)) ?? new Map<string, number>();
+    per.set(surname(c.authors[0]), (per.get(surname(c.authors[0])) ?? 0) + 1);
+    tally.set(editionKey(c), per);
+  }
+  for (const [key, per] of tally) {
+    const [top, count] = [...per.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+    if (count >= 2 && top) consensus.set(key, top);
+  }
+  const agreed = (c: T, key: string) => (consensus.get(key) !== undefined && (surname(c.authors[0]) === consensus.get(key) || c.authors.some((a) => surname(a) === consensus.get(key))) ? 1 : 0);
+  const stray = (c: T) => ((c.readers ?? 0) <= 2 ? 1 : 0);
+  for (const [key, group] of byHolding) {
+    group.sort(
+      (a, b) =>
+        agreed(b, key) - agreed(a, key) ||
+        stray(a) - stray(b) ||
+        (b.readers ?? 0) - (a.readers ?? 0) ||
+        (a.firstPublishYear ?? 9999) - (b.firstPublishYear ?? 9999),
+    );
+  }
   const held = kept.map((c) => byHolding.get(editionKey(c))!.shift()!);
   // Volumes follow the whole work, first to last.
   const ordered = [...held.filter((c) => !partNumber(c.title)), ...held.filter((c) => partNumber(c.title)).sort((a, b) => partNumber(a.title) - partNumber(b.title))];
+  // A namesake nobody has read ("1984" by Mary Shelley, one reader) stands after the books people mean.
+  const wellRead = new Set(held.filter((c) => (c.readers ?? 0) >= 100).map((c) => titleKey(c.title).split(' ')[0]));
+  const namesake = (c: T) => ((c.readers ?? 0) <= 2 && wellRead.has(titleKey(c.title).split(' ')[0]) ? 1 : 0);
+  ordered.sort((a, b) => namesake(a) - namesake(b));
   // "... - Slytherin Edition" is a variant of the plain book: it stands after the plain ones.
   const themed = (c: T) => /\s[-–:]\s[^-–:]*\bedition\s*$/i.test(c.title);
   ordered.sort((a, b) => Number(themed(a)) - Number(themed(b)));

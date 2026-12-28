@@ -1,9 +1,11 @@
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../lib/app-error';
 import { logger } from '../../lib/logger';
-import { createWork } from '../library/library.service';
+import { createWork, deleteWork } from '../library/library.service';
 import { upsertReview } from '../reviews/reviews.service';
 import { createNote } from '../notes/notes.service';
+import { assignWorkToShelf, createShelf, listShelves } from '../shelves/shelves.service';
+import { redisConnection } from '../../lib/queue';
 import type { CreateWorkInput } from '../library/library.schema';
 import { parseGoodreadsCsv, type GoodreadsBook } from './goodreads.parser';
 import { groupByBook, parseClippings, type KindleBook } from './kindle.parser';
@@ -48,6 +50,8 @@ export interface GoodreadsPreview {
   rated: number;
   reviewed: number;
   byStatus: Record<string, number>;
+  /** The reader's own Goodreads shelves that come along as shelves here. */
+  shelves: string[];
   sample: { title: string; author: string; status: string; rating: number | null }[];
 }
 
@@ -78,6 +82,7 @@ export async function importGoodreads(userId: string, csv: string, commit: boole
     alreadyInLibrary: books.length - fresh.length,
     rated: fresh.filter((b) => b.rating).length,
     reviewed: fresh.filter((b) => b.review).length,
+    shelves: [...new Set(fresh.map((b) => b.shelf).filter((n): n is string => Boolean(n)))].slice(0, 50),
     byStatus: fresh.reduce<Record<string, number>>((m, b) => ({ ...m, [b.status]: (m[b.status] ?? 0) + 1 }), {}),
     sample: fresh.slice(0, 5).map((b) => ({ title: b.title, author: b.authors[0] ?? '', status: b.status, rating: b.rating })),
   };
@@ -85,6 +90,8 @@ export async function importGoodreads(userId: string, csv: string, commit: boole
 
   let added = 0;
   let failed = 0;
+  const undo: UndoRecord = { kind: 'goodreads', at: Date.now(), workIds: [], noteIds: [], shelfIds: [] };
+  const shelfByName = new Map((await listShelves(userId)).map((s) => [s.name.toLowerCase(), s.id]));
   const seen = new Set<string>(); // the same book twice in one file
   for (const b of fresh) {
     const key = `${titleKey(b.title)}|${surnameKey(b.authors[0] ?? '')}`;
@@ -104,14 +111,80 @@ export async function importGoodreads(userId: string, csv: string, commit: boole
         ...(b.finishedAt ? { finishedAt: new Date(b.finishedAt) } : {}),
       } as unknown as CreateWorkInput;
       const { dto } = await createWork(userId, input);
+      undo.workIds.push(dto.id);
       if (b.rating || b.review) await upsertReview(userId, dto.id, { rating: b.rating, body: b.review });
+      if (b.shelf) {
+        let shelfId = shelfByName.get(b.shelf.toLowerCase());
+        if (!shelfId) {
+          shelfId = (await createShelf(userId, { name: b.shelf })).id;
+          shelfByName.set(b.shelf.toLowerCase(), shelfId);
+          undo.shelfIds.push(shelfId);
+        }
+        await assignWorkToShelf(userId, shelfId, { workId: dto.id });
+      }
       added++;
     } catch (err) {
       failed++;
       logger.warn({ err, title: b.title }, 'Goodreads import: a book could not be added');
     }
   }
+  await rememberImport(userId, undo);
   return { ...preview, added, failed };
+}
+
+// What the latest import added, kept for a day, so "Undo this import" can take back exactly that and nothing else.
+interface UndoRecord {
+  kind: 'goodreads' | 'kindle';
+  at: number;
+  workIds: string[];
+  noteIds: string[];
+  shelfIds: string[];
+}
+const UNDO_SECONDS = 24 * 60 * 60;
+const undoKey = (userId: string) => `imports:last:${userId}`;
+
+async function rememberImport(userId: string, record: UndoRecord): Promise<void> {
+  if (record.workIds.length + record.noteIds.length === 0) return;
+  await redisConnection.set(undoKey(userId), JSON.stringify(record), 'EX', UNDO_SECONDS).catch((err) => logger.warn({ err }, 'Import undo could not be saved'));
+}
+
+export interface UndoResult {
+  booksRemoved: number;
+  notesRemoved: number;
+}
+
+/** Takes back the latest import: its books (with their ratings and reviews), the notes it added and the shelves it made. */
+export async function undoLastImport(userId: string): Promise<UndoResult> {
+  const raw = await redisConnection.get(undoKey(userId)).catch(() => null);
+  if (!raw) throw new AppError('NOT_FOUND', 'There is no recent import to undo. It can be undone for a day after importing.');
+  const record = JSON.parse(raw) as UndoRecord;
+  const notes = await prisma.note.deleteMany({ where: { userId, id: { in: record.noteIds } } });
+  let booksRemoved = 0;
+  for (const workId of record.workIds) {
+    try {
+      await deleteWork(userId, workId);
+      booksRemoved++;
+    } catch {
+      // already removed by hand
+    }
+  }
+  await prisma.review.deleteMany({ where: { userId, workId: { in: record.workIds } } });
+  await prisma.note.deleteMany({ where: { userId, workId: { in: record.workIds } } });
+  // A shelf the import made, left empty, goes too; one the reader has since filled stays.
+  for (const shelfId of record.shelfIds) {
+    const left = await prisma.shelfWork.count({ where: { shelfId } });
+    if (left === 0) await prisma.shelf.deleteMany({ where: { id: shelfId, userId } });
+  }
+  await redisConnection.del(undoKey(userId)).catch(() => undefined);
+  return { booksRemoved, notesRemoved: notes.count };
+}
+
+/** Whether an import can still be undone, and what it was. */
+export async function lastImport(userId: string): Promise<{ kind: string; at: number } | null> {
+  const raw = await redisConnection.get(undoKey(userId)).catch(() => null);
+  if (!raw) return null;
+  const { kind, at } = JSON.parse(raw) as UndoRecord;
+  return { kind, at };
 }
 
 export interface KindlePreview {
@@ -149,6 +222,7 @@ export async function importKindle(userId: string, raw: string, commit: boolean,
   let notesAdded = 0;
   let booksAdded = 0;
   let skippedDuplicates = 0;
+  const undo: UndoRecord = { kind: 'kindle', at: Date.now(), workIds: [], noteIds: [], shelfIds: [] };
   for (const book of kindle) {
     let workId = findOwn(own, book.title, book.author ? [book.author] : [])?.workId;
     if (!workId) {
@@ -156,6 +230,7 @@ export async function importKindle(userId: string, raw: string, commit: boolean,
       try {
         const { dto } = await createWork(userId, { title: book.title, authors: book.author ? [book.author] : [], genres: [] } as unknown as CreateWorkInput);
         workId = dto.id;
+        undo.workIds.push(dto.id);
         booksAdded++;
       } catch (err) {
         logger.warn({ err, title: book.title }, 'Kindle import: a book could not be added');
@@ -169,10 +244,12 @@ export async function importKindle(userId: string, raw: string, commit: boolean,
         skippedDuplicates++;
         continue;
       }
-      await createNote(userId, workId, { scope: 'BOOK', body });
+      const note = await createNote(userId, workId, { scope: 'BOOK', body });
+      undo.noteIds.push(note.id);
       existing.add(body);
       notesAdded++;
     }
   }
+  await rememberImport(userId, undo);
   return { ...preview, notesAdded, booksAdded, skippedDuplicates };
 }

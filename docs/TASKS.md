@@ -1572,6 +1572,40 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-166 — Search order, import undo after reload
+- [x] Search: the author most catalogue entries credit leads among books sharing a title ("el principito": Saint-Exupéry before the Sfar adaptation); surname-first credits ("de Saint-Exupery, Antoine") count as the same person; an unread namesake ("1984" by Mary Shelley) goes last; a book titled exactly what was typed ("Piranesi") leads the painter's catalogues
+- [x] Settings: "Undo this import" is offered again after a reload (GET /imports/last) and the "Undone: …" line stays visible
+- [x] Browser-checked: Goodreads CSV preview, import (3 books, 1 shelf, ratings), undo
+- [ ] Add dialog "lost first click": not reproduced (no content loads above the status chips); watch in the next round
+
+### T-165 — Round 32 findings (overall 7; assistant 5, finding books 6)
+- [x] "add X and the Y as want to read" no longer splits the title at "to read"; "dnf'd X lol", "finsihed" and "loved it 5 stars, and im starting Y next" are read as commands
+- [x] "rate X 4 stars" for a book not in the library asks ("Have you read it?") instead of adding it as Want to Read
+- [x] Study guides and summaries in Spanish, French, German, Portuguese and Italian are filtered from catalogue results unless asked for
+- [ ] Open: catalogue search ~8 s when the catalogues are slow; graphic adaptations / duplicate editions can outrank the original; live-model replies 10-35 s
+
+### T-164 — Round 31 assistant findings (overall 7.5; assistant 6, every other area 8 or 9)
+- [x] "add X to (my) want to read" / "add X to finished" add the book with that status; "i started X and i started Y" and "i finished X and im reading Y" run both parts
+- [x] A slump message ("any ideas?", "nothing grabs me") is a recommendation request; "slump", "ideas" and similar are no longer read as mood words; the "ratings don't point at any of these" line says what is actually true
+- [x] "i want to rate X" for a book not in the library adds nothing and says how to add it with a rating
+- [x] Chat: a new message or reply always scrolls to the end; a message sent while a reply is coming waits its turn and shows "(sends after this reply)"; "where can i buy X" has an "Open X" link
+- [ ] Open: live-model replies take 6-12 s on free-form messages; shelf quick-view does not show the rating; Spanish-title search results mix in study guides
+
+### T-163 — Round 30 black-box findings (overall 7; assistant 5, finding books 6, journal and statistics 7, look and speed 7)
+- [x] Assistant: "rate X" / "i want to rate X" with no number asks how many stars instead of saving a made-up 5 (the plan's rating is dropped when none was said); a following bare "4" answers it
+- [x] Assistant: "add X as finished" adds the book with that status; "add X and mark it finished, then rate Y" and "add X as finished, and rate Y 4" run every part
+- [x] Assistant: an empty Want to Read list says so and points at the author of a book the reader rated highly, instead of promising ideas that never follow
+- [x] Search: "lefthand" for "left hand" counts as a match, so a mistyped title no longer ends in "catalogues not answering"
+- [x] Settings reader card: 30 minutes reads as 0.5 hours; book page: the review's save row keeps its height, so the page below no longer jumps when typing starts
+- [ ] Not changed: pages read for "pages 1 to 40" counts 39 (the position model counts the distance read; changing it would double-count a page when a session resumes where the last ended)
+- [ ] Open: author searches list a writer's books in the catalogue's order (not most-read first); Spanish-language searches mix study guides in; the live-model assistant takes 10-15 s on long messages
+
+### T-162 — Round 30 fixes (assistant, imports)
+- [x] Assistant: a rating question ("What would you like to rate X?" / "Which would you like, 1 to 5?") stays open for 10 minutes, so a bare "5" still rates that book after another question came in between
+- [x] Assistant: "where can I buy X" points at the book page's "Get a copy" links (or says to add the book first); the book-text message has an "Open AI settings" link
+- [x] Imports: Goodreads custom shelves become shelves (a book sits on one shelf, so its first custom shelf); `POST /imports/undo` and `GET /imports/last` take back the latest import for 24 hours; "Undo this import" button in Settings, Your data
+- [x] Search: Hardcover's reader counts waited for 1.5 s instead of 2.5 s (cache key v11)
+
 ### T-161 — "Get a copy" links
 - [x] `GET /works/:workId/buy-links`: Bookshop.org and Amazon search links (ISBN when an edition has one); affiliate tags from `AMAZON_ASSOCIATE_TAG`, `AMAZON_STORE_DOMAIN`, `BOOKSHOP_AFFILIATE_ID`; one quiet line on the book page, "affiliate links" shown when tags are set
 - [ ] Owner: sign up for Amazon Associates and Bookshop.org's affiliate programme and set the tags in `.env`; check the Bookshop affiliate parameter against their current docs

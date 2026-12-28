@@ -12,6 +12,8 @@ export interface GoodreadsBook {
   pageCount: number | null;
   firstPublishYear: number | null;
   status: ImportStatus;
+  /** The first of the reader's own Goodreads shelves (a book here sits on one shelf), as a shelf name. */
+  shelf: string | null;
   finishedAt: string | null; // ISO date
   rating: number | null; // 1-5
   review: string | null;
@@ -71,6 +73,15 @@ function toIsoDate(v: string | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+// Goodreads's own shelves and the DNF markers are not the reader's shelves; the rest are, written "sci-fi-favourites".
+const OWN_SHELVES = new Set(['read', 'to-read', 'currently-reading', 'dnf', 'did-not-finish', 'did-not-finish-dnf', 'abandoned']);
+export function shelfName(raw: string): string | null {
+  const slug = raw.trim().toLowerCase();
+  if (!slug || OWN_SHELVES.has(slug)) return null;
+  const words = slug.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return words ? (words.charAt(0).toUpperCase() + words.slice(1)).slice(0, 80) : null;
+}
+
 export function parseGoodreadsCsv(text: string): GoodreadsBook[] {
   const rows = parseCsv(text);
   const head = rows[0]?.map((h) => h.trim().toLowerCase());
@@ -88,6 +99,7 @@ export function parseGoodreadsCsv(text: string): GoodreadsBook[] {
     const shelves = at(r, 'Bookshelves').toLowerCase().split(',').map((s) => s.trim());
     let status: ImportStatus = shelf === 'read' ? 'FINISHED' : shelf === 'currently-reading' ? 'READING' : 'WANT_TO_READ';
     if (shelves.some((s) => ['dnf', 'did-not-finish', 'abandoned', 'did-not-finish-dnf'].includes(s))) status = 'DID_NOT_FINISH';
+    const custom = shelves.map(shelfName).find((name): name is string => Boolean(name)) ?? null;
     const rating = toInt(at(r, 'My Rating'));
     out.push({
       goodreadsId: at(r, 'Book Id') || null,
@@ -98,6 +110,7 @@ export function parseGoodreadsCsv(text: string): GoodreadsBook[] {
       pageCount: toInt(at(r, 'Number of Pages')),
       firstPublishYear: toInt(at(r, 'Original Publication Year')) ?? toInt(at(r, 'Year Published')),
       status,
+      shelf: custom,
       finishedAt: status === 'FINISHED' ? toIsoDate(at(r, 'Date Read')) : null,
       rating: rating && rating <= 5 ? rating : null,
       review: at(r, 'My Review').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim() || null,

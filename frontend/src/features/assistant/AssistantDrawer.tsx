@@ -35,6 +35,8 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
   const reducedMotion = usePrefersReducedMotion();
   const [turns, setTurns] = useState<Turn[]>(() => loadThread(userId));
   const [draft, setDraft] = useState('');
+  // A message sent while a reply is still coming waits its turn instead of being ignored.
+  const [queued, setQueued] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -50,12 +52,20 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
   useEffect(() => saveThread(userId, turns), [userId, turns]);
   // Open at the latest message; glide to new ones after that (instant with reduced motion).
   const hasScrolled = useRef(false);
+  const pinnedRef = useRef(true);
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
     const smooth = hasScrolled.current && !reducedMotion;
     hasScrolled.current = true;
+    // A new message or reply always brings the reader back to the end, even if they had scrolled up earlier.
+    pinnedRef.current = true;
     requestAnimationFrame(() => scroller.scrollTo({ top: scroller.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }));
+    // The reply's text and cards settle a moment later: make sure the end is really in view.
+    const settle = window.setTimeout(() => {
+      if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 4) scroller.scrollTop = scroller.scrollHeight;
+    }, 350);
+    return () => window.clearTimeout(settle);
   }, [turns.length, chat.isPending, reducedMotion, status.isLoading]);
 
   // Cards, buttons and fonts settle after a reply lands, which moves the end of the thread: stay at the bottom
@@ -64,13 +74,12 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
     const scroller = scrollRef.current;
     const content = scroller?.firstElementChild;
     if (!scroller || !content || typeof ResizeObserver === 'undefined') return;
-    let pinned = true;
     const onScroll = () => {
-      pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+      pinnedRef.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
     const observer = new ResizeObserver(() => {
-      if (pinned) scroller.scrollTop = scroller.scrollHeight;
+      if (pinnedRef.current) scroller.scrollTop = scroller.scrollHeight;
     });
     observer.observe(content);
     return () => {
@@ -94,7 +103,12 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
 
   function send(text: string) {
     const message = text.trim().slice(0, MAX_LENGTH);
-    if (!message || chat.isPending) return;
+    if (!message) return;
+    if (chat.isPending) {
+      setQueued(message);
+      setDraft('');
+      return;
+    }
     setTurns((prev) => capTurns([...retireChoices(prev), { id: newId(), role: 'reader', text: message }]));
     setDraft('');
     chat.mutate(message, {
@@ -124,6 +138,15 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
       onSettled: () => inputRef.current?.focus(),
     });
   }
+
+  useEffect(() => {
+    if (!chat.isPending && queued) {
+      const next = queued;
+      setQueued(null);
+      send(next);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat.isPending, queued]);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -260,6 +283,13 @@ export function AssistantDrawer({ onClose }: { onClose: () => void }) {
                       )}
                     </li>
                   ))}
+                  {queued && (
+                    <li className="flex justify-end">
+                      <p className="max-w-[85%] whitespace-pre-wrap rounded-xl rounded-br-md border border-dashed border-paper-300 px-3.5 py-2 text-sm leading-relaxed text-paper-600">
+                        {queued} <span className="text-xs">(sends after this reply)</span>
+                      </p>
+                    </li>
+                  )}
                   {chat.isPending && (
                     <li className="flex flex-col gap-2" aria-label="The assistant is replying">
                       <div className="h-3 w-40 max-w-full rounded-full bg-paper-200 motion-safe:animate-pulse" />

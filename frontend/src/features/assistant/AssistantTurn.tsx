@@ -1,4 +1,6 @@
 import { AlertCircle, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAllWorks } from '../../lib/api/works';
 import { Button } from '../../components/ui/Button';
 import { Prose } from './Prose';
 import type { Turn } from './thread';
@@ -16,6 +18,10 @@ export function AssistantTurn({
   onRetry: (message: string) => void;
   busy: boolean;
 }) {
+  const works = useAllWorks();
+  // "Open Dune from your library: …Get a copy…": a link straight to that book's page.
+  const openTitle = /^Open (.+?) from your library:/.exec(turn.text)?.[1];
+  const openWork = openTitle ? works.data?.items.find((w) => w.title === openTitle) : undefined;
   const problem = turn.status === 'LIMITED' || turn.status === 'UNAVAILABLE' || turn.status === 'FAILED';
   if (turn.status === 'CONFIRMATION_REQUIRED' && turn.choices) {
     return (
@@ -61,6 +67,21 @@ export function AssistantTurn({
               {choice.label}
             </Button>
           ))}
+        </div>
+      )}
+      {openWork && (
+        <div>
+          <Link to={`/library/${openWork.id}`} className="text-sm font-medium text-moss-700 underline underline-offset-2 hover:text-moss-800">
+            Open {openWork.title}
+          </Link>
+        </div>
+      )}
+      {/* The book-text answer needs a setting: take the reader straight to it. */}
+      {/book-text setting/i.test(turn.text) && (
+        <div>
+          <Link to="/settings#ai" className="text-sm font-medium text-moss-700 underline underline-offset-2 hover:text-moss-800">
+            Open AI settings
+          </Link>
         </div>
       )}
       {turn.retry && (

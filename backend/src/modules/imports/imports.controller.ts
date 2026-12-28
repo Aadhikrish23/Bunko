@@ -19,3 +19,19 @@ export async function kindleHandler(req: Request<unknown, unknown, KindleInput>,
     next(err);
   }
 }
+
+export async function undoHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    sendOk(res, await service.undoLastImport(requireUserId(req)));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function lastHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    sendOk(res, { last: await service.lastImport(requireUserId(req)) });
+  } catch (err) {
+    next(err);
+  }
+}

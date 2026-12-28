@@ -167,6 +167,26 @@ paths:
         "400":
           description: No highlights found in the file.
 
+  /imports/undo:
+    post:
+      summary: Undo the latest import (T-162)
+      description: >
+        Removes what the reader's latest Goodreads or Kindle import added: its books (with their ratings and
+        reviews), its notes and any shelves it made that are still empty. Books and notes the reader already
+        had are never touched. Possible for 24 hours after the import.
+      responses:
+        "200":
+          description: "{ booksRemoved, notesRemoved }"
+        "404":
+          description: No recent import to undo.
+
+  /imports/last:
+    get:
+      summary: The latest import that can still be undone (T-162)
+      responses:
+        "200":
+          description: "{ last: { kind: goodreads | kindle, at } | null }"
+
   /works/{workId}/buy-links:
     get:
       summary: Links to buy the physical book (T-161)

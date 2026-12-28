@@ -202,6 +202,31 @@ test.describe('the same book under different credits', () => {
     expect(results).toHaveLength(1);
   });
 
+  test('round 34: the author most entries credit leads; an unread namesake goes last', () => {
+    const c = (title: string, authors: string[], readers?: number, year = 2000): MetadataCandidate =>
+      ({ title, authors, readers, firstPublishYear: year, coverImageUrl: 'x', language: 'English', source: 'open-library', externalId: title + authors.join() } as unknown as MetadataCandidate);
+    const principito = tidyResults('el principito', [
+      c('EL PRINCIPITO', ['Joann Sfar'], 8, 2010),
+      c('El Principito', ['Antoine de Saint Exupery'], 7, 1943),
+      c('El Principito', ['de Saint-Exupery, Antoine'], undefined, 2024),
+    ]);
+    expect(principito[0]!.authors[0]).toMatch(/Saint/);
+    const orwell = tidyResults('1984', [
+      c('1984', ['George Orwell'], 22602, 1948),
+      c('1984', ['Mary Shelley'], 1, 1818),
+      c('1984 / Animal Farm', ['George Orwell'], 1100, 1945),
+    ]);
+    expect(orwell.map((r) => r.authors[0])).toEqual(['George Orwell', 'George Orwell', 'Mary Shelley']);
+  });
+
+  test('study guides in other languages are not the book', () => {
+    expect(isNotTheBook('Cien años de soledad: resumen y análisis', 'cien años de soledad')).toBe(true);
+    expect(isNotTheBook('Guía de estudio: Cien años de soledad', 'cien años de soledad')).toBe(true);
+    expect(isNotTheBook('Résumé de L\'Étranger', 'l\'etranger')).toBe(true);
+    expect(isNotTheBook('Cien años de soledad', 'cien años de soledad')).toBe(false);
+    expect(isNotTheBook('Resumen de Dune', 'dune resumen')).toBe(false);
+  });
+
   test('summary and discussion booklets are not the book', () => {
     expect(isNotTheBook('Summary - a Man Called Ove', 'a man called ove')).toBe(true);
     expect(isNotTheBook('Conversations on a Man Called Ove', 'a man called ove')).toBe(true);
@@ -420,5 +445,12 @@ test.describe('round 30: author searches and themed editions', () => {
       c({ title: "Harry Potter and the Sorcerer's Stone", authors: ['J. K. Rowling'], firstPublishYear: 1997, coverImageUrl: 'x' }),
     ]);
     expect(results[0]?.title).toBe("Harry Potter and the Sorcerer's Stone");
+  });
+});
+
+test.describe('words run together', () => {
+  test('"lefthand of darknes" still finds The Left Hand of Darkness', () => {
+    expect(queryCoverage('the lefthand of darknes', 'The Left Hand of Darkness', ['Ursula K. Le Guin'])).toBe(1);
+    expect(queryCoverage('the lefthand of darknes', 'Piranesi', ['Susanna Clarke'])).toBe(0);
   });
 });

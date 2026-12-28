@@ -169,8 +169,10 @@ export function ReviewPanel({ workId }: { workId: string }) {
       </div>
 
       {/* Stars and marks save themselves; these buttons are for the written review. */}
-      {(draft.body.trim() || review.data?.body) && (
-        <div className="flex flex-wrap items-center gap-2">
+      {/* The row always holds its height, so the page below does not jump when the first words are typed. */}
+      <div className="flex min-h-[2.75rem] flex-wrap items-center gap-2">
+        {(draft.body.trim() || review.data?.body) && (
+          <>
           <Button type="button" onClick={handleSave} isLoading={upsert.isPending} disabled={!isDirty || isEmptyDraft(draft)}>
             {review.data?.body ? 'Save changes' : 'Save review'}
           </Button>
@@ -184,8 +186,9 @@ export function ReviewPanel({ workId }: { workId: string }) {
               Saved.
             </span>
           )}
-        </div>
-      )}
+          </>
+        )}
+      </div>
 
       {confirmDelete && (
         <ConfirmDialog
