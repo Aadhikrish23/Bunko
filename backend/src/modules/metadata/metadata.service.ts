@@ -604,7 +604,15 @@ async function searchOpenLibrary(query: string, targetLang?: string): Promise<Me
   });
 }
 
+// Open Library timing out once means the next searches would each wait the full timeout as well: skip it for a minute.
+let openLibraryRestingUntil = 0;
+const OPEN_LIBRARY_REST_MS = 60_000;
+
 async function searchOpenLibraryBy(param: 'q' | 'title' | 'author', query: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  if (Date.now() < openLibraryRestingUntil) {
+    noteUnreachable();
+    return [];
+  }
   const fields = 'key,title,author_name,cover_i,cover_edition_key,first_publish_year,isbn,first_sentence,number_of_pages_median,subject,publisher';
   let url = `${OPEN_LIBRARY_SEARCH_URL}?${param}=${encodeURIComponent(query)}&limit=${MAX_RESULTS}&fields=${fields}`;
   if (targetLang && targetLang !== 'all') {
@@ -621,7 +629,10 @@ async function searchOpenLibraryBy(param: 'q' | 'title' | 'author', query: strin
       logger.warn({ err }, 'Open Library request failed');
       response = null;
       // A request that timed out would only time out again; one that was dropped is worth a second try.
-      if (err instanceof Error && err.name === 'TimeoutError') break;
+      if (err instanceof Error && err.name === 'TimeoutError') {
+        openLibraryRestingUntil = Date.now() + OPEN_LIBRARY_REST_MS;
+        break;
+      }
     }
   }
   if (!response?.ok) {
@@ -1720,7 +1731,7 @@ export async function searchForReader(query: string, targetLang?: string): Promi
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v9:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v10:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1765,7 +1776,10 @@ export function authorsOwnBooksFirst<T extends { title: string; authors: string[
   const isTheirName = (c: T) => c.authors.some((a) => titleKey(a).replace(/\b[a-z]\b/g, '').replace(/\s+/g, ' ').trim() === titleKey(c.title).replace(/\b[a-z]\b/g, '').replace(/\s+/g, ' ').trim());
   const theirs = ranked.filter((c) => byThem(c) && !isTheirName(c));
   if (theirs.length < 3) return ranked;
-  return [...theirs, ...ranked.filter((c) => !byThem(c))];
+  // Her own novels before the interviews, letters and studies that carry her name in the title.
+  const carriesName = (c: T) => queryCoverage(query, c.title, []) >= 1;
+  const own = [...theirs.filter((c) => !carriesName(c)), ...theirs.filter(carriesName)];
+  return [...own, ...ranked.filter((c) => !byThem(c))];
 }
 
 /** The book with this ISBN. Its title can't be matched against digits, so the catalogues' answer is taken as it is. */
@@ -2045,6 +2059,9 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
   const held = kept.map((c) => byHolding.get(editionKey(c))!.shift()!);
   // Volumes follow the whole work, first to last.
   const ordered = [...held.filter((c) => !partNumber(c.title)), ...held.filter((c) => partNumber(c.title)).sort((a, b) => partNumber(a.title) - partNumber(b.title))];
+  // "... - Slytherin Edition" is a variant of the plain book: it stands after the plain ones.
+  const themed = (c: T) => /\s[-–:]\s[^-–:]*\bedition\s*$/i.test(c.title);
+  ordered.sort((a, b) => Number(themed(a)) - Number(themed(b)));
   // With two or more credited results, one that names nobody is a catalogue's loose end.
   const credited = ordered.filter((c) => c.authors.length > 0).length;
   return ordered

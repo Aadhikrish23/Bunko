@@ -259,6 +259,8 @@ export async function groundPlan(plan: IntentPlan, input: GroundingInput): Promi
   const keptReviews: string[] = [];
   const next: AIIntent[] = [];
   const adding = new Set<string>();
+  // "add dracula and mark it": "it" is the book just added in this very message, not the one talked about before.
+  let lastAdded: string | null = null;
 
   for (const i of plan.intents) {
     if (i.type === BookIntent.AddBook) {
@@ -268,6 +270,7 @@ export async function groundPlan(plan: IntentPlan, input: GroundingInput): Promi
         continue;
       }
       adding.add(norm(name));
+      lastAdded = name;
       next.push(i);
       continue;
     }
@@ -279,9 +282,14 @@ export async function groundPlan(plan: IntentPlan, input: GroundingInput): Promi
     let keep = true;
     let missing = false;
     for (const t of targets) {
+      // "add dracula and mark it": the planner already swapped "it" for the book talked about before; the book just added is meant.
+      if (lastAdded && pointsBack && /\b(?:it|that one|this one|that book|this book)\b/i.test(message) && !mentions(message, t.name) && norm(t.name) !== norm(lastAdded)) {
+        t.name = lastAdded;
+        continue;
+      }
       // "it" -> the book the conversation is about (or the page the reader is on).
       if (POINTS_BACK.test(t.name.trim()) || !t.name.trim()) {
-        const meant = referent ?? input.pageTitle ?? (named.length === 1 ? named[0]! : null);
+        const meant = lastAdded ?? referent ?? input.pageTitle ?? (named.length === 1 ? named[0]! : null);
         if (!meant) {
           keep = false;
           break;

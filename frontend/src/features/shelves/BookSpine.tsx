@@ -6,6 +6,7 @@ import { VolumeSpines, setWidth } from './VolumeSpines';
 import { shelfBook } from './rack-layout';
 import { showDragGhost } from './drag-ghost';
 import { getSpineStyle } from './spine-style';
+import { useCoverColor } from './cover-color';
 import { languageCode } from '../../lib/language-code';
 
 interface BookSpineProps {
@@ -133,7 +134,10 @@ export function BookSpine({
   selected = false,
   onToggleSelect,
 }: BookSpineProps) {
-  const style = getSpineStyle(workId);
+  const baseStyle = getSpineStyle(workId);
+  // Without a spine photo, the spine takes the cover's own colour.
+  const coverColor = useCoverColor(spineImageUrl ? null : coverImageUrl);
+  const style = coverColor ? { ...baseStyle, color: coverColor } : baseStyle;
   const [spineRatio, setSpineRatio] = useState<number | null>(null);
   const [active, setActive] = useState(false);
   const [opening, setOpening] = useState(false);

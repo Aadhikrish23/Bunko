@@ -1550,3 +1550,15 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] A catalogue entry that only lost its leading article ("Stand") no longer renames the merged book ("The Stand")
 - [x] A search Google Books already answered now waits up to 2.5 s for Hardcover's reader counts, so the widely read book leads ("the stand" is Stephen King's, "it" is King's It, not a 2010 booklet); search cache key bumped to v9
 - [ ] Not done: search speed when Open Library times out (5-6 s on a cold search); richer duplicate merging for translated editions
+
+### T-157 — Richer spines and a faster cold search
+- [x] A book without its own spine photo takes its spine colour from its cover (deep tone, lettering stays readable); books whose cover cannot be read keep the fixed palette
+- [x] Open Library timing out once is skipped for a minute, so the next searches do not each wait the full timeout
+- [x] Round 29 ran (assistant 6, search 6, shelves 8, speed 5, overall 7)
+
+### T-158 — Round 29 fixes
+- [x] "add dracula and mark it": the status applies to the book just added, not the one talked about before
+- [x] "put it on a shelf" asks which shelf instead of creating one called "A"
+- [x] "thats the wrong edition of emma" says how to fix it; "im halfway through X, whats going on…?" is answered as a question; undo of a rating alone no longer mentions a review
+- [x] Author searches list her novels before interviews and studies carrying her name; "- Slytherin Edition" variants stand after the plain book; database-down answers 503 with a plain message
+- [ ] Open: a pending question is lost when another question is asked in between (a bare "5" after "which rating?"); assistant replies take 8-20 s with the live model; no button to Settings in the book-text message; many search results have no cover

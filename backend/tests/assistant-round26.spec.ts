@@ -153,3 +153,37 @@ test.describe('round 29: spoiler-aware answers', () => {
     expect(reply).toContain('digital copy');
   });
 });
+
+test.describe('round 30: shelves, editions, progress with a question, undo wording', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('"put it on a shelf" asks which one instead of making a shelf called A', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['Dune']);
+    const reply = (await chat(authedRequest, 'put it on a shelf')).message;
+    expect(reply).toContain('make a shelf called');
+    expect(await prisma.shelf.count({ where: { userId: testUser.userId } })).toBe(0);
+  });
+
+  test('"thats the wrong edition of emma" says how to fix it', async ({ authedRequest }) => {
+    await library(authedRequest, ['Emma']);
+    const reply = (await chat(authedRequest, 'thats the wrong edition of emma, can you swap it')).message;
+    expect(reply).toContain('Emma');
+    expect(reply).toContain('author');
+  });
+
+  test('a progress line with a question in it is answered as a question', async ({ authedRequest }) => {
+    await library(authedRequest, ['Piranesi']);
+    const reply = (await chat(authedRequest, 'im halfway through piranesi, whats going on with the statues? dont spoil')).message;
+    expect(reply).not.toContain('record how far');
+  });
+
+  test('undo of a rating alone does not claim a review', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune']);
+    await chat(authedRequest, 'rate dune 4');
+    const reply = (await chat(authedRequest, 'undo')).message;
+    expect(reply).toContain('removed the rating');
+    expect(reply).not.toContain('and review');
+  });
+});

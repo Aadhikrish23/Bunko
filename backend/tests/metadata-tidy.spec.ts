@@ -263,7 +263,7 @@ test('how widely a book is read decides which of one title comes first', async (
     expect(results[0]?.readers).toBe(126);
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v9:any:zzq nights');
+    await redisConnection.del('metadata:search:v10:any:zzq nights');
   }
 });
 
@@ -289,7 +289,7 @@ test('several copies of one book are not enough of an answer: the main catalogue
     if (asked.length > 0) expect(asked[0]).toContain('order_by: {users_count: desc}');
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v9:any:zzq selvan');
+    await redisConnection.del('metadata:search:v10:any:zzq selvan');
   }
 });
 
@@ -404,5 +404,21 @@ test.describe('round 29: the book most people mean', () => {
       c({ title: 'It', authors: ['Stephen King'], readers: 5092, externalSource: 'hardcover', firstPublishYear: 1986 }),
     ]);
     expect(results[0]?.authors[0]).toBe('Stephen King');
+  });
+});
+
+test.describe('round 30: author searches and themed editions', () => {
+  test('her novels come before books that carry her name in the title', () => {
+    const by = (title: string) => c({ title, authors: ['Ursula K. Le Guin'] });
+    const ranked = authorsOwnBooksFirst('ursula k le guin', [by('Ursula K. Le Guin: The Last Interview'), by("Ursula K. Le Guin's Book of Cats"), by('The Left Hand of Darkness'), by('A Wizard of Earthsea')]);
+    expect(ranked.slice(0, 2).map((r) => r.title).sort()).toEqual(['A Wizard of Earthsea', 'The Left Hand of Darkness']);
+  });
+
+  test('a house edition stands after the plain book', () => {
+    const results = tidyResults('harry potter', [
+      c({ title: 'Harry Potter and the Chamber of Secrets - Slytherin Edition', authors: ['J. K. Rowling'], firstPublishYear: 1998, coverImageUrl: 'x' }),
+      c({ title: "Harry Potter and the Sorcerer's Stone", authors: ['J. K. Rowling'], firstPublishYear: 1997, coverImageUrl: 'x' }),
+    ]);
+    expect(results[0]?.title).toBe("Harry Potter and the Sorcerer's Stone");
   });
 });

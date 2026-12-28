@@ -161,6 +161,15 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     return reply('I can’t change your account from here. Account and data settings are in Settings.');
   }
 
+  // "put it on a shelf": which one is not said, so none is made up.
+  if (/\b(?:put|add|move|stick|place|throw)\b[^.?!]*\b(?:on|to|in|into)\s+(?:a|an|some|the|my)\s+(?:new\s+)?(?:shelf|shelves)\s*[.!]*$/i.test(message.trim()) && !shelves.some((s) => norm(message).includes(norm(s.name)))) {
+    return reply(
+      shelves.length
+        ? `Which shelf? You have ${shelves.map((s) => `“${s.name}”`).join(', ')}. Or say “make a shelf called …” for a new one.`
+        : 'You don’t have any shelves yet. Say “make a shelf called …” and I’ll put it there.',
+    );
+  }
+
   // "rename space shelf to sci fi faves": renaming is done on the Shelves page.
   if (/\b(?:rename|change the name of|retitle)\b[^.?!]*\bshel(?:f|ves)\b/i.test(message) || (/^(?:(?:can|could|would) you\s+)?(?:please\s+)?rename\b/i.test(message.trim()) && shelves.some((s) => norm(message).includes(norm(s.name))))) {
     const named = shelves.find((s) => norm(message).includes(norm(s.name)));
@@ -170,12 +179,12 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   }
 
   // "im about halfway through piranesi, on page 120": where the reader is stays with the reader.
-  if (/^(?:i'?m|im|i am)\s+(?:about\s+|around\s+|just\s+)?(?:halfway|half way|(?:on|at)\s+(?:page|p\.?|chapter)\s*\d+|\d+\s*%|(?:a\s+)?(?:third|quarter)\s+(?:of the way\s+)?through)\b/i.test(message.trim())) {
+  if (/^(?:i'?m|im|i am)\s+(?:about\s+|around\s+|just\s+)?(?:halfway|half way|(?:on|at)\s+(?:page|p\.?|chapter)\s*\d+|\d+\s*%|(?:a\s+)?(?:third|quarter)\s+(?:of the way\s+)?through)\b/i.test(message.trim()) && !/\?|\b(?:what'?s|whats|what is|what happens|what happened|who|why|how|recap|catch me up)\b/i.test(message)) {
     return reply('I can’t record how far you are from here: the reader keeps your place as you read, or end a session from the book’s page and say where you stopped. Tell me if you’d like the book marked as Reading.');
   }
 
   // A question about what happens in a book: not answered here, so no spoilers leak and nothing is made up.
-  const PLOT_ASK = /\b(?:turn out|twist|spoil\w*|who (?:is|was|are|were|did|killed)\b(?!\s+the (?:author|writer|narrator|translator|publisher|illustrator))|villain|(?:the )?ending|how does (?:it|the book) end|does \w+ die|what happens (?:next|at the end|to \w+))/i;
+  const PLOT_ASK = /\b(?:turn out|twist|spoil\w*|what'?s going on|whats going on|what is going on|what happened|catch me up|recap|who (?:is|was|are|were|did|killed)\b(?!\s+the (?:author|writer|narrator|translator|publisher|illustrator))|villain|(?:the )?ending|how does (?:it|the book) end|does \w+ die|what happens (?:next|at the end|to \w+))/i;
   if (PLOT_ASK.test(message) && !EXPLICIT_ACTION.test(message) && (namedTitles(message, titles).length > 0 || MENTIONS_POINTER.test(message) || pageTitle)) {
     // Answered only from the chapters this reader has read (or all of it, once finished). Nothing past their place is used.
     const subject = namedTitles(message, titles)[0] ?? (MENTIONS_POINTER.test(message) ? currentTitle : undefined) ?? pageTitle ?? undefined;
@@ -195,9 +204,12 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // Fixing the book that was just added: "no, i mean the susanna clarke one", "swap piranesi for piranesi by susanna clarke".
   const swap = /^(?:swap|replace|change)\s+(.+?)\s+(?:for|with|to)\s+(.+)$/i.exec(message.trim());
   const meant = /^(?:no[,.!\s]+)?(?:wait[,.!\s]+)?(?:i\s+(?:mean|meant)\s+(?:the\s+)?(.+?)(?:\s+(?:one|version|edition|book))?|(?:it'?s|its|it is)\s+the\s+(.+?)\s+(?:one|version|edition))\s*[.!]*$/i.exec(message.trim());
-  const otherEdition = /^(?:no[,.!\s]+)?(?:(?:the|a)\s+)?(?:other|different|another)\s+(?:edition|version|one|book)\b/i.test(message.trim());
+  const otherEdition =
+    /^(?:no[,.!\s]+)?(?:(?:the|a)\s+)?(?:other|different|another)\s+(?:edition|version|one|book)\b/i.test(message.trim()) ||
+    // "thats the wrong edition of emma, can you swap it"
+    /\b(?:wrong|different)\s+(?:edition|version|copy)\b/i.test(message);
   if ((swap || meant || otherEdition) && !EXPLICIT_ACTION.test(message.replace(/^(?:swap|replace|change)\b/i, ''))) {
-    const old = swap ? namedTitles(swap[1]!, titles)[0] : currentTitle;
+    const old = swap ? namedTitles(swap[1]!, titles)[0] : (otherEdition ? namedTitles(message, titles)[0] : undefined) ?? currentTitle;
     if (!old) return reply('Which book should I swap? Tell me its title, like “swap Piranesi for Piranesi by Susanna Clarke”.');
     if (otherEdition || !(swap || meant)) {
       return reply(`Tell me more about the ${old} you meant, like its author (“${old} by …”), and I’ll swap it.`);

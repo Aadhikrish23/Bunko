@@ -53,6 +53,16 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     }
   }
 
+  // The database is not answering: say so (and that it is temporary) instead of a bare "unexpected error".
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    req.log.error({ err }, 'database unreachable');
+    res.status(503).json({
+      error: { code: 'SERVICE_UNAVAILABLE', message: 'Bunko cannot reach its database right now. Please try again in a moment.' },
+      meta: { requestId },
+    });
+    return;
+  }
+
   req.log.error({ err }, 'unhandled error');
   res.status(500).json({
     error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' },
