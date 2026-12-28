@@ -1572,6 +1572,12 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-162 — Round 30 fixes (assistant, imports)
+- [x] Assistant: a rating question ("What would you like to rate X?" / "Which would you like, 1 to 5?") stays open for 10 minutes, so a bare "5" still rates that book after another question came in between
+- [x] Assistant: "where can I buy X" points at the book page's "Get a copy" links (or says to add the book first); the book-text message has an "Open AI settings" link
+- [x] Imports: Goodreads custom shelves become shelves (a book sits on one shelf, so its first custom shelf); `POST /imports/undo` and `GET /imports/last` take back the latest import for 24 hours; "Undo this import" button in Settings, Your data
+- [x] Search: Hardcover's reader counts waited for 1.5 s instead of 2.5 s (cache key v11)
+
 ### T-161 — "Get a copy" links
 - [x] `GET /works/:workId/buy-links`: Bookshop.org and Amazon search links (ISBN when an edition has one); affiliate tags from `AMAZON_ASSOCIATE_TAG`, `AMAZON_STORE_DOMAIN`, `BOOKSHOP_AFFILIATE_ID`; one quiet line on the book page, "affiliate links" shown when tags are set
 - [ ] Owner: sign up for Amazon Associates and Bookshop.org's affiliate programme and set the tags in `.env`; check the Bookshop affiliate parameter against their current docs

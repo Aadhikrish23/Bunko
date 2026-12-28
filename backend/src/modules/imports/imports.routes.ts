@@ -11,3 +11,5 @@ const fileBody = express.json({ limit: '9mb' });
 
 importsRouter.post('/goodreads', authMiddleware, fileBody, validate(goodreadsSchema), controller.goodreadsHandler);
 importsRouter.post('/kindle', authMiddleware, fileBody, validate(kindleSchema), controller.kindleHandler);
+importsRouter.post('/undo', authMiddleware, controller.undoHandler);
+importsRouter.get('/last', authMiddleware, controller.lastHandler);

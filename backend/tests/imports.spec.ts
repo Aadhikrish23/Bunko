@@ -1,7 +1,7 @@
 import '../src/config/env';
 import { test, expect } from './fixtures/auth.fixture';
 import { prisma } from '../src/config/prisma';
-import { parseCsv, parseGoodreadsCsv, splitSeries } from '../src/modules/imports/goodreads.parser';
+import { parseCsv, parseGoodreadsCsv, shelfName, splitSeries } from '../src/modules/imports/goodreads.parser';
 import { groupByBook, parseClippings, splitTitleLine } from '../src/modules/imports/kindle.parser';
 import { buildBuyLinks } from '../src/modules/library/buy-links';
 
@@ -59,6 +59,46 @@ test.describe('Goodreads library export', () => {
     const again = await authedRequest.post('/api/v1/imports/goodreads', { data: { csv: CSV, commit: true } });
     expect((await again.json()).data).toMatchObject({ newBooks: 0, alreadyInLibrary: 4, added: 0 });
     expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(4);
+  });
+
+  test('your own Goodreads shelves become shelves; Goodreads\'s own do not', async ({ authedRequest, testUser }) => {
+    const books = parseGoodreadsCsv(CSV);
+    expect(books.map((b) => b.shelf)).toEqual(['Favorites', null, null, null]);
+    expect(shelfName('sci-fi-favourites')).toBe('Sci fi favourites');
+    expect(shelfName('to-read')).toBeNull();
+
+    const preview = (await (await authedRequest.post('/api/v1/imports/goodreads', { data: { csv: CSV } })).json()).data;
+    expect(preview.shelves).toEqual(['Favorites']);
+    await authedRequest.post('/api/v1/imports/goodreads', { data: { csv: CSV, commit: true } });
+    const shelf = await prisma.shelf.findFirst({ where: { userId: testUser.userId, name: 'Favorites' }, include: { works: true } });
+    expect(shelf?.works.length).toBe(1);
+  });
+
+  test('"Undo this import" takes back exactly what the import added', async ({ authedRequest, testUser }) => {
+    const mine = (await authedRequest.post('/api/v1/works', { data: { title: 'My Own Book', authors: ['Someone'] } })).ok();
+    expect(mine).toBe(true);
+    await authedRequest.post('/api/v1/imports/goodreads', { data: { csv: CSV, commit: true } });
+    expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(5);
+    expect(((await (await authedRequest.get('/api/v1/imports/last')).json()).data.last).kind).toBe('goodreads');
+
+    const undone = (await (await authedRequest.post('/api/v1/imports/undo')).json()).data;
+    expect(undone.booksRemoved).toBe(4);
+    const left = await prisma.userWork.findMany({ where: { userId: testUser.userId }, include: { work: true } });
+    expect(left.map((l) => l.work.title)).toEqual(['My Own Book']);
+    expect(await prisma.review.count({ where: { userId: testUser.userId } })).toBe(0);
+    expect(await prisma.shelf.count({ where: { userId: testUser.userId, name: 'Favorites' } })).toBe(0);
+    // Nothing more to undo.
+    expect((await authedRequest.post('/api/v1/imports/undo')).status()).toBe(404);
+  });
+
+  test('a Kindle import can be undone too, notes only', async ({ authedRequest, testUser }) => {
+    await authedRequest.post('/api/v1/works', { data: { title: 'The Left Hand of Darkness', authors: ['Ursula K. Le Guin'] } });
+    await authedRequest.post('/api/v1/imports/kindle', { data: { clippings: CLIPPINGS, commit: true } });
+    expect(await prisma.note.count({ where: { userId: testUser.userId } })).toBe(1);
+    const undone = (await (await authedRequest.post('/api/v1/imports/undo')).json()).data;
+    expect(undone).toMatchObject({ booksRemoved: 0, notesRemoved: 1 });
+    expect(await prisma.note.count({ where: { userId: testUser.userId } })).toBe(0);
+    expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(1);
   });
 
   test('needs a signed-in reader', async ({ request }) => {

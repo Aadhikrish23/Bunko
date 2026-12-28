@@ -187,3 +187,33 @@ test.describe('round 30: shelves, editions, progress with a question, undo wordi
     expect(reply).not.toContain('and review');
   });
 });
+
+test.describe('round 31: an open rating question, where to buy', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('a bare "5" after "rate dune 10 stars" still rates Dune, even after another question', async ({ authedRequest, testUser }) => {
+    const ids = await library(authedRequest, ['Dune', 'Piranesi']);
+    const ask = (await chat(authedRequest, 'rate dune 10 stars')).message;
+    expect(ask).toContain('Which would you like');
+    await chat(authedRequest, 'who wrote piranesi?');
+    const reply = (await chat(authedRequest, '5')).message;
+    expect(reply).toContain('rated Dune 5 stars');
+    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Dune! } } });
+    expect(review?.rating).toBe(5);
+  });
+
+  test('"where can i buy dune" points at the Get a copy links', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune']);
+    const reply = (await chat(authedRequest, 'where can i buy dune?')).message;
+    expect(reply).toContain('Get a copy');
+    expect(reply).toContain('Bookshop.org');
+  });
+
+  test('a book not in the library is added first', async ({ authedRequest }) => {
+    const reply = (await chat(authedRequest, 'where can i buy the left hand of darkness')).message;
+    expect(reply).toContain('Add ');
+    expect(reply).toContain('Get a copy');
+  });
+});

@@ -17,6 +17,7 @@ import { CoreIntentType } from "./intent/IntentType";
 import { IntentParameterType } from "./intent/IntentParameterType";
 import pendingConfirmations, { isCancelReply } from "./conversation/PendingConfirmationStore";
 import recentExchanges from "./conversation/RecentExchanges";
+import openQuestions from "./conversation/OpenQuestions";
 import conversationManager from "./conversation/ConversationManager";
 import { type RuntimeResponse } from "./pipeline/Replies";
 import { ModelGateway } from "./pipeline/ModelGateway";
@@ -84,6 +85,7 @@ export class AIRuntime {
         profiler.stopOverall();
         const final = { ...response, message: domain.finishReply(userId, requestId, response.message), metrics: profiler.getMetrics() };
         recentExchanges.add(userId, cleanRequest, final.message || "");
+        openQuestions.noteReply(userId, final.message || "");
         if (trace) {
           const status = final.status || (final.success ? "SUCCESS" : "FAILED");
           trace.updateStats({ status });

@@ -1,4 +1,5 @@
 import { AlertCircle, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Prose } from './Prose';
 import type { Turn } from './thread';
@@ -61,6 +62,14 @@ export function AssistantTurn({
               {choice.label}
             </Button>
           ))}
+        </div>
+      )}
+      {/* The book-text answer needs a setting: take the reader straight to it. */}
+      {/book-text setting/i.test(turn.text) && (
+        <div>
+          <Link to="/settings#ai" className="text-sm font-medium text-moss-700 underline underline-offset-2 hover:text-moss-800">
+            Open AI settings
+          </Link>
         </div>
       )}
       {turn.retry && (

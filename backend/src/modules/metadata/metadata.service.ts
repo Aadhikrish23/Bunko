@@ -1731,7 +1731,7 @@ export async function searchForReader(query: string, targetLang?: string): Promi
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v10:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v11:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1763,7 +1763,7 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 
 const SEARCH_DEADLINE_MS = 12_000;
 /** How long a search that Google already answered waits for Hardcover's reader counts. */
-const HARDCOVER_GRACE_MS = 2_500;
+const HARDCOVER_GRACE_MS = 1_500;
 
 /**
  * A search for a person ("ursula le guin") should list her books, not the biographies and studies that carry her

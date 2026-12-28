@@ -12,6 +12,7 @@ interface GoodreadsReport {
   alreadyInLibrary: number;
   added?: number;
   failed?: number;
+  shelves?: string[];
 }
 
 interface KindleReport {
@@ -19,6 +20,47 @@ interface KindleReport {
   books: { title: string; highlights: number; inLibrary: boolean }[];
   notesAdded?: number;
   booksAdded?: number;
+}
+
+interface UndoReport {
+  booksRemoved: number;
+  notesRemoved: number;
+}
+
+/** Takes back the latest import (books, ratings, notes and shelves it added); kept for a day on the server. */
+function UndoImport({ onUndone }: { onUndone: () => void }) {
+  const queryClient = useQueryClient();
+  const [removed, setRemoved] = useState<UndoReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const undo = useMutation({
+    mutationFn: () => api.post<UndoReport>('/imports/undo'),
+    onSuccess: (r) => {
+      setRemoved(r);
+      onUndone();
+      for (const key of ['works', 'notes', 'shelves', 'review']) queryClient.invalidateQueries({ queryKey: [key] });
+    },
+    onError: (err) => setError(errorMessage(err, 'Could not undo that import.')),
+  });
+  if (removed) {
+    return (
+      <p className="text-sm text-paper-800" role="status">
+        Undone: {removed.booksRemoved ? `${removed.booksRemoved} ${removed.booksRemoved === 1 ? 'book' : 'books'} removed` : ''}
+        {removed.booksRemoved && removed.notesRemoved ? ' and ' : ''}
+        {removed.notesRemoved ? `${removed.notesRemoved} ${removed.notesRemoved === 1 ? 'note' : 'notes'} removed` : ''}
+        {!removed.booksRemoved && !removed.notesRemoved ? 'nothing was left to remove' : ''}.
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      {error && <ErrorBanner message={error} />}
+      <div>
+        <Button variant="ghost" size="sm" isLoading={undo.isPending} onClick={() => undo.mutate()}>
+          Undo this import
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -56,10 +98,12 @@ function GoodreadsImport() {
   const file = useFileText((text) => {
     setError(null);
     setReport(null);
+    setUndone(false);
     setCsv(text);
     run.mutate({ text, commit: false });
   });
   const done = report?.added !== undefined;
+  const [undone, setUndone] = useState(false);
 
   return (
     <div className="flex flex-col gap-2">
@@ -76,9 +120,10 @@ function GoodreadsImport() {
             ? `Added ${plural(report.added ?? 0, 'book')}${report.failed ? `; ${report.failed} could not be added` : ''}.`
             : report.newBooks === 0
               ? `All ${plural(report.total, 'book')} are already in your library.`
-              : `${plural(report.newBooks, 'new book')} to add${report.alreadyInLibrary ? `, ${report.alreadyInLibrary} already in your library` : ''}. Ratings, reviews and finish dates come along.`}
+              : `${plural(report.newBooks, 'new book')} to add${report.alreadyInLibrary ? `, ${report.alreadyInLibrary} already in your library` : ''}. Ratings, reviews and finish dates come along${report.shelves?.length ? `, and ${plural(report.shelves.length, 'shelf', 'shelves')} of your own` : ''}.`}
         </p>
       )}
+      {done && !undone && (report?.added ?? 0) > 0 && <UndoImport onUndone={() => setUndone(true)} />}
       <div className="flex gap-2">
         <input ref={file.input} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Goodreads export file" onChange={(e) => void file.onChange(e.target.files?.[0])} />
         <Button variant="secondary" size="sm" onClick={file.open} isLoading={run.isPending && !csv}>
@@ -116,10 +161,12 @@ function KindleImport() {
   const file = useFileText((content) => {
     setError(null);
     setReport(null);
+    setUndone(false);
     setText(content);
     run.mutate({ clippings: content, commit: false });
   });
   const done = report?.notesAdded !== undefined;
+  const [undone, setUndone] = useState(false);
   const matched = report?.books.filter((b) => b.inLibrary) ?? [];
   const missing = report?.books.filter((b) => !b.inLibrary) ?? [];
   const toAdd = matched.reduce((n, b) => n + b.highlights, 0) + (addMissing ? missing.reduce((n, b) => n + b.highlights, 0) : 0);
@@ -152,6 +199,7 @@ function KindleImport() {
           {report.booksAdded ? ` and ${plural(report.booksAdded, 'book')}` : ''}. Anything already imported was skipped.
         </p>
       )}
+      {done && !undone && ((report?.notesAdded ?? 0) > 0 || (report?.booksAdded ?? 0) > 0) && <UndoImport onUndone={() => setUndone(true)} />}
       <div className="flex gap-2">
         <input ref={file.input} type="file" accept=".txt,text/plain" className="sr-only" aria-label="My Clippings file" onChange={(e) => void file.onChange(e.target.files?.[0])} />
         <Button variant="secondary" size="sm" onClick={file.open} isLoading={run.isPending && !text}>

@@ -2922,3 +2922,9 @@ implementation.
         `BOOKSHOP_AFFILIATE_ID` are set, and the page then says "affiliate
         links". No reader data is sent to either store before the reader
         follows a link.
+    -   *Imports: own shelves and undo (T-162).* A reader's own
+        Goodreads shelves become shelves (one per book, as a book sits on
+        one shelf). "Undo this import" removes exactly what the latest
+        import added (books with their ratings and reviews, notes, empty
+        shelves it made), for 24 hours; nothing the reader already had is
+        touched.
