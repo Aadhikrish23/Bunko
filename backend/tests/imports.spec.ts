@@ -61,9 +61,8 @@ test.describe('Goodreads library export', () => {
     expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(4);
   });
 
-  test('needs a signed-in reader', async ({ playwright }) => {
-    const anon = await playwright.request.newContext({ baseURL: process.env.API_BASE_URL ?? 'http://localhost:3101' });
-    expect((await anon.post('/api/v1/imports/goodreads', { data: { csv: CSV } })).status()).toBe(401);
+  test('needs a signed-in reader', async ({ request }) => {
+    expect((await request.post('/api/v1/imports/goodreads', { data: { csv: CSV } })).status()).toBe(401);
   });
 });
 

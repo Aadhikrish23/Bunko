@@ -408,9 +408,38 @@ async function splitUnownedLists(intents: AIIntent[], books: { title: string }[]
     const pieces = whole.split(separators).map((p) => p.trim()).filter(Boolean);
     if (pieces.length < 2 || ownedCopyOf(whole, books)) continue;
     if (pieces.every((p) => ownedCopyOf(p, books))) continue;
+    // "piranesi and klara and the sun" where both books are owned: split at the "and" that separates them, whatever the catalogue says.
+    const owned = ownedSegments(whole, books);
+    if (owned) {
+      intents.splice(at, 1, ...owned.map((name) => ({ ...intent, parameters: intent.parameters.map((p) => ({ ...p })), targets: intent.targets.map((t) => (t === target ? { ...t, name } : t)) })));
+      at += owned.length - 1;
+      continue;
+    }
     const found = bestCandidate(whole, await searchBookMetadata(whole).catch(() => []));
     if (found && found.score >= 90) continue;
     intents.splice(at, 1, ...pieces.map((name) => ({ ...intent, parameters: intent.parameters.map((p) => ({ ...p })), targets: intent.targets.map((t) => (t === target ? { ...t, name } : t)) })));
     at += pieces.length - 1;
   }
+}
+
+// Cuts "a and b and c" into pieces that are each a book already in the library, or null when it cannot be done.
+function ownedSegments(whole: string, books: { title: string }[]): string[] | null {
+  const parts = whole.split(/(\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+)/i);
+  const words = parts.filter((_, i) => i % 2 === 0);
+  const seps = parts.filter((_, i) => i % 2 === 1);
+  const best: (string[] | null)[] = new Array(words.length + 1).fill(null);
+  best[words.length] = [];
+  for (let i = words.length - 1; i >= 0; i--) {
+    for (let j = i; j < words.length; j++) {
+      const rest = best[j + 1];
+      if (!rest) continue;
+      let name = words[i]!.trim();
+      for (let k = i; k < j; k++) name += seps[k]! + words[k + 1]!.trim();
+      if (ownedCopyOf(name, books)) {
+        best[i] = [name, ...rest];
+        break;
+      }
+    }
+  }
+  return best[0] && best[0].length >= 2 ? best[0] : null;
 }
