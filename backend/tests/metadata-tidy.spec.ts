@@ -263,7 +263,7 @@ test('how widely a book is read decides which of one title comes first', async (
     expect(results[0]?.readers).toBe(126);
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v7:any:zzq nights');
+    await redisConnection.del('metadata:search:v9:any:zzq nights');
   }
 });
 
@@ -289,7 +289,7 @@ test('several copies of one book are not enough of an answer: the main catalogue
     if (asked.length > 0) expect(asked[0]).toContain('order_by: {users_count: desc}');
   } finally {
     global.fetch = real;
-    await redisConnection.del('metadata:search:v7:any:zzq selvan');
+    await redisConnection.del('metadata:search:v9:any:zzq selvan');
   }
 });
 
@@ -385,4 +385,24 @@ test('copies of one entry do not stop the wider Hardcover search', async () => {
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test.describe('round 29: the book most people mean', () => {
+  test('a catalogue that dropped the leading article does not rename the book', () => {
+    const results = tidyResults('the stand', [
+      c({ title: 'The Stand', authors: ['Stephen King'], readers: 5658, externalSource: 'hardcover', firstPublishYear: 1978 }),
+      c({ title: 'Stand', authors: ['Stephen King'], firstPublishYear: 1978, coverImageUrl: 'x' }),
+      c({ title: 'The Stand: Hardcases', authors: ['Roberto Aguirre-Sacasa'], readers: 15, firstPublishYear: 2012 }),
+    ]);
+    expect(results[0]?.title).toBe('The Stand');
+    expect(results[0]?.readers).toBe(5658);
+  });
+
+  test('of two books that share a title, the widely read one is listed first', () => {
+    const results = tidyResults('it', [
+      c({ title: 'IT', authors: ['Ayers Brooks'], firstPublishYear: 2010 }),
+      c({ title: 'It', authors: ['Stephen King'], readers: 5092, externalSource: 'hardcover', firstPublishYear: 1986 }),
+    ]);
+    expect(results[0]?.authors[0]).toBe('Stephen King');
+  });
 });

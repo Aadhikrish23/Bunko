@@ -1545,3 +1545,8 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] ai-service `/internal/book-answer` (answers only from the text given, says so when it has not come up, never hints at later events)
 - [ ] Not yet checked end to end with a real EPUB and a saved place; the excerpt picker and the prompt are covered by tests
 - [ ] Later: a page-bound answer for books read as physical copies (no text), notes and highlights as extra context
+
+### T-156 — Catalogue search: the book most people mean (step 5)
+- [x] A catalogue entry that only lost its leading article ("Stand") no longer renames the merged book ("The Stand")
+- [x] A search Google Books already answered now waits up to 2.5 s for Hardcover's reader counts, so the widely read book leads ("the stand" is Stephen King's, "it" is King's It, not a 2010 booklet); search cache key bumped to v9
+- [ ] Not done: search speed when Open Library times out (5-6 s on a cold search); richer duplicate merging for translated editions

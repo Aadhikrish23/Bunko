@@ -1599,7 +1599,11 @@ async function executeWaterfallSearch(trimmed: string, targetLang?: string, lean
       if (googleCandidates.length > 0) {
         const exactFromOl = olByTitle.filter((c) => titleKey(c.title) === titleKey(trimmed)).slice(0, 3);
         keyed = [...exactFromOl, ...googleCandidates];
-        if (enough(keyed)) return enrichMissingCovers(keyed);
+        if (enough(keyed)) {
+          // Google has no idea which "It" or "The Stand" people mean; Hardcover, already asked, counts readers. Wait a moment for it.
+          const readerCounts = hardcoverEarly ? await withinMs(hardcoverEarly, HARDCOVER_GRACE_MS, [] as MetadataCandidate[]) : [];
+          return enrichMissingCovers([...keyed, ...readerCounts]);
+        }
       }
     } catch (err) {
       logger.warn({ err }, 'Google Books search failed; falling back to Hardcover');
@@ -1716,7 +1720,7 @@ export async function searchForReader(query: string, targetLang?: string): Promi
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v7:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v9:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1747,6 +1751,8 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 }
 
 const SEARCH_DEADLINE_MS = 12_000;
+/** How long a search that Google already answered waits for Hardcover's reader counts. */
+const HARDCOVER_GRACE_MS = 2_500;
 
 /**
  * A search for a person ("ursula le guin") should list her books, not the biographies and studies that carry her
@@ -2000,7 +2006,16 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
       const readers = Math.max(c.readers ?? 0, k.readers ?? 0);
       // The plainer of the two titles, without a catalogue's decoration.
       const other = winner === c ? k : c;
-      const title = other.title.length < winner.title.length && other.title.toLowerCase() !== winner.title.toLowerCase() ? other.title : winner.title;
+      // Never one that only lost its leading article: "Stand" is not a plainer "The Stand".
+      const withoutArticle = (s: string) => s.trim().toLowerCase().replace(/^(?:the|a|an|le|la|el|der|die|das) /, '');
+      const sameBook = withoutArticle(other.title) === withoutArticle(winner.title);
+      const withArticle = other.title.length > winner.title.length ? other.title : winner.title;
+      const title = sameBook && other.title.toLowerCase() !== winner.title.toLowerCase() ? withArticle :
+        other.title.length < winner.title.length &&
+        other.title.toLowerCase() !== winner.title.toLowerCase() &&
+        withoutArticle(other.title) !== withoutArticle(winner.title)
+          ? other.title
+          : winner.title;
       kept[twin] = {
         ...winner,
         title,
