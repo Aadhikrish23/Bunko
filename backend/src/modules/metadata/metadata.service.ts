@@ -1731,7 +1731,7 @@ export async function searchForReader(query: string, targetLang?: string): Promi
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const cacheKey = `metadata:search:v9:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v10:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1776,7 +1776,10 @@ export function authorsOwnBooksFirst<T extends { title: string; authors: string[
   const isTheirName = (c: T) => c.authors.some((a) => titleKey(a).replace(/\b[a-z]\b/g, '').replace(/\s+/g, ' ').trim() === titleKey(c.title).replace(/\b[a-z]\b/g, '').replace(/\s+/g, ' ').trim());
   const theirs = ranked.filter((c) => byThem(c) && !isTheirName(c));
   if (theirs.length < 3) return ranked;
-  return [...theirs, ...ranked.filter((c) => !byThem(c))];
+  // Her own novels before the interviews, letters and studies that carry her name in the title.
+  const carriesName = (c: T) => queryCoverage(query, c.title, []) >= 1;
+  const own = [...theirs.filter((c) => !carriesName(c)), ...theirs.filter(carriesName)];
+  return [...own, ...ranked.filter((c) => !byThem(c))];
 }
 
 /** The book with this ISBN. Its title can't be matched against digits, so the catalogues' answer is taken as it is. */
@@ -2056,6 +2059,9 @@ export function tidyResults<T extends MetadataCandidate>(query: string, ranked: 
   const held = kept.map((c) => byHolding.get(editionKey(c))!.shift()!);
   // Volumes follow the whole work, first to last.
   const ordered = [...held.filter((c) => !partNumber(c.title)), ...held.filter((c) => partNumber(c.title)).sort((a, b) => partNumber(a.title) - partNumber(b.title))];
+  // "... - Slytherin Edition" is a variant of the plain book: it stands after the plain ones.
+  const themed = (c: T) => /\s[-–:]\s[^-–:]*\bedition\s*$/i.test(c.title);
+  ordered.sort((a, b) => Number(themed(a)) - Number(themed(b)));
   // With two or more credited results, one that names nobody is a catalogue's loose end.
   const credited = ordered.filter((c) => c.authors.length > 0).length;
   return ordered
