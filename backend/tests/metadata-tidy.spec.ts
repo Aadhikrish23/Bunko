@@ -202,6 +202,23 @@ test.describe('the same book under different credits', () => {
     expect(results).toHaveLength(1);
   });
 
+  test('round 34: the author most entries credit leads; an unread namesake goes last', () => {
+    const c = (title: string, authors: string[], readers?: number, year = 2000): MetadataCandidate =>
+      ({ title, authors, readers, firstPublishYear: year, coverImageUrl: 'x', language: 'English', source: 'open-library', externalId: title + authors.join() } as unknown as MetadataCandidate);
+    const principito = tidyResults('el principito', [
+      c('EL PRINCIPITO', ['Joann Sfar'], 8, 2010),
+      c('El Principito', ['Antoine de Saint Exupery'], 7, 1943),
+      c('El Principito', ['de Saint-Exupery, Antoine'], undefined, 2024),
+    ]);
+    expect(principito[0]!.authors[0]).toMatch(/Saint/);
+    const orwell = tidyResults('1984', [
+      c('1984', ['George Orwell'], 22602, 1948),
+      c('1984', ['Mary Shelley'], 1, 1818),
+      c('1984 / Animal Farm', ['George Orwell'], 1100, 1945),
+    ]);
+    expect(orwell.map((r) => r.authors[0])).toEqual(['George Orwell', 'George Orwell', 'Mary Shelley']);
+  });
+
   test('study guides in other languages are not the book', () => {
     expect(isNotTheBook('Cien años de soledad: resumen y análisis', 'cien años de soledad')).toBe(true);
     expect(isNotTheBook('Guía de estudio: Cien años de soledad', 'cien años de soledad')).toBe(true);

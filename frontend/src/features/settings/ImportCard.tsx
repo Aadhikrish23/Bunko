@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
@@ -37,7 +37,7 @@ function UndoImport({ onUndone }: { onUndone: () => void }) {
     onSuccess: (r) => {
       setRemoved(r);
       onUndone();
-      for (const key of ['works', 'notes', 'shelves', 'review']) queryClient.invalidateQueries({ queryKey: [key] });
+      for (const key of ['works', 'notes', 'shelves', 'review', 'imports']) queryClient.invalidateQueries({ queryKey: [key] });
     },
     onError: (err) => setError(errorMessage(err, 'Could not undo that import.')),
   });
@@ -59,6 +59,24 @@ function UndoImport({ onUndone }: { onUndone: () => void }) {
           Undo this import
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** An import from earlier (kept a day on the server) can still be taken back after a reload. */
+function EarlierImport({ kind, hidden, onUndone }: { kind: 'goodreads' | 'kindle'; hidden: boolean; onUndone: () => void }) {
+  const last = useQuery({ queryKey: ['imports', 'last'], queryFn: () => api.get<{ last: { kind: string; at: number } | null }>('/imports/last') });
+  // Once offered, it stays (to show "Undone: ...") even after the server record is gone.
+  const [offered, setOffered] = useState(false);
+  const available = last.data?.last?.kind === kind;
+  useEffect(() => {
+    if (available) setOffered(true);
+  }, [available]);
+  if (hidden || !(available || offered)) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm text-paper-700">Your last {kind === 'goodreads' ? 'Goodreads' : 'Kindle'} import can still be undone.</p>
+      <UndoImport onUndone={onUndone} />
     </div>
   );
 }
@@ -98,12 +116,10 @@ function GoodreadsImport() {
   const file = useFileText((text) => {
     setError(null);
     setReport(null);
-    setUndone(false);
     setCsv(text);
     run.mutate({ text, commit: false });
   });
   const done = report?.added !== undefined;
-  const [undone, setUndone] = useState(false);
 
   return (
     <div className="flex flex-col gap-2">
@@ -123,7 +139,8 @@ function GoodreadsImport() {
               : `${plural(report.newBooks, 'new book')} to add${report.alreadyInLibrary ? `, ${report.alreadyInLibrary} already in your library` : ''}. Ratings, reviews and finish dates come along${report.shelves?.length ? `, and ${plural(report.shelves.length, 'shelf', 'shelves')} of your own` : ''}.`}
         </p>
       )}
-      {done && !undone && (report?.added ?? 0) > 0 && <UndoImport onUndone={() => setUndone(true)} />}
+      {done && (report?.added ?? 0) > 0 && <UndoImport onUndone={() => undefined} />}
+      <EarlierImport kind="goodreads" hidden={Boolean(report)} onUndone={() => undefined} />
       <div className="flex gap-2">
         <input ref={file.input} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Goodreads export file" onChange={(e) => void file.onChange(e.target.files?.[0])} />
         <Button variant="secondary" size="sm" onClick={file.open} isLoading={run.isPending && !csv}>
@@ -161,12 +178,10 @@ function KindleImport() {
   const file = useFileText((content) => {
     setError(null);
     setReport(null);
-    setUndone(false);
     setText(content);
     run.mutate({ clippings: content, commit: false });
   });
   const done = report?.notesAdded !== undefined;
-  const [undone, setUndone] = useState(false);
   const matched = report?.books.filter((b) => b.inLibrary) ?? [];
   const missing = report?.books.filter((b) => !b.inLibrary) ?? [];
   const toAdd = matched.reduce((n, b) => n + b.highlights, 0) + (addMissing ? missing.reduce((n, b) => n + b.highlights, 0) : 0);
@@ -199,7 +214,8 @@ function KindleImport() {
           {report.booksAdded ? ` and ${plural(report.booksAdded, 'book')}` : ''}. Anything already imported was skipped.
         </p>
       )}
-      {done && !undone && ((report?.notesAdded ?? 0) > 0 || (report?.booksAdded ?? 0) > 0) && <UndoImport onUndone={() => setUndone(true)} />}
+      {done && ((report?.notesAdded ?? 0) > 0 || (report?.booksAdded ?? 0) > 0) && <UndoImport onUndone={() => undefined} />}
+      <EarlierImport kind="kindle" hidden={Boolean(report)} onUndone={() => undefined} />
       <div className="flex gap-2">
         <input ref={file.input} type="file" accept=".txt,text/plain" className="sr-only" aria-label="My Clippings file" onChange={(e) => void file.onChange(e.target.files?.[0])} />
         <Button variant="secondary" size="sm" onClick={file.open} isLoading={run.isPending && !text}>

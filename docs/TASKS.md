@@ -1572,6 +1572,12 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-166 — Search order, import undo after reload
+- [x] Search: the author most catalogue entries credit leads among books sharing a title ("el principito": Saint-Exupéry before the Sfar adaptation); surname-first credits ("de Saint-Exupery, Antoine") count as the same person; an unread namesake ("1984" by Mary Shelley) goes last; a book titled exactly what was typed ("Piranesi") leads the painter's catalogues
+- [x] Settings: "Undo this import" is offered again after a reload (GET /imports/last) and the "Undone: …" line stays visible
+- [x] Browser-checked: Goodreads CSV preview, import (3 books, 1 shelf, ratings), undo
+- [ ] Add dialog "lost first click": not reproduced (no content loads above the status chips); watch in the next round
+
 ### T-165 — Round 32 findings (overall 7; assistant 5, finding books 6)
 - [x] "add X and the Y as want to read" no longer splits the title at "to read"; "dnf'd X lol", "finsihed" and "loved it 5 stars, and im starting Y next" are read as commands
 - [x] "rate X 4 stars" for a book not in the library asks ("Have you read it?") instead of adding it as Want to Read
