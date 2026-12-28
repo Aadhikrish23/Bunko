@@ -1550,3 +1550,8 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] A catalogue entry that only lost its leading article ("Stand") no longer renames the merged book ("The Stand")
 - [x] A search Google Books already answered now waits up to 2.5 s for Hardcover's reader counts, so the widely read book leads ("the stand" is Stephen King's, "it" is King's It, not a 2010 booklet); search cache key bumped to v9
 - [ ] Not done: search speed when Open Library times out (5-6 s on a cold search); richer duplicate merging for translated editions
+
+### T-157 — Richer spines and a faster cold search
+- [x] A book without its own spine photo takes its spine colour from its cover (deep tone, lettering stays readable); books whose cover cannot be read keep the fixed palette
+- [x] Open Library timing out once is skipped for a minute, so the next searches do not each wait the full timeout
+- [ ] Round 29 of the black-box test could not run (the database container was down); to re-run

@@ -604,7 +604,15 @@ async function searchOpenLibrary(query: string, targetLang?: string): Promise<Me
   });
 }
 
+// Open Library timing out once means the next searches would each wait the full timeout as well: skip it for a minute.
+let openLibraryRestingUntil = 0;
+const OPEN_LIBRARY_REST_MS = 60_000;
+
 async function searchOpenLibraryBy(param: 'q' | 'title' | 'author', query: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  if (Date.now() < openLibraryRestingUntil) {
+    noteUnreachable();
+    return [];
+  }
   const fields = 'key,title,author_name,cover_i,cover_edition_key,first_publish_year,isbn,first_sentence,number_of_pages_median,subject,publisher';
   let url = `${OPEN_LIBRARY_SEARCH_URL}?${param}=${encodeURIComponent(query)}&limit=${MAX_RESULTS}&fields=${fields}`;
   if (targetLang && targetLang !== 'all') {
@@ -621,7 +629,10 @@ async function searchOpenLibraryBy(param: 'q' | 'title' | 'author', query: strin
       logger.warn({ err }, 'Open Library request failed');
       response = null;
       // A request that timed out would only time out again; one that was dropped is worth a second try.
-      if (err instanceof Error && err.name === 'TimeoutError') break;
+      if (err instanceof Error && err.name === 'TimeoutError') {
+        openLibraryRestingUntil = Date.now() + OPEN_LIBRARY_REST_MS;
+        break;
+      }
     }
   }
   if (!response?.ok) {
