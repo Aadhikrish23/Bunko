@@ -5,6 +5,8 @@ import { prisma } from '../../config/prisma';
 import { publicUrlFor, s3Client, S3_BUCKET } from '../../config/s3';
 import { AppError } from '../../lib/app-error';
 import { logger } from '../../lib/logger';
+import { env } from '../../config/env';
+import { buildBuyLinks, type BuyLink } from './buy-links';
 import { PUBLIC_PREFIX } from '../images/images.service';
 import { generateSpineArt } from '../images/spine-art-client';
 import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata, usableSynopsis } from '../metadata/metadata.service';
@@ -309,17 +311,32 @@ function coverKey(title: string): string {
  * book: the same main title and, when an author is known, a shared author surname. Otherwise no
  * cover at all (the shelf shows its cloth-cover fallback) rather than some other book's art.
  */
+// "Dune" and "Dune: The Notebooks of Frank Herbert's Dune" share a main title; the book itself is the one named exactly.
+const fullKey = (title: string): string =>
+  title
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/^(the|a|an) /, '');
+export function preferExactTitle<T extends { title: string }>(title: string, same: T[]): T[] {
+  const exact = same.filter((c) => fullKey(c.title) === fullKey(title));
+  return exact.length > 0 ? exact : same;
+}
+
 export function pickMatchingCover(title: string, authors: string[], candidates: { title: string; authors: string[]; coverImageUrl: string | null }[]): string | null {
   const want = coverKey(title);
   if (!want) return null;
   const surnames = authors.map((a) => coverKey(a).split(' ').pop()).filter((s): s is string => Boolean(s && s.length >= 2));
-  const match = candidates.find(
+  const same = candidates.filter(
     (c) =>
       c.coverImageUrl &&
       coverKey(c.title) === want &&
       (surnames.length === 0 || c.authors.some((a) => surnames.some((s) => coverKey(a).split(' ').includes(s)))),
   );
-  return match?.coverImageUrl ?? null;
+  return preferExactTitle(title, same)[0]?.coverImageUrl ?? null;
 }
 
 // A book is looked up for a synopsis at most once in a while, not on every visit to its page.
@@ -343,7 +360,7 @@ function fillDetailsInBackground(workId: string, title: string, authors: string[
   detailsTriedAt.set(workId, Date.now());
   void (async () => {
     const candidates = await searchBookMetadata(authors[0] ? `${title} ${authors[0]}` : title);
-    const same = candidates.filter((c) => isSameBook(title, authors, c));
+    const same = preferExactTitle(title, candidates.filter((c) => isSameBook(title, authors, c)));
     if (same.length === 0) return;
     const first = <T>(pick: (c: (typeof same)[number]) => T | null | undefined): T | undefined => {
       for (const c of same) {
@@ -661,6 +678,17 @@ export async function listWorks(
 
 export async function getWork(userId: string, workId: string): Promise<WorkSummaryDto> {
   return getUserWorkOrThrow(userId, workId);
+}
+
+// Links to buy the physical book; the ISBN comes from any edition of it the reader's library knows.
+export async function getBuyLinks(userId: string, workId: string): Promise<{ links: BuyLink[]; affiliate: boolean }> {
+  const dto = await getUserWorkOrThrow(userId, workId);
+  const edition = await prisma.edition.findFirst({ where: { workId, isbn: { not: null } }, select: { isbn: true } });
+  const config = { amazonTag: env.AMAZON_ASSOCIATE_TAG, amazonDomain: env.AMAZON_STORE_DOMAIN, bookshopId: env.BOOKSHOP_AFFILIATE_ID };
+  return {
+    links: buildBuyLinks({ title: dto.title, authors: dto.authors, isbn: edition?.isbn ?? null }, config),
+    affiliate: Boolean(env.AMAZON_ASSOCIATE_TAG || env.BOOKSHOP_AFFILIATE_ID),
+  };
 }
 
 export async function updateWork(userId: string, workId: string, input: UpdateWorkInput): Promise<WorkSummaryDto> {

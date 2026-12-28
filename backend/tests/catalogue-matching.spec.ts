@@ -24,6 +24,14 @@ test.describe('pickMatchingCover', () => {
     expect(pickMatchingCover("my friend's zine vol 2", [], results)).toBeNull();
   });
 
+  test("a companion book with the same main title does not win over the book itself", () => {
+    const results = [
+      candidate("Dune: The Notebooks of Frank Herbert's Dune", ['Frank Herbert']),
+      candidate('Dune', ['Frank Herbert']),
+    ];
+    expect(pickMatchingCover('Dune', ['Frank Herbert'], results)).toContain('/Dune.jpg');
+  });
+
   test('same title by a different author is not this book', () => {
     expect(pickMatchingCover('Circe', ['Madeline Miller'], [candidate('Circe', ['Someone Else'])])).toBeNull();
   });

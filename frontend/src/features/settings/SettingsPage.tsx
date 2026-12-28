@@ -14,6 +14,7 @@ import { useAuth } from '../../lib/auth-context';
 import { errorMessage } from '../../lib/error-message';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AiSettingsCard } from '../ai/AiSettingsCard';
+import { ImportCard } from './ImportCard';
 import { DevicesList } from '../sync/DevicesList';
 import { OfflineBooksList } from '../sync/OfflineBooksList';
 
@@ -28,7 +29,7 @@ const TABS = [
 const LIST_ROW = 'focus-visible:focus-ring flex items-center justify-between gap-3 px-4 py-3.5 text-sm text-paper-900';
 const LIST_GROUPS = [
   { title: 'Reading', rows: [['#reading', 'How books open'], ['/soundtracks', 'Soundtracks'], ['#ai', 'AI features']] },
-  { title: 'This account', rows: [['#you', 'Profile'], ['#data', 'Offline books'], ['#devices', 'Devices']] },
+  { title: 'This account', rows: [['#you', 'Profile'], ['#data', 'Import and offline books'], ['#devices', 'Devices']] },
 ] as const;
 
 /** The phone's settings: the theme, then grouped rows that each open a page. */
@@ -184,6 +185,8 @@ export function SettingsPage() {
           )}
 
           {tab === 'ai' && <AiSettingsCard />}
+
+          {tab === 'data' && <ImportCard />}
 
           {tab === 'data' && (
             <Card className="p-5">

@@ -10,6 +10,7 @@ import { sendOk } from './lib/response';
 import { authRouter } from './modules/auth/auth.routes';
 import { usersRouter } from './modules/users/users.routes';
 import { worksRouter } from './modules/library/library.routes';
+import { importsRouter } from './modules/imports/imports.routes';
 import { metadataRouter } from './modules/metadata/metadata.routes';
 import { copiesRouter, editionsRouter } from './modules/editions/editions.routes';
 import { shelvesRouter } from './modules/shelves/shelves.routes';
@@ -58,6 +59,8 @@ export function createApp(): Express {
   );
 
   app.use(cookieParser());
+  // Takes bigger files than the rest of the API, so it is mounted before the 100 KB body limit.
+  app.use('/api/v1/imports', importsRouter);
   app.use(express.json());
 
   // Placeholder health check — proves the base server runs (T-001).

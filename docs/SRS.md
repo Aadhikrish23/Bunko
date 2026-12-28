@@ -2895,3 +2895,30 @@ implementation.
         (§20.5) and the generated-insights consent, counts toward the
         daily allowance, and stores nothing. `docs/AI_DATA_POLICY.md`
         is updated accordingly.
+-   **2026-12 — Imports from other reading services and "Get a copy" links
+    (T-159 to T-161).** External-integration and data-ownership change,
+    requested and approved by the product owner in session; it touches §3
+    (a plain link to buy a book is not the excluded "commercial ebook
+    marketplace": Bunko sells nothing and handles no payment).
+    -   *Goodreads library import.* Goodreads closed its API to new
+        developers in 2020, so the only door is the reader's own export
+        file (My Books, Import and export). The reader chooses the .csv in
+        Settings, Your data; Bunko shows a preview and changes nothing
+        until the reader presses Import. Shelves become statuses, and
+        rating, review text and finish date come along. A book already in
+        the library (same title and author) is skipped, never overwritten.
+        Nothing is fetched from Goodreads.
+    -   *Kindle highlights import.* Amazon has no public API for a
+        reader's highlights, so the reader's own `My Clippings.txt`
+        (from the device) is read. Highlights become book notes on the
+        matching book; a note written on a highlight joins it; bookmarks
+        are ignored; a highlight already imported is skipped. Books not
+        in the library are added only if the reader ticks the box.
+        Reading the Kindle books themselves is unchanged: DRM-protected
+        files are never opened (§3.2).
+    -   *Get a copy.* A book page shows search links to Bookshop.org and
+        Amazon (by title and author, or ISBN where known). They carry the
+        owner's affiliate tags only when `AMAZON_ASSOCIATE_TAG` /
+        `BOOKSHOP_AFFILIATE_ID` are set, and the page then says "affiliate
+        links". No reader data is sent to either store before the reader
+        follows a link.

@@ -49,6 +49,14 @@ export async function updateWorkHandler(
   }
 }
 
+export async function buyLinksHandler(req: Request<{ workId: string }>, res: Response, next: NextFunction): Promise<void> {
+  try {
+    sendOk(res, await libraryService.getBuyLinks(requireUserId(req), req.params.workId));
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function deleteWorkHandler(
   req: Request<{ workId: string }>,
   res: Response,

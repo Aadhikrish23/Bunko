@@ -27,6 +27,7 @@ import { EditDetailsDialog } from './EditDetailsDialog';
 import { VolumesPanel } from './VolumesPanel';
 import { BookPhotos } from './photos/BookPhotos';
 import { PhysicalSessionPanel } from './PhysicalSessionPanel';
+import { BuyLinks } from './BuyLinks';
 import { SeriesPanel } from './SeriesPanel';
 import { ShelfAssignmentPanel } from './ShelfAssignmentPanel';
 import { STATUS_OPTIONS } from './StatusBadge';
@@ -157,6 +158,7 @@ export function BookDetailPage() {
                 {data.seriesPosition ? `, ${data.volumeSet ? 'volume' : 'book'} ${data.seriesPosition}` : ''}
               </p>
             )}
+            <BuyLinks workId={data.id} />
             <button
               type="button"
               onClick={() => setIsEditingDetails(true)}
