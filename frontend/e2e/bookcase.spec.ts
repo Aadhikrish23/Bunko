@@ -10,7 +10,7 @@ async function addBook(page: Page, title: string) {
   await expect(page.getByRole('button', { name: new RegExp(`^${title}`) })).toBeVisible();
 }
 
-test('many shelves stand side by side and turn in pages, without a long scroll', async ({ page }) => {
+test('every shelf is on one scrolling page, with no pages to turn', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   await registerAndLogIn(page);
   await addBook(page, 'Tidewater');
@@ -18,22 +18,17 @@ test('many shelves stand side by side and turn in pages, without a long scroll',
     await page.getByRole('button', { name: 'New Shelf' }).click();
     await page.getByLabel('New shelf name').fill(`Shelf ${n}`);
     await page.getByRole('button', { name: 'Create' }).click();
-    // The bookcase turns to wherever the new shelf landed.
     await expect(page.getByRole('region', { name: `Shelf ${n}`, exact: true })).toBeVisible();
   }
   await page.reload();
-  // One rack to a shelf, standing side by side on the same floor.
-  const box = async (name: string) => (await page.getByRole('region', { name, exact: true }).boundingBox())!;
-  const [first, second, third] = [await box('Shelf 1'), await box('Shelf 2'), await box('Shelf 3')];
-  expect(second.x).toBeGreaterThan(first.x + first.width - 4);
-  expect(third.x).toBeGreaterThan(second.x + second.width - 4);
-  expect(Math.abs(second.y + second.height - (first.y + first.height))).toBeLessThan(4);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
-
-  await expect(page.getByRole('region', { name: 'Unshelved' })).toBeHidden();
-  await page.getByRole('button', { name: 'Next shelves' }).click();
-  await page.getByRole('button', { name: 'Next shelves' }).click();
-  await expect(page.getByRole('region', { name: 'Unshelved' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Bookcase pages' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Next shelves' })).toHaveCount(0);
+  // Every shelf is on the page, the last ones further down.
+  await expect(page.getByRole('region', { name: 'Shelf 1', exact: true })).toBeVisible();
+  const last = page.getByRole('region', { name: 'Unshelved' });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Shelf 8', exact: true })).toHaveCount(1);
 });
 
 test('a book is moved by dragging, and its buttons wait for the keyboard', async ({ page }) => {

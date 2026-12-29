@@ -10,6 +10,7 @@ import { titleScore } from '../text/match';
 /** What reads as a book title in "tell me about X", "is X worth reading?", "something like X"... */
 const ASKED_ABOUT: RegExp[] = [
   /\btell me (?:more )?about\s+(.+?)\s*(?:[?.!,]|$)/i,
+  /\b(?:more\s+)?(?:info|information|details)\s+(?:about|on)\s+(.+?)\s*(?:[?.!,]|$)/i,
   /\bwhat(?:'s| is| are)\s+(.+?)\s+about\b/i,
   /\b(?:is|was|are)\s+(.+?)\s+(?:worth|good|any good|a good read|hard|long|slow|dark|sad|funny|scary|heavy|difficult)\b/i,
   /\bshould i (?:read|start|try)\s+(.+?)\s*(?:\s(?:or|next|first|before|after|if)\b|[?.!,]|$)/i,

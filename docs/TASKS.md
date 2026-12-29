@@ -1572,6 +1572,12 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-168 — Shelves on one page, search and assistant fixes from the reader's own chat
+- [x] Shelves: every shelf runs down one scrolling page (no "Page 1 of N" arrows, no paging); the "Bookcase finish / Seasonal" menu is gone; the filter box reads "Search your shelves"
+- [x] Search: the same words asked twice at once ask the catalogues once; a stray symbol ("\\") or a dangling "by" is not searched; the Add dialog waits 600 ms after typing
+- [x] Assistant: "tell me about this book:\n<title>" reads the title after the colon (it answered about the previous book); "more info about X" is a question about X; a book neither the library nor the catalogues know is not described from the model's memory (it invented an author and plot); "books of/by X" lists X's books from the catalogues when none are in the library; a line in another script ("போர்த் தொழில் பழகு") is looked up as a title
+- [ ] Open: Tamil titles are poorly covered by the catalogues; the dropped first letter in the Add dialog search ("ell me about this book") is not reproduced
+
 ### T-167 — Round 33 findings (overall 7; assistant 4)
 - [x] Assistant: "want to read X" / "wanna read X" is a command, split after "and"; stars in brackets "(4 stars)"; a box set or anthology is not picked for a plain title ("Pride and Prejudice")
 - [x] Slump: "reading", "read" and "next" are not mood words

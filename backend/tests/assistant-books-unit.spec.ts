@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { mentions, namedTitles, titleScore, matchShelf, mainTitle } from '../src/modules/assistant/domains/books/text/match';
 import { toStatus } from '../src/modules/assistant/domains/books/data/status';
-import { normalizeSlang, resolveOrdinals } from '../src/modules/assistant/domains/books/conversation/normalize';
+import { dropPointerLead, normalizeSlang, resolveOrdinals } from '../src/modules/assistant/domains/books/conversation/normalize';
 import { parseCommands, splitBookList } from '../src/modules/assistant/domains/books/conversation/quickCommands';
 import { statedScore, wasAskedFor } from '../src/modules/assistant/domains/books/pipeline/patterns';
 import { toStars } from '../src/modules/assistant/domains/books/actions/reviewTools';
 import { UNDO_ASK } from '../src/modules/assistant/domains/books/pipeline/undo';
 import { tidyReply } from '../src/modules/assistant/domains/books/pipeline/replies';
+import { titlesAsked } from '../src/modules/assistant/domains/books/conversation/externalFacts';
 import { chapterSummaryAsk, isBookTalk, tasteSummary } from '../src/modules/assistant/domains/books/conversation/bookTalk';
 import { findChapter } from '../src/modules/ai/chapter-summary.service';
 
@@ -316,5 +317,19 @@ test.describe('round 26: plain-language commands', () => {
     const out = parseCommands("its a bit dense tbh, put a note that i'm lost in the politics", owned, [])!;
     expect(out[0]!.parameters[0]!.value).toBe("i'm lost in the politics");
     expect(out[0]!.targets[0]!.name).toBe('it');
+  });
+});
+
+test.describe('a title typed after "this book:" is the book asked about', () => {
+  test('the pointer words are dropped so the title is read', () => {
+    expect(dropPointerLead('tell me about this book:\nveenaiyadi nee enakku by sashi murali')).toBe('tell me about veenaiyadi nee enakku by sashi murali');
+    expect(dropPointerLead('tell me more about this book : por thozhil pazhagu')).toBe('tell me more about por thozhil pazhagu');
+    expect(dropPointerLead('give me more info about this book:\nபோர்த் தொழில் பழகு')).toBe('give me more info about போர்த் தொழில் பழகு');
+    expect(dropPointerLead('tell me about this book')).toBe('tell me about this book');
+  });
+
+  test('"more info about X" asks about X', () => {
+    expect(isBookTalk('give me more info about por thozhil pazhagu')).toBe(true);
+    expect(titlesAsked('give me more info about por thozhil pazhagu')).toEqual(['por thozhil pazhagu']);
   });
 });

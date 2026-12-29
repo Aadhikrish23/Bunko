@@ -71,7 +71,7 @@ export function AddBookDialog({
   const [manualBackUrl, setManualBackUrl] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(startManual);
   const [error, setError] = useState<string | null>(null);
-  const debouncedQuery = useDebouncedValue(query, 350);
+  const debouncedQuery = useDebouncedValue(query, 600);
 
   // A shelf made here for a book that never gets added is taken back when the dialog is dismissed.
   const madeShelves = useRef<string[]>([]);
