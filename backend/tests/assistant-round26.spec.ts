@@ -352,8 +352,7 @@ test.describe('round 35: several books in one messy message', () => {
   });
 
   test('status, stars and a want-to-read in one message all land', async ({ authedRequest, testUser }) => {
-    await needCatalogue(authedRequest, 'The Left Hand of Darkness');
-    await library(authedRequest, ['Klara and the Sun', 'Pride and Prejudice']);
+    await library(authedRequest, ['Klara and the Sun', 'Pride and Prejudice', 'The Left Hand of Darkness']);
     await chat(authedRequest, 'finsihed klara and the sun, loved it 5 stars. also reading pride and prejudice rn and want to read the left hand of darkness');
     const by = async (title: string) => prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title: { contains: title } } } });
     const klara = await by('Klara');

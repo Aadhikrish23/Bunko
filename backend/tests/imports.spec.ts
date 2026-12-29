@@ -5,13 +5,16 @@ import { parseCsv, parseGoodreadsCsv, shelfName, splitSeries } from '../src/modu
 import { groupByBook, parseClippings, splitTitleLine } from '../src/modules/imports/kindle.parser';
 import { buildBuyLinks } from '../src/modules/library/buy-links';
 
+// Goodreads ids are global to a book: parallel workers must not share them, or they meet each other's works.
+const RUN = Math.floor(Math.random() * 8e8) + 1e8;
+
 const CSV = [
   'Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review',
   '234225,"Dune (Dune, #1)",Frank Herbert,"Herbert, Frank",,="0441013597",="9780441013595",5,4.27,Ace,Paperback,604,2005,1965,2023/05/14,2023/01/02,favorites,favorites (#1),read,"A masterpiece.<br/>Read it twice, ""twice""."',
   '1,"The Road",Cormac McCarthy,"McCarthy, Cormac",,="",="",0,3.9,Vintage,Paperback,287,2007,2006,,2023/02/01,,,to-read,',
   '2,Piranesi,Susanna Clarke,"Clarke, Susanna",,="",="",4,4.2,Bloomsbury,Hardcover,272,2020,2020,,2023/02/03,dnf,dnf (#1),read,',
   '3,Circe,Madeline Miller,"Miller, Madeline",,="",="",0,4.3,Little Brown,Hardcover,393,2018,2018,,2023/02/04,,,currently-reading,',
-].join('\r\n');
+].join('\r\n').replace(/^234225,/m, `${RUN},`).replace(/^1,/m, `${RUN + 1},`).replace(/^2,/m, `${RUN + 2},`).replace(/^3,/m, `${RUN + 3},`);
 
 test.describe('Goodreads library export', () => {
   test('quoted fields keep commas, quotes and line breaks', () => {
