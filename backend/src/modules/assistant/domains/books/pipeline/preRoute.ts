@@ -8,12 +8,12 @@ import { BookIntent } from '../intent/BookIntent';
 import { loadLibrary, loadShelves, snapshotOf } from '../data/library';
 import { answerFromLibrary } from '../conversation/libraryAnswers';
 import { parseCommands } from '../conversation/quickCommands';
-import { normalizeSlang, withPageBook } from '../conversation/normalize';
+import { dropPointerLead, normalizeSlang, withPageBook } from '../conversation/normalize';
 import { isQuestionOnly, lastNamedTitle } from './planChecks';
 import { DISCOVERY_ASK, EXPLICIT_ACTION, LOOKS_LIKE_QUESTION, MENTIONS_POINTER, POINTS_BACK, RECOMMEND_ASK } from './patterns';
 import { IntentTargetType } from '../../../intent/IntentTargetType';
 import { matchShelf, namedTitles, norm } from '../text/match';
-import { externalFactsFor, titlesAsked } from '../conversation/externalFacts';
+import { describeCandidate, externalFactsFor, titlesAsked } from '../conversation/externalFacts';
 import { discussedBook } from '../conversation/discussed';
 import {
   asksToLogSession,
@@ -59,7 +59,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // A shelf being made takes its name as typed too ("make a new shelf called summer tbr").
   for (const word of (/\b(?:called|named)\s+(.+)$/i.exec(raw)?.[1] ?? '').toLowerCase().split(/\s+/)) if (word) keep.add(word);
   const typed = keep.size > 0 ? normalizeSlang(raw, keep) : said;
-  let message = typed.replace(POLITE_REQUEST, '').replace(/\?\s*$/, (q) => (POLITE_REQUEST.test(typed) ? '' : q));
+  let message = dropPointerLead(typed).replace(POLITE_REQUEST, '').replace(/\?\s*$/, (q) => (POLITE_REQUEST.test(typed) ? '' : q));
   requestContext.library = snapshotOf(books, shelves);
   requestContext.recentExchanges = recentExchanges.get(userId);
   const pageTitle = client.pageBookId ? books.find((b) => b._id === client.pageBookId)?.title : undefined;
@@ -287,8 +287,43 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
       [await factsAboutBooks(books.filter((b) => subject.includes(b.title))), catalogue && `From the book catalogues:\n${catalogue}`]
         .filter(Boolean)
         .join('\n') || undefined;
+    // A book the library doesn't hold and the catalogues don't know: the model would only be guessing (and, for a
+    // lesser-known title, making up an author and a plot), so it isn't asked.
+    const wanted = subject.length > 0 ? subject : titlesAsked(message);
+    if (!catalogue && wanted.length > 0 && !wanted.some((t) => titles.includes(t))) {
+      return `I couldn’t find “${wanted[0]}” in the book catalogues just now, so I won’t guess what it’s about. Try again in a minute, check the spelling, or add it by hand and I’ll go by your own notes.`;
+    }
     return (await model.answerSafely(asked, requestContext).catch(() => '')).trim();
   };
+
+  // "give me some books of X": X's books from the catalogues when the library has none by them (the planner would
+  // only search the library, and answer "nothing matches").
+  const booksBy = /\b(?:books?|novels?|works|titles|stories)\s+(?:of|by|from|written by)\s+(.+?)\s*[?.!]*$/i.exec(message.trim());
+  if (booksBy && !EXPLICIT_ACTION.test(message) && !/\bmy\b/i.test(booksBy[1]!)) {
+    const who = booksBy[1]!.trim();
+    const squash = (t: string) => norm(t).replace(/ /g, '');
+    const whoKey = squash(who);
+    const inLibrary = books.some((b) => b.authors.some((a) => squash(a).includes(whoKey) || whoKey.includes(squash(a))));
+    if (whoKey.length >= 3 && !inLibrary) {
+      const found = await Promise.race([searchBookMetadata(who).catch(() => []), new Promise<never[]>((resolve) => setTimeout(() => resolve([]), 9_000))]);
+      const theirs = found.filter((c) => c.authors.some((a) => squash(a).includes(whoKey) || whoKey.includes(squash(a)))).slice(0, 6);
+      if (theirs.length === 0) {
+        return reply(`I couldn’t find books by “${who}” in the book catalogues, so I won’t guess. Try the name as it’s printed on the cover, or add a book of theirs by title.`);
+      }
+      const lines = theirs.map((c) => `- ${c.title}${c.firstPublishYear ? ` (${c.firstPublishYear})` : ''}`);
+      return reply(`Books by ${theirs[0]!.authors[0] ?? who} from the catalogues:\n${lines.join('\n')}\nSay “add” and a title to put one on your list.`);
+    }
+  }
+
+  // A line in another script with nothing else to it ("போர்த் தொழில் பழகு") is a title, not a command or a question:
+  // looked up, not answered with "I'm not sure what to change".
+  if (/[^\u0000-\u024F\s\p{P}\p{S}]/u.test(message) && message.trim().split(/\s+/).length <= 8 && !EXPLICIT_ACTION.test(message) && namedTitles(message, titles).length === 0) {
+    const title = message.trim();
+    const found = await Promise.race([searchBookMetadata(title).catch(() => []), new Promise<never[]>((resolve) => setTimeout(() => resolve([]), 9_000))]);
+    const best = bestCandidate(title, found)?.candidate;
+    if (best) return reply(`${describeCandidate(best)}\nSay “add ${best.title}” to put it on your list.`);
+    return reply(`I couldn’t find “${title}” in the book catalogues just now. Try again in a minute, or add it by hand.`);
+  }
 
   // "summarize chapter 3 of this book": that chapter's text, summarized -- never a library search
   // (the planner once read "Chapter 1" as a title and found nothing).

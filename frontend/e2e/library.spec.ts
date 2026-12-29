@@ -27,15 +27,15 @@ test('register -> add a book manually -> appears on Shelves -> filter and status
   await expect(page.getByRole('button', { name: new RegExp(title) })).toBeVisible();
 
   // The active shelf's own filter narrows to the match.
-  await page.getByPlaceholder('Filter every shelf…').fill('Silent Orchard');
+  await page.getByPlaceholder('Search your shelves…').fill('Silent Orchard');
   await expect(page.getByRole('button', { name: new RegExp(title) })).toBeVisible();
 
-  await page.getByPlaceholder('Filter every shelf…').fill('Something Completely Unrelated');
+  await page.getByPlaceholder('Search your shelves…').fill('Something Completely Unrelated');
   await expect(page.getByText('No books match')).toBeVisible();
 
   // Clear the filter, then the status tab should hide a Want-to-Read book
   // once switched to Currently Reading, and show it again under All books.
-  await page.getByPlaceholder('Filter every shelf…').fill('');
+  await page.getByPlaceholder('Search your shelves…').fill('');
   await page.getByRole('button', { name: /^Currently Reading,/ }).click();
   await expect(page.getByRole('button', { name: new RegExp(title) })).toHaveCount(0);
 

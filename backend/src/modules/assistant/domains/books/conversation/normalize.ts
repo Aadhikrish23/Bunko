@@ -69,3 +69,13 @@ export function withPageBook(message: string, pageTitle?: string): string {
   if (!pageTitle) return message;
   return message.replace(/\b(this one|this book|this)\b(?!\s+(year|month|week))/i, pageTitle);
 }
+
+/**
+ * "tell me about this book:\nveenaiyadi nee enakku": the title that follows the colon is the book, not whatever "this
+ * book" last was. The pointer words are dropped so the title is read as asked.
+ */
+export function dropPointerLead(message: string): string {
+  const match = /^([^]*?\b(?:about|on|of|for)\s+)(?:this|that|the)\s+(?:book|one|title)\s*[:\-–—]\s*([^]*\S[^]*)$/i.exec(message.trim());
+  if (!match) return message;
+  return `${match[1]}${match[2]!.replace(/\s*\n+\s*/g, ' ').trim()}`;
+}

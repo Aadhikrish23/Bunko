@@ -1728,9 +1728,25 @@ export async function searchForReader(query: string, targetLang?: string): Promi
   return results;
 }
 
+/** Searches already under way, so the same words typed twice (or by two keystrokes' retries) ask the catalogues once. */
+const searchesUnderWay = new Map<string, Promise<MetadataCandidate[]>>();
+
 export async function searchBookMetadata(query: string, targetLang?: string): Promise<MetadataCandidate[]> {
-  const trimmed = query.trim();
-  if (!trimmed) return [];
+  // A dangling "by" (an author about to be typed) is not part of the title.
+  const trimmed = query.trim().replace(/\s+by$/i, '').trim();
+  // Nothing to look up in a stray symbol or two ("\"): not worth a round of catalogue calls.
+  if (!/[\p{L}\p{N}]/u.test(trimmed)) return [];
+  const underWayKey = `${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const running = searchesUnderWay.get(underWayKey);
+  if (running) return running;
+  const search = searchBookMetadataOnce(trimmed, targetLang);
+  searchesUnderWay.set(underWayKey, search);
+  const clear = () => void searchesUnderWay.delete(underWayKey);
+  search.then(clear, clear);
+  return search;
+}
+
+async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
   const cacheKey = `metadata:search:v15:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
