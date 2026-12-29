@@ -373,6 +373,20 @@ test.describe('round 35: several books in one messy message', () => {
     expect((await by('Name of the Wind'))?.status).toBe('WANT_TO_READ');
   });
 
+  test('a dnf clause is its own command, not the review of the book before it', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['Dune', 'Circe', 'Piranesi', 'Project Hail Mary']);
+    const reply = await chat(authedRequest, "finsihed dune 5 stars, dnf'd circe, and i wanna read piranesi and project hail mary");
+    const by = async (title: string) => prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title: { contains: title } } } });
+    const dune = await by('Dune');
+    expect(dune?.status, reply.message).toBe('FINISHED');
+    expect(await ratingOf(testUser.userId, dune!.workId)).toBe(5);
+    expect((await prisma.review.findFirst({ where: { userId: testUser.userId, workId: dune!.workId } }))?.body ?? '').not.toMatch(/dnf/i);
+    expect((await by('Circe'))?.status, reply.message).toBe('DID_NOT_FINISH');
+    expect((await by('Piranesi'))?.status).toBe('WANT_TO_READ');
+    expect((await by('Hail Mary'))?.status).toBe('WANT_TO_READ');
+    expect(reply.message).not.toMatch(/Hail Mary[^.]*Finished/i);
+  });
+
   test('a slump message does not call "reading" a mood', async ({ authedRequest }) => {
     await library(authedRequest, ['Dune', 'Piranesi']);
     const reply = (await chat(authedRequest, 'im in a reading slump, what should i read next?')).message;

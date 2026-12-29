@@ -317,7 +317,7 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
 
   // A line in another script with nothing else to it ("போர்த் தொழில் பழகு") is a title, not a command or a question:
   // looked up, not answered with "I'm not sure what to change".
-  if (/[^\u0000-\u024F\s\p{P}\p{S}]/u.test(message) && message.trim().split(/\s+/).length <= 8 && !EXPLICIT_ACTION.test(message) && namedTitles(message, titles).length === 0) {
+  if (/[^\u0000-\u024F\s\p{P}\p{S}]/u.test(message) && message.trim().split(/\s+/).length <= 8 && !EXPLICIT_ACTION.test(message) && !isBookTalk(message) && namedTitles(message, titles).length === 0) {
     const title = message.trim();
     const found = await Promise.race([searchBookMetadata(title).catch(() => []), new Promise<never[]>((resolve) => setTimeout(() => resolve([]), 9_000))]);
     const best = bestCandidate(title, found)?.candidate;

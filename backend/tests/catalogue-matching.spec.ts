@@ -66,3 +66,15 @@ test.describe('rankByTitleMatch', () => {
     expect(ranked.map((r: { id: number }) => r.id)).toEqual([1, 2]);
   });
 });
+
+test('a book held with no author takes details only from the entries of the author search ranks first', async () => {
+  const { sameBookAsFirst } = await import('../src/modules/library/library.service');
+  const found = [
+    { title: 'Dune', authors: ['Frank Herbert'] },
+    { title: 'Dune', authors: ['Nicolas Allard'] },
+    { title: 'Dune', authors: ['Frank Herbert'] },
+  ];
+  expect(sameBookAsFirst([], found).map((c) => c.authors[0])).toEqual(['Frank Herbert', 'Frank Herbert']);
+  // With an author known, nothing is narrowed here (the same-book check already did it).
+  expect(sameBookAsFirst(['Nicolas Allard'], found)).toHaveLength(3);
+});

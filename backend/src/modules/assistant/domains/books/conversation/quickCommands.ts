@@ -311,7 +311,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
 /** "add dune and mark it reading" -> clauses; undefined when splitting would be a guess. */
 export function splitClauses(message: string): string[] {
   return message
-    .split(/\s*(?:;|\.\s+|,\s+(?=(?:can you |could you |please )?(?:move|put|shelve|file|mark|rate|add|remove|delete|favou?rite)\b)|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:i\s+)?(?:also\s+)?(?:want to|wanna)\s+read\b)|\s+and\s+(?=(?:i'?m|im|i am)\s+(?:currently\s+)?reading\b)|\s+and\s+(?=(?:can you |could you |would you |please )?(?:(?:i(?:'ve| have|'m| am)?|im)\s+(?:just\s+|finally\s+)?(?=started|finished|began|dnf|dropped|abandoned|reading|completed)\b)?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
+    .split(/\s*(?:;|\.\s+|,\s+(?=(?:can you |could you |please )?(?:move|put|shelve|file|mark|rate|add|remove|delete|favou?rite|dnf|dropped|abandoned|finished|started|gave up on)\b)|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:i\s+)?(?:also\s+)?(?:want to|wanna)\s+read\b)|\s+and\s+(?=(?:i'?m|im|i am)\s+(?:currently\s+)?reading\b)|\s+and\s+(?=(?:can you |could you |would you |please )?(?:(?:i(?:'ve| have|'m| am)?|im)\s+(?:just\s+|finally\s+)?(?=started|finished|began|dnf|dropped|abandoned|reading|completed)\b)?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
     .map((c) =>
       c
         .trim()
