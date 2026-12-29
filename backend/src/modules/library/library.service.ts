@@ -321,6 +321,19 @@ const fullKey = (title: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/^(the|a|an) /, '');
+/**
+ * A book held with no author matches every book of that title ("Dune": the novel, a graphic novel, a study guide).
+ * Search lists the book most readers mean first, so only entries sharing its author are taken as this book.
+ */
+export function sameBookAsFirst<T extends { authors: string[] }>(authors: string[], same: T[]): T[] {
+  const lead = same[0];
+  if (authors.length > 0 || !lead || lead.authors.length === 0) return same;
+  const surname = (a: string) => coverKey(a).split(' ').pop();
+  const wanted = new Set(lead.authors.map(surname).filter((s): s is string => Boolean(s && s.length >= 2)));
+  if (wanted.size === 0) return same;
+  return same.filter((c) => c.authors.some((a) => wanted.has(surname(a) ?? '')));
+}
+
 export function preferExactTitle<T extends { title: string }>(title: string, same: T[]): T[] {
   const exact = same.filter((c) => fullKey(c.title) === fullKey(title));
   return exact.length > 0 ? exact : same;
@@ -336,7 +349,7 @@ export function pickMatchingCover(title: string, authors: string[], candidates: 
       coverKey(c.title) === want &&
       (surnames.length === 0 || c.authors.some((a) => surnames.some((s) => coverKey(a).split(' ').includes(s)))),
   );
-  return preferExactTitle(title, same)[0]?.coverImageUrl ?? null;
+  return preferExactTitle(title, sameBookAsFirst(authors, same))[0]?.coverImageUrl ?? null;
 }
 
 // A book is looked up for a synopsis at most once in a while, not on every visit to its page.
@@ -360,7 +373,7 @@ function fillDetailsInBackground(workId: string, title: string, authors: string[
   detailsTriedAt.set(workId, Date.now());
   void (async () => {
     const candidates = await searchBookMetadata(authors[0] ? `${title} ${authors[0]}` : title);
-    const same = preferExactTitle(title, candidates.filter((c) => isSameBook(title, authors, c)));
+    const same = preferExactTitle(title, sameBookAsFirst(authors, candidates.filter((c) => isSameBook(title, authors, c))));
     if (same.length === 0) return;
     const first = <T>(pick: (c: (typeof same)[number]) => T | null | undefined): T | undefined => {
       for (const c of same) {

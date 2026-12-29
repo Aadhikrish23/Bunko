@@ -1572,6 +1572,12 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-169 — Round 34 findings (overall 7; assistant 6)
+- [x] Assistant: a comma before "dnf circe" / "finished X" / "started X" starts a new command, so "dnf circe" is no longer saved as the previous book's review and Circe is not dropped
+- [x] Assistant: a non-Latin title after "tell me about this book:" is a question about that title, not a lookup of the whole sentence
+- [x] A book held with no author takes its page count, publisher, genres, synopsis and cover only from entries sharing the author the search ranks first (Dune no longer got a graphic novel's 72 pages); the assistant's best match among equals follows the search order
+- [ ] Open: journal groups a same-day entry under "Yesterday"; shelf search is strict on typos; status pills clip on narrow desktop widths; Tamil "போர்த் தொழில் பழகு" not in the catalogues
+
 ### T-168 — Shelves on one page, search and assistant fixes from the reader's own chat
 - [x] Shelves: every shelf runs down one scrolling page (no "Page 1 of N" arrows, no paging); the "Bookcase finish / Seasonal" menu is gone; the filter box reads "Search your shelves"
 - [x] Search: the same words asked twice at once ask the catalogues once; a stray symbol ("\\") or a dangling "by" is not searched; the Add dialog waits 600 ms after typing

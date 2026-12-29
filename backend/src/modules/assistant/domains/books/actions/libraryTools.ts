@@ -70,7 +70,7 @@ export function sameAuthors(held: string[], wanted: string[]): boolean {
 /** Best metadata match for what the reader asked for: title first, author as a tie-breaker. */
 export function bestCandidate(query: string, candidates: MetadataCandidate[]): { candidate: MetadataCandidate; score: number } | undefined {
   const [titlePart, authorPart] = query.split(/\s+by\s+/i);
-  const scored = candidates.map((candidate) => {
+  const scored = candidates.map((candidate, at) => {
     let score = titleScore(titlePart ?? query, candidate.title);
     if (authorPart && candidate.authors.some((a) => norm(a).includes(norm(authorPart)) || norm(authorPart).includes(norm(a)))) score += 10;
     // A box set or anthology that merely lists the title is not the book itself.
@@ -81,10 +81,12 @@ export function bestCandidate(query: string, candidates: MetadataCandidate[]): {
     // A book by someone named like the title (an etcher called Piranesi) is rarely what a reader asking for the title means.
     const typed = norm(titlePart ?? query);
     if (!authorPart && typed.length >= 4 && candidate.authors.some((a) => norm(a).includes(typed))) score -= 12;
-    return { candidate, score };
+    return { candidate, score, at };
   });
-  // Among equal matches, the book more readers have.
-  return scored.sort((a, b) => b.score - a.score || (b.candidate.readers ?? 0) - (a.candidate.readers ?? 0))[0];
+  // Among equal matches, the one the search itself ranked first (it already weighs the credited author and the readers),
+  // so "Dune" is Frank Herbert's novel, not a same-titled graphic novel that happens to carry a reader count.
+  const best = scored.sort((a, b) => b.score - a.score || a.at - b.at)[0];
+  return best && { candidate: best.candidate, score: best.score };
 }
 
 export class AddBookTool extends BaseTool<{ bookName: string; status?: string }, BookResult> {
