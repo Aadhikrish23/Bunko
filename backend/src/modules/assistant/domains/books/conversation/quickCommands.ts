@@ -136,6 +136,10 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:put|add|move|shelve|file)\s+(.+?)\s+(?:on|onto|to|in|into|under)\s+(?:my\s+|the\s+)?(.+?)\s+shelf$/i))) {
     return [intent(BookIntent.OrganizeShelf, [shelfT(clean(m[2]!)), bookT(clean(m[1]!.replace(/\s+back$/i, '')))])];
   }
+  // "want to read the left hand of darkness", "i also wanna read dune": the book goes on the Want to Read list.
+  if ((m = text.match(/^(?:i\s+)?(?:also\s+)?(?:really\s+)?(?:want to|wanna|plan to|hope to|going to|gonna)\s+read\s+(.+)$/i)) && !/^(?:something|anything|more|a (?:good |new |short )?(?:book|novel)|books|some|another|one|it|this|that|what)\b/i.test(m[1]!) && !/[?]/.test(text)) {
+    return [intent(BookIntent.AddBook, [libraryT(clean(m[1]!))])];
+  }
   // "add the hobbit to my want to read", "add circe to finished": the book is added with that status.
   if ((m = text.match(/^(?:please\s+)?(?:add|save)\s+(.+?)\s+(?<!\bwant\s)(?:to|on|onto|in|into)\s+(?:my\s+)?(want to read|to read|tbr|reading list|wish ?list|currently reading|finished|read|dnf)(?:\s+(?:list|shelf|pile))?$/i)) && !/\bshelf\b/i.test(text) && !shelfNames.some((n) => norm(n) === norm(m![2]!))) {
     const status = toStatus(m[2]!) ?? 'WANT_TO_READ';
@@ -307,7 +311,7 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
 /** "add dune and mark it reading" -> clauses; undefined when splitting would be a guess. */
 export function splitClauses(message: string): string[] {
   return message
-    .split(/\s*(?:;|\.\s+|,\s+(?=(?:can you |could you |please )?(?:move|put|shelve|file|mark|rate|add|remove|delete|favou?rite)\b)|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:i'?m|im|i am)\s+(?:currently\s+)?reading\b)|\s+and\s+(?=(?:can you |could you |would you |please )?(?:(?:i(?:'ve| have|'m| am)?|im)\s+(?:just\s+|finally\s+)?(?=started|finished|began|dnf|dropped|abandoned|reading|completed)\b)?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
+    .split(/\s*(?:;|\.\s+|,\s+(?=(?:can you |could you |please )?(?:move|put|shelve|file|mark|rate|add|remove|delete|favou?rite)\b)|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,\s*and\s+|\s+and\s+(?=(?:i\s+)?(?:also\s+)?(?:want to|wanna)\s+read\b)|\s+and\s+(?=(?:i'?m|im|i am)\s+(?:currently\s+)?reading\b)|\s+and\s+(?=(?:can you |could you |would you |please )?(?:(?:i(?:'ve| have|'m| am)?|im)\s+(?:just\s+|finally\s+)?(?=started|finished|began|dnf|dropped|abandoned|reading|completed)\b)?(?:add|rate|mark|set|put|take|remove|delete|note|review|start|started|finish|finished|dnf|dropped|abandoned|paused|began|begin|create|make|gave up|picked up|move|shelve|file|stick|favou?rite)\b))\s*/i)
     .map((c) =>
       c
         .trim()
@@ -316,7 +320,7 @@ export function splitClauses(message: string): string[] {
         .replace(/^(?:(?:and|also|then|ok|okay|so|oh|well|btw|plus|but|alright|right)\b[\s,]*)+/i, '')
         // "loved it 5 stars": the rating alone; "... lol", "... next": filler after the command.
         .replace(/^(?:i\s+)?(?:loved it|love it|loved|gave it|liked it)[\s,]+(?=(?:\d|one|two|three|four|five)\b)/i, '')
-        .replace(/[\s,]+(?:lol|haha|lmao|tbh|next|now|too|thanks|thx)\s*$/i, '')
+        .replace(/[\s,]+(?:lol|haha|lmao|tbh|next|right now|too|thanks|thx)\s*$/i, '')
         .trim(),
     )
     .filter(Boolean);
@@ -360,7 +364,7 @@ export function splitRatingList(message: string): string {
 
 /** Every clause of a message as intents, or undefined if any clause isn't a plain command. */
 export function parseCommands(message: string, ownedTitles: string[] = [], shelfNames: string[] = []): AIIntent[] | undefined {
-  const { text: masked, restore } = maskTitles(message.replace(/\b(?:finsihed|finshed|finihsed|fnished|finnished)\b/gi, 'finished'), ownedTitles);
+  const { text: masked, restore } = maskTitles(message.replace(/\s*\(\s*(\d(?:\.\d)?\s*(?:stars?|\/\s*5))\s*\)/gi, ', $1').replace(/\b(?:finsihed|finshed|finihsed|fnished|finnished)\b/gi, 'finished'), ownedTitles);
   // "review X: loved it, 5 stars. DNF'd? no never": a short question tacked on after the stars is the reader thinking aloud.
   const text = splitRatingList(masked.replace(/^(\s*(?:please\s+)?review\b.*?\b[1-5]\s*(?:stars?|\/\s*5)\b)[.!]?\s+[^.]{0,40}\?.*$/i, '$1'));
   const clauses = splitClauses(text);
