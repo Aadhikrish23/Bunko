@@ -335,3 +335,37 @@ test.describe('round 34: titles with "and", dnf, typos, rating an unowned book',
     expect(await prisma.userWork.count({ where: { userId: testUser.userId } })).toBe(0);
   });
 });
+
+test.describe('round 35: several books in one messy message', () => {
+  test.beforeEach(async ({ authedRequest }) => {
+    await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: true, generative: true, translation: false } });
+  });
+
+  test('status, stars and a want-to-read in one message all land', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['Klara and the Sun', 'Pride and Prejudice']);
+    await chat(authedRequest, 'finsihed klara and the sun, loved it 5 stars. also reading pride and prejudice rn and want to read the left hand of darkness');
+    const by = async (title: string) => prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title: { contains: title } } } });
+    const klara = await by('Klara');
+    expect(klara?.status).toBe('FINISHED');
+    expect(await ratingOf(testUser.userId, klara!.workId)).toBe(5);
+    expect((await by('Pride and Prejudice'))?.status).toBe('READING');
+    expect((await by('Left Hand'))?.status).toBe('WANT_TO_READ');
+  });
+
+  test('stars in brackets, a start and a want-to-read in one message', async ({ authedRequest, testUser }) => {
+    await library(authedRequest, ['The Hobbit', 'Circe']);
+    await chat(authedRequest, 'finished the hobbit (4 stars) and started circe, also want to read the name of the wind');
+    const by = async (title: string) => prisma.userWork.findFirst({ where: { userId: testUser.userId, work: { title: { contains: title } } } });
+    const hobbit = await by('Hobbit');
+    expect(hobbit?.status).toBe('FINISHED');
+    expect(await ratingOf(testUser.userId, hobbit!.workId)).toBe(4);
+    expect((await by('Circe'))?.status).toBe('READING');
+    expect((await by('Name of the Wind'))?.status).toBe('WANT_TO_READ');
+  });
+
+  test('a slump message does not call "reading" a mood', async ({ authedRequest }) => {
+    await library(authedRequest, ['Dune', 'Piranesi']);
+    const reply = (await chat(authedRequest, 'im in a reading slump, what should i read next?')).message;
+    expect(reply).not.toMatch(/described as (?:reading|slump)/);
+  });
+});

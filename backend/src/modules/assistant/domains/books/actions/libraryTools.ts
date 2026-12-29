@@ -73,6 +73,9 @@ export function bestCandidate(query: string, candidates: MetadataCandidate[]): {
   const scored = candidates.map((candidate) => {
     let score = titleScore(titlePart ?? query, candidate.title);
     if (authorPart && candidate.authors.some((a) => norm(a).includes(norm(authorPart)) || norm(authorPart).includes(norm(a)))) score += 10;
+    // A box set or anthology that merely lists the title is not the book itself.
+    const typedTitle = titlePart ?? query;
+    if (/\b(collection|omnibus|anthology|complete works|box(?:ed)? set|boxset)\b/i.test(candidate.title) && !/\b(collection|omnibus|anthology|complete|box)/i.test(typedTitle)) score -= 40;
     // The title as typed, article and all ("the stand" is The Stand, not Stand).
     if (norm(titlePart ?? query) === norm(candidate.title)) score += 3;
     // A book by someone named like the title (an etcher called Piranesi) is rarely what a reader asking for the title means.

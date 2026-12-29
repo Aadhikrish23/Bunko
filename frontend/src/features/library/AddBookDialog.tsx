@@ -1,5 +1,5 @@
 import { PenLine, Search, ScanBarcode } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Input } from '../../components/ui/Input';
@@ -7,7 +7,8 @@ import { Modal } from '../../components/ui/Modal';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMetadataSearch } from '../../lib/api/metadata';
 import type { MetadataCandidate } from '../../lib/api/types';
-import { useCreateWork, type CreateWorkInput } from '../../lib/api/works';
+import { useAllWorks, useCreateWork, type CreateWorkInput } from '../../lib/api/works';
+import { useDeleteShelf } from '../../lib/api/shelves';
 import { api } from '../../lib/api/client';
 import type { Work } from '../../lib/api/types';
 import type { ReadingStatus } from '../../lib/api/types';
@@ -33,8 +34,8 @@ const LANGUAGES = [
 ];
 
 export function AddBookDialog({
-  onClose,
-  onAdded,
+  onClose: closeDialog,
+  onAdded: bookAdded,
   initialQuery = '',
   initialCandidate = null,
   startManual = false,
@@ -72,7 +73,30 @@ export function AddBookDialog({
   const [error, setError] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 350);
 
+  // A shelf made here for a book that never gets added is taken back when the dialog is dismissed.
+  const madeShelves = useRef<string[]>([]);
+  const addedAny = useRef(false);
+  const deleteShelf = useDeleteShelf();
+  const trackShelf = (id: string) => madeShelves.current.push(id);
+  const onAdded = (workId: string, title: string) => {
+    addedAny.current = true;
+    bookAdded(workId, title);
+  };
+  const onClose = () => {
+    if (!addedAny.current) for (const id of madeShelves.current) deleteShelf.mutate(id);
+    closeDialog();
+  };
+
+  // A fresh search starts at the top of its list, and marks what is already on the shelves.
+  const listRef = useRef<HTMLDivElement>(null);
+  const ownedWorks = useAllWorks();
+  const ownedKeys = new Set((ownedWorks.data?.items ?? []).map((w) => `${w.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${(w.authors?.[0] ?? '').toLowerCase().split(' ').pop()}`));
+  const isOwned = (c: MetadataCandidate) => ownedKeys.has(`${c.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${(c.authors[0] ?? '').toLowerCase().split(' ').pop()}`);
+
   const search = useMetadataSearch(debouncedQuery, selectedLang);
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [search.data]);
   const createWork = useCreateWork();
   const [addAs, setAddAs] = useState<ReadingStatus>('WANT_TO_READ');
   const [shelfId, setShelfId] = useState<string | null>(null);
@@ -263,7 +287,7 @@ export function AddBookDialog({
 
             <VolumeChooser count={volumeCount} onCount={setVolumeCount} skipped={skippedVolumes} onSkipped={setSkippedVolumes} />
             <AddAsChooser value={addAs} onChange={setAddAs} />
-            <ShelfPicker value={shelfId} onChange={setShelfId} />
+            <ShelfPicker value={shelfId} onChange={setShelfId} onCreated={trackShelf} />
 
             <div className="flex gap-2 pt-2 border-t border-paper-200">
               <Button variant="secondary" onClick={() => setSelectedCandidate(null)}>
@@ -346,7 +370,7 @@ export function AddBookDialog({
               </div>
             ) : (
               <>
-                <div className="max-h-96 overflow-y-auto">
+                <div ref={listRef} className="max-h-96 overflow-y-auto">
                   {search.isFetching && (
                     <div className="flex justify-center py-6">
                       <Spinner />
@@ -373,7 +397,7 @@ export function AddBookDialog({
                           }
                           className="h-5 w-5 shrink-0"
                         />
-                        <CandidateRow candidate={candidate} disabled={createWork.isPending} onSelect={setSelectedCandidate} />
+                        <CandidateRow candidate={candidate} disabled={createWork.isPending} onSelect={setSelectedCandidate} inLibrary={isOwned(candidate)} />
                       </li>
                     ))}
                   </ul>
@@ -392,7 +416,7 @@ export function AddBookDialog({
             {ticked.length > 0 && (
               <div className="flex flex-col gap-3 border-t border-paper-200 pt-3">
                 <AddAsChooser value={addAs} onChange={setAddAs} />
-                <ShelfPicker value={shelfId} onChange={setShelfId} />
+                <ShelfPicker value={shelfId} onChange={setShelfId} onCreated={trackShelf} />
                 <Button onClick={addTicked} isLoading={addingMany}>
                   Add {ticked.length} {ticked.length === 1 ? 'book' : 'books'}
                 </Button>
@@ -476,7 +500,7 @@ export function AddBookDialog({
               />
             </div>
             <AddAsChooser value={addAs} onChange={setAddAs} />
-            <ShelfPicker value={shelfId} onChange={setShelfId} />
+            <ShelfPicker value={shelfId} onChange={setShelfId} onCreated={trackShelf} />
             <div className="flex gap-2 pt-2">
               <Button variant="secondary" onClick={() => setShowManual(false)}>
                 Back to search
@@ -550,6 +574,10 @@ function AddAsChooser({ value, onChange }: { value: ReadingStatus; onChange: (st
         ).map(([status, label]) => (
           <label
             key={status}
+            // Chosen the moment it is pressed: a dialog that settles (cover, summary) between press and release cannot swallow the click.
+            onPointerDown={(e) => {
+              if (e.button === 0) onChange(status);
+            }}
             className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-moss-500 ${
               value === status ? 'border-moss-600 bg-moss-100 text-moss-800' : 'border-paper-300 text-paper-700 hover:bg-paper-100'
             }`}

@@ -7,7 +7,16 @@ import { useCreateShelf, useShelves } from '../../lib/api/shelves';
  * chip styling as ShelfAssignmentPanel, but purely local state: nothing is assigned here, the
  * chosen shelfId just rides along in the same request that creates the book.
  */
-export function ShelfPicker({ value, onChange }: { value: string | null; onChange: (shelfId: string | null) => void }) {
+export function ShelfPicker({
+  value,
+  onChange,
+  onCreated,
+}: {
+  value: string | null;
+  onChange: (shelfId: string | null) => void;
+  /** Told when this picker made a new shelf, so a caller that is cancelled can take it back. */
+  onCreated?: (shelfId: string) => void;
+}) {
   const shelves = useShelves();
   const createShelf = useCreateShelf();
   const [newShelfName, setNewShelfName] = useState('');
@@ -16,6 +25,7 @@ export function ShelfPicker({ value, onChange }: { value: string | null; onChang
   async function handleCreateAndSelect() {
     if (!newShelfName.trim()) return;
     const shelf = await createShelf.mutateAsync(newShelfName.trim());
+    onCreated?.(shelf.id);
     onChange(shelf.id);
     setNewShelfName('');
     setIsCreating(false);

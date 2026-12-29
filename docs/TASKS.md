@@ -1572,6 +1572,12 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-167 — Round 33 findings (overall 7; assistant 4)
+- [x] Assistant: "want to read X" / "wanna read X" is a command, split after "and"; stars in brackets "(4 stars)"; a box set or anthology is not picked for a plain title ("Pride and Prejudice")
+- [x] Slump: "reading", "read" and "next" are not mood words
+- [x] Add dialog: status chips are chosen on press (a dialog that settles mid-click cannot swallow it); a new search starts at the top of the list; results already on the shelves say "In your library"; a shelf made in the dialog is removed if the dialog is closed without adding
+- [ ] Open: catalogue and live-model replies take 8-25 s; genre chart shows "No genre" for many books
+
 ### T-166 — Search order, import undo after reload
 - [x] Search: the author most catalogue entries credit leads among books sharing a title ("el principito": Saint-Exupéry before the Sfar adaptation); surname-first credits ("de Saint-Exupery, Antoine") count as the same person; an unread namesake ("1984" by Mary Shelley) goes last; a book titled exactly what was typed ("Piranesi") leads the painter's catalogues
 - [x] Settings: "Undo this import" is offered again after a reload (GET /imports/last) and the "Undone: …" line stays visible
