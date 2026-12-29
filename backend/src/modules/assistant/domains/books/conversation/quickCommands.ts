@@ -320,7 +320,7 @@ export function splitClauses(message: string): string[] {
         .replace(/^(?:(?:and|also|then|ok|okay|so|oh|well|btw|plus|but|alright|right)\b[\s,]*)+/i, '')
         // "loved it 5 stars": the rating alone; "... lol", "... next": filler after the command.
         .replace(/^(?:i\s+)?(?:loved it|love it|loved|gave it|liked it)[\s,]+(?=(?:\d|one|two|three|four|five)\b)/i, '')
-        .replace(/[\s,]+(?:lol|haha|lmao|tbh|next|now|too|thanks|thx)\s*$/i, '')
+        .replace(/[\s,]+(?:lol|haha|lmao|tbh|next|right now|too|thanks|thx)\s*$/i, '')
         .trim(),
     )
     .filter(Boolean);
