@@ -26,6 +26,12 @@ test('a session logged late still sits on the day it was read', () => {
   expect(days.map((day) => day.books[0]!.sessions[0]!.id)).toEqual(['new', 'old']);
 });
 
+test('a session logged just after midnight sits under today, not the evening before', () => {
+  // 45 minutes ending at 00:20: it started at 23:35, but the reader logged it for today.
+  const days = groupByDay([entry('late', 'dune', new Date(2026, 11, 29, 23, 35), 45 * 60)]);
+  expect(days[0]!.date.getDate()).toBe(30);
+});
+
 test('recent days are named, older ones dated', () => {
   const now = at(22, 10);
   expect(dayHeading(at(22, 1), now)).toBe('Today');

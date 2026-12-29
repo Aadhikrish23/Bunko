@@ -25,7 +25,9 @@ const dayOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date
 export function groupByDay<T extends Sitting>(entries: T[]): JournalDay<T>[] {
   const days = new Map<number, JournalDay<T>>();
   for (const entry of entries) {
-    const date = dayOf(new Date(entry.startTime));
+    // Filed by the day it ended: a reader who logs 45 minutes just after midnight chose "today", and its start would fall
+    // on the day before.
+    const date = dayOf(new Date(new Date(entry.startTime).getTime() + (entry.durationSeconds ?? 0) * 1000));
     let day = days.get(date.getTime());
     if (!day) days.set(date.getTime(), (day = { date, seconds: 0, books: [] }));
     let book = day.books.find((b) => b.workId === entry.book.workId);
