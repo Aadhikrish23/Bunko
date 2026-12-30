@@ -275,7 +275,7 @@ paths:
             schema: { $ref: "#/components/schemas/CreateWorkRequest" }
       responses:
         "201":
-          description: Work added to library
+          description: "Work added to library. The work carries catalogueAdded: true when the book was new to Bunko's own catalogue and was added to it (T-177)."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkResponse" }
@@ -2475,6 +2475,7 @@ components:
         chaptersCount: { type: integer, nullable: true }
         pageCount: { type: integer, nullable: true }
         publisher: { type: string, nullable: true }
+        unconfirmed: { type: boolean, description: "Found on the open web without an ISBN that confirms it (T-175); the app asks the reader to check the details." }
         genres: { type: array, items: { type: string }, description: "A few real genres from the catalogue's subjects" }
 
     WorkResponse:

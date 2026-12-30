@@ -9,6 +9,7 @@ import { env } from '../../config/env';
 import { buildBuyLinks, type BuyLink } from './buy-links';
 import { PUBLIC_PREFIX } from '../images/images.service';
 import { generateSpineArt } from '../images/spine-art-client';
+import { learnBook } from '../metadata/local-catalogue';
 import { discoverRelatedBooks, fetchWorkDescription, searchBookMetadata, usableSynopsis } from '../metadata/metadata.service';
 import { assignWorkToShelf } from '../shelves/shelves.service';
 import { detailsOf, patchDetails } from './book-details';
@@ -454,7 +455,7 @@ function fillSpineArtInBackground(workId: string, title: string, authors: string
 export async function createWork(
   userId: string,
   input: CreateWorkInput,
-): Promise<{ dto: WorkSummaryDto; alreadyInLibrary: boolean }> {
+): Promise<{ dto: WorkSummaryDto; alreadyInLibrary: boolean; catalogueAdded: boolean }> {
   if ('workId' in input) {
     const existingWork = await prisma.work.findUnique({ where: { id: input.workId } });
     if (!existingWork) {
@@ -467,7 +468,7 @@ export async function createWork(
       await prisma.userWork.create({ data: { userId, workId: existingWork.id } });
     }
     await applyStatusAndShelf(userId, existingWork.id, input.status, input.finishedAt, input.shelfId);
-    return { dto: await getUserWorkOrThrow(userId, existingWork.id), alreadyInLibrary: Boolean(existingMembership) };
+    return { dto: await getUserWorkOrThrow(userId, existingWork.id), alreadyInLibrary: Boolean(existingMembership), catalogueAdded: false };
   }
 
   // An uploaded photo is this reader's alone; a catalogue cover is shared by everyone with the book.
@@ -479,6 +480,8 @@ export async function createWork(
   };
   const sharedCover = ownCover ? null : (input.coverImageUrl ?? null);
 
+  // True when this book was new to Bunko's own catalogue and has just been added to it (T-177).
+  let catalogueAdded = false;
   let work = input.externalSource && input.externalId
     ? await prisma.work.findUnique({
         where: {
@@ -579,6 +582,20 @@ export async function createWork(
       });
     }
 
+    // A book the catalogue does not hold yet joins it, so the next reader finds it (the reader is told).
+    catalogueAdded = await learnBook({
+      title: input.title,
+      authors: input.authors,
+      language: input.language ?? input.originalLanguage ?? null,
+      firstPublishYear: input.firstPublishYear ?? null,
+      pageCount: input.pageCount ?? null,
+      publisher: input.publisher ?? null,
+      genres: input.genres,
+      coverImageUrl: sharedCover,
+      externalSource: input.externalSource ?? null,
+      externalId: input.externalId ?? null,
+    });
+
     // Discover and link related works in the same series or universe, and find a cover when
     // none was given. Both are slow third-party lookups (seconds), so they run after the book
     // is saved instead of holding up the reader's "Add".
@@ -610,7 +627,7 @@ export async function createWork(
     await applyStatusAndShelf(userId, work.id, undefined, undefined, input.shelfId);
   }
 
-  return { dto: await getUserWorkOrThrow(userId, work.id), alreadyInLibrary: Boolean(existingMembership) };
+  return { dto: await getUserWorkOrThrow(userId, work.id), alreadyInLibrary: Boolean(existingMembership), catalogueAdded };
 }
 
 // Sets a non-default status and/or shelves a book right at creation (T-119) — the reader's one

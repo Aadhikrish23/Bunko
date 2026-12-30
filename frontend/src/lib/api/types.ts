@@ -53,6 +53,8 @@ export interface BookDetailsPatch {
 export interface Work {
   /** Set on the answer to "add" when the book was already held. */
   alreadyInLibrary?: boolean;
+  /** Set on the answer to "add" when the book was new to Bunko's catalogue and was added to it. */
+  catalogueAdded?: boolean;
   id: string;
   title: string;
   authors: string[];
@@ -110,6 +112,8 @@ export interface MetadataCandidate {
   pageCount?: number | null;
   publisher?: string | null;
   genres?: string[];
+  /** Found on the open web without an ISBN that confirms it. */
+  unconfirmed?: boolean;
 }
 
 export interface Shelf {

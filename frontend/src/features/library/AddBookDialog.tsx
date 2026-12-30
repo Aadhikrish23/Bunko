@@ -41,7 +41,7 @@ export function AddBookDialog({
   initialManualTitle = '',
 }: {
   onClose: () => void;
-  onAdded: (workId: string, title: string) => void;
+  onAdded: (workId: string, title: string, catalogueAdded?: boolean) => void;
   // Prefilled search, e.g. a recommendation's "title author" (T-085).
   initialQuery?: string;
   // Opens straight on this book's details, e.g. picked from the Shelves search box.
@@ -77,9 +77,9 @@ export function AddBookDialog({
   const addedAny = useRef(false);
   const deleteShelf = useDeleteShelf();
   const trackShelf = (id: string) => madeShelves.current.push(id);
-  const onAdded = (workId: string, title: string) => {
+  const onAdded = (workId: string, title: string, catalogueAdded?: boolean) => {
     addedAny.current = true;
-    bookAdded(workId, title);
+    bookAdded(workId, title, catalogueAdded);
   };
   const onClose = () => {
     if (!addedAny.current) for (const id of madeShelves.current) deleteShelf.mutate(id);
@@ -175,7 +175,7 @@ export function AddBookDialog({
       if (!(await isNewToReader(candidate.title, candidate.authors))) return;
       const work = await createBook(inputFor(candidate));
       if (work.alreadyInLibrary) setError(`“${work.title}” is already in your library. Nothing was changed.`);
-      else onAdded(work.id, work.title);
+      else onAdded(work.id, work.title, work.catalogueAdded);
     } catch (err) {
       setError(errorMessage(err, 'Could not add this book.'));
     }

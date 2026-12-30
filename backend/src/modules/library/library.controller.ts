@@ -20,8 +20,9 @@ export async function createWorkHandler(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { dto, alreadyInLibrary } = await libraryService.createWork(requireUserId(req), req.body);
-    sendOk(res, alreadyInLibrary ? { ...dto, alreadyInLibrary: true } : dto, alreadyInLibrary ? 200 : 201);
+    const { dto, alreadyInLibrary, catalogueAdded } = await libraryService.createWork(requireUserId(req), req.body);
+    const body = { ...dto, ...(alreadyInLibrary ? { alreadyInLibrary: true } : {}), ...(catalogueAdded ? { catalogueAdded: true } : {}) };
+    sendOk(res, body, alreadyInLibrary ? 200 : 201);
   } catch (err) {
     next(err);
   }

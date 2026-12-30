@@ -655,3 +655,42 @@ enum TranslationStatus {
   READY
   FAILED
 }
+
+// T-175: a growing catalogue of books found by searches (web results and open catalogues), searched before any
+// outside call. titleKey / authorKey are the title and first author with case, spacing and punctuation removed.
+model CatalogueBook {
+  id               String   @id @default(uuid())
+  titleKey         String
+  authorKey        String
+  isbn             String?
+  title            String
+  authors          String[]
+  language         String?
+  firstPublishYear Int?
+  pageCount        Int?
+  publisher        String?
+  description      String?
+  coverImageUrl    String?
+  genres           String[]
+  source           String // where it was found: web, open-library, inventaire, wikidata
+  sourceId         String // that source's id, so a pick adds the same book as the search showed
+  confirmed        Boolean  @default(false) // an ISBN resolved to this book, or an open catalogue holds it
+  createdAt        DateTime @default(now())
+  lastCheckedAt    DateTime @default(now())
+  // T-176: bulk import from Open Library (search API). workKey is its work id, e.g. "OL45804W".
+  workKey          String?  @unique
+  languages        String[] // languages the work has editions in (ISO 639-2, e.g. "tam")
+  titleScript      String? // "tamil", "latin" or "other": the script the title is written in
+  ratingAvg        Float?
+  ratingsCount     Int      @default(0)
+  readers          Int      @default(0) // readers who shelved it (want to read, reading, read)
+  wantToRead       Int      @default(0)
+  editionCount     Int      @default(0)
+  tier             String? // popular, well-known, underrated, niche, unrated
+  quality          Int      @default(0) // 0-100: how much the record tells the reader (T-177)
+
+  @@unique([titleKey, authorKey])
+  @@index([tier])
+  @@index([isbn])
+  @@index([authorKey])
+}
