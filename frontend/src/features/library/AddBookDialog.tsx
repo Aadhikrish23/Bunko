@@ -5,7 +5,7 @@ import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Spinner } from '../../components/ui/Spinner';
-import { useMetadataSearch } from '../../lib/api/metadata';
+import { useCatalogueSearch } from '../../lib/api/metadata';
 import type { MetadataCandidate } from '../../lib/api/types';
 import { useAllWorks, useCreateWork, type CreateWorkInput } from '../../lib/api/works';
 import { useDeleteShelf } from '../../lib/api/shelves';
@@ -13,7 +13,6 @@ import { api } from '../../lib/api/client';
 import type { Work } from '../../lib/api/types';
 import type { ReadingStatus } from '../../lib/api/types';
 import { errorMessage } from '../../lib/error-message';
-import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BarcodeScanner } from './BarcodeScanner';
 import { BookCover } from './BookCover';
 import { findDuplicate } from './duplicates';
@@ -71,7 +70,7 @@ export function AddBookDialog({
   const [manualBackUrl, setManualBackUrl] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(startManual);
   const [error, setError] = useState<string | null>(null);
-  const debouncedQuery = useDebouncedValue(query, 600);
+  const { typed: debouncedQuery, search } = useCatalogueSearch(query, selectedLang);
 
   // A shelf made here for a book that never gets added is taken back when the dialog is dismissed.
   const madeShelves = useRef<string[]>([]);
@@ -93,7 +92,6 @@ export function AddBookDialog({
   const ownedKeys = new Set((ownedWorks.data?.items ?? []).map((w) => `${w.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${(w.authors?.[0] ?? '').toLowerCase().split(' ').pop()}`));
   const isOwned = (c: MetadataCandidate) => ownedKeys.has(`${c.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${(c.authors[0] ?? '').toLowerCase().split(' ').pop()}`);
 
-  const search = useMetadataSearch(debouncedQuery, selectedLang);
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
   }, [search.data]);

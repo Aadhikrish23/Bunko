@@ -1572,6 +1572,22 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-172 — Search audit: language codes, ISBN, authors, Tamil, one search
+- [x] Language filter sends Open Library its own codes (ta→tam, hi→hin, ja→jpn, es→spa, fr→fre, de→ger): the Tamil filter no longer removes every Open Library result
+- [x] "No match" is no longer reported as "the catalogues are not answering" when any catalogue did answer; the outage message is for when none did
+- [x] ISBN: both the 10- and 13-digit forms are asked; Open Library's own edition record (/isbn/) is added; Google Books' older Atom feed is the fallback when the keyed API has nothing or is over quota (it found four Tamil ISBNs on a 429 day); pages, publisher and cover missing from the chosen record are filled from the others; a found ISBN is kept for a day
+- [x] One search for both boxes: the top bar and the Add dialog share one hook (same pause, trimming and request; the dialog adds its language choice)
+- [x] Author search: a name (one to four words) is looked up as an Open Library author and their works come best-known first (by editions), without interviews, collections or studies; used by both search boxes and by "books of/by X" in the assistant
+- [x] Tamil: a title in Tamil script also asks Google Books for Tamil books only; a title typed the way it sounds ("por thozhil pazhagu", "meiyazhagan") that finds nothing is asked again in likely Tamil spellings; Tamil-aware catalogues are asked alongside the main ones
+- [ ] Open: Google Books daily quota (owner: raise it in the Google console); Open Library was unreachable from the dev machine during testing, so the author and ISBN paths are covered by stubbed tests, not live ones; Hardcover Tamil coverage unverified; providers still to evaluate are listed in the provider research report
+
+### T-171 — Round 35 findings (overall 6; book page 4, assistant 4)
+- [x] Assistant: with several books in one message each book states its own final status in the reply (Project Hail Mary was told "Finished, congratulations" for Dune); the "added … then marked …" merge pairs by book, not by position
+- [x] Assistant: "put X as currently reading" is a status for X (it asked "What status for that book?" and changed Piranesi instead); "im reading the hobbit rn, gave piranesi 4 stars, …" adds The Hobbit as Reading
+- [x] Details fill searches the title alone first, then title + author (a search with the author returned a 72-page Perigee Trade record for Dune); a book added again from its catalogue entry takes that entry's pages, publisher, year and genres
+- [x] "books of/by X": best-known first, no interviews, collections or box sets, one line per title
+- [ ] Open: journal shows a time of day on hand-logged sessions; "Pages read" counts 1→45 as 44; quick-view popover shows an available shelf like a membership chip; first catalogue search takes 5-8 s and some results have no cover
+
 ### T-170 — Journal day and shelf-search typos (round 34)
 - [x] Journal: a session is filed under the day it ended, so 45 minutes logged just after midnight for today is not under "Yesterday"
 - [x] Shelf search: two swapped letters in a four-letter word ("duen" for "dune") still match

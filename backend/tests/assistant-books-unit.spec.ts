@@ -106,6 +106,14 @@ test.describe('plain commands', () => {
     expect(intents.map((i) => i.type)).toEqual(['SetStatus', 'RateBook']);
   });
 
+  test('"put X as currently reading" is a status for X, named in full (round 35)', () => {
+    const intents = parseCommands('put project hail mary as currently reading')!;
+    expect(intents).toHaveLength(1);
+    expect(intents[0]!.type).toBe('SetStatus');
+    expect(intents[0]!.targets[0]!.name).toBe('project hail mary');
+    expect(intents[0]!.parameters[0]!.value).toBe('READING');
+  });
+
   test('"reading" after the verb is filler, not part of the title (R5-05)', () => {
     expect(parseCommands('i started reading circe')![0]!.targets[0]!.name).toBe('circe');
     expect(parseCommands('finished reading piranesi')![0]!.targets[0]!.name).toBe('piranesi');
@@ -225,6 +233,20 @@ test.describe('plain commands', () => {
     expect(
       tidyReply("I've added The Left Hand of Darkness by Ursula K. Le Guin to your library as Want to Read. I've marked The Left Hand of Darkness as Reading."),
     ).toBe("I've added The Left Hand of Darkness by Ursula K. Le Guin to your library as Reading.");
+  });
+
+  test('with several books each keeps its own status in the reply (round 35)', () => {
+    const raw =
+      "I've added Dune by Frank Herbert to your library as Want to Read. I've added Circe by Madeline Miller to your library as Want to Read. " +
+      "I've added Piranesi by Susanna Clarke to your library as Want to Read. I've added Project Hail Mary by Andy Weir to your library as Want to Read. " +
+      "I've marked Dune as Finished. Congratulations on finishing it! I've rated Dune 5 stars. I've marked Circe as Did Not Finish.";
+    const out = tidyReply(raw);
+    expect(out).toContain("I've added Dune by Frank Herbert to your library as Finished. Congratulations on finishing it!");
+    expect(out).toContain("I've added Circe by Madeline Miller to your library as Did Not Finish.");
+    expect(out).toContain("I've added Piranesi by Susanna Clarke to your library as Want to Read.");
+    expect(out).toContain("I've added Project Hail Mary by Andy Weir to your library as Want to Read.");
+    expect(out).toContain("I've rated Dune 5 stars.");
+    expect(out).not.toMatch(/I've marked/);
   });
 });
 

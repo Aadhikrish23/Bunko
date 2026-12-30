@@ -30,7 +30,7 @@ import { MOOD_STOPWORDS } from '../actions/readTools';
 import { mainTitle as mainTitleOf } from '../text/match';
 import { answerFromChaptersRead } from '../../../../ai/spoiler-answer.service';
 import { AppError } from '../../../../../lib/app-error';
-import { searchBookMetadata } from '../../../../metadata/metadata.service';
+import { searchAuthorWorks, searchBookMetadata } from '../../../../metadata/metadata.service';
 import { bestCandidate, ownedCopyOf } from '../actions/libraryTools';
 import pendingConfirmations from '../../../conversation/PendingConfirmationStore';
 import { confirmationResponse } from '../../../pipeline/Replies';
@@ -305,8 +305,20 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
     const whoKey = squash(who);
     const inLibrary = books.some((b) => b.authors.some((a) => squash(a).includes(whoKey) || whoKey.includes(squash(a))));
     if (whoKey.length >= 3 && !inLibrary) {
-      const found = await Promise.race([searchBookMetadata(who).catch(() => []), new Promise<never[]>((resolve) => setTimeout(() => resolve([]), 9_000))]);
-      const theirs = found.filter((c) => c.authors.some((a) => squash(a).includes(whoKey) || whoKey.includes(squash(a)))).slice(0, 6);
+      // The author's own record first (their books by number of editions); a plain search when no record matches.
+      const byRecord = await Promise.race([searchAuthorWorks(who).catch(() => []), new Promise<never[]>((resolve) => setTimeout(() => resolve([]), 6_000))]);
+      const found = byRecord.length >= 3 ? byRecord : await Promise.race([searchBookMetadata(who).catch(() => []), new Promise<never[]>((resolve) => setTimeout(() => resolve([]), 9_000))]);
+      // Their own books, best known first: no interviews, collections or box sets, one line per title.
+      const NOT_A_BOOK = /\b(interviews?|conversations?|collected|collection|omnibus|box(?:ed)? set|anthology|selected|reader|companion|biography|guide to|essays?|letters|trilogy|saga|quartet)\b/i;
+      const seen = new Set<string>();
+      const theirs = found
+        .filter((c) => c.authors.some((a) => squash(a).includes(whoKey) || whoKey.includes(squash(a))))
+        .filter((c) => !NOT_A_BOOK.test(c.title) && (c.authors.length === 1 || squash(c.authors[0]!).includes(whoKey) || whoKey.includes(squash(c.authors[0]!))))
+        .map((c, at) => ({ c, at }))
+        .sort((x, y) => (y.c.readers ?? 0) - (x.c.readers ?? 0) || x.at - y.at)
+        .map((x) => x.c)
+        .filter((c) => (seen.has(norm(c.title)) ? false : (seen.add(norm(c.title)), true)))
+        .slice(0, 6);
       if (theirs.length === 0) {
         return reply(`I couldn’t find books by “${who}” in the book catalogues, so I won’t guess. Try the name as it’s printed on the cover, or add a book of theirs by title.`);
       }
