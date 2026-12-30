@@ -55,6 +55,11 @@ const envSchema = z.object({
   // Empty turns generated spine art off: NVIDIA withdrew flux.1-schnell (HTTP 410), and spines are drawn from the
   // cover's colour without it.
   NVIDIA_IMAGE_MODEL: z.string().default(''),
+  // Gemini (T-173): the assistant's model and the web-grounded book search. Unset = the NVIDIA model and the
+  // catalogue waterfall, as before. The daily cap keeps web searches inside Google's free allowance.
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-3.1-flash-lite'),
+  GEMINI_SEARCH_DAILY_CAP: z.coerce.number().int().min(0).default(400),
   // "Get a copy" links on a book page (T-161). Both optional: without them the links work, they just earn nothing.
   AMAZON_ASSOCIATE_TAG: z.string().optional(),
   AMAZON_STORE_DOMAIN: z.string().default('www.amazon.com'),

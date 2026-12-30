@@ -1,5 +1,6 @@
 import { coreLog } from "../logging/coreLog";
-const aiProvider = (process.env.AI_PROVIDER || "nvidia").toLowerCase();
+// Gemini leads when its key is set; NVIDIA (Nemotron) is the default otherwise, and the fallback behind Gemini.
+const aiProvider = (process.env.AI_PROVIDER || (process.env.GEMINI_API_KEY ? "gemini" : "nvidia")).toLowerCase();
 
 // This file is imported at server startup (well before any request exists),
 // so it must never throw -- an installation with no AI provider configured
@@ -19,6 +20,10 @@ if (aiProvider === "ollama") {
   }
 }
 
+if (aiProvider === "gemini" && !process.env.GEMINI_API_KEY) {
+  coreLog.warn("[AIConfig] GEMINI_API_KEY is not set -- the assistant falls back to NVIDIA until it is.");
+}
+
 if (aiProvider === "nvidia") {
   if (!process.env.NVIDIA_API_KEY || !process.env.NVIDIA_MODEL) {
     coreLog.warn(
@@ -29,6 +34,14 @@ if (aiProvider === "nvidia") {
 
 export const AIConfig = {
   aiProvider,
+
+  geminiApiKey: process.env.GEMINI_API_KEY as string | undefined,
+  geminiModel: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
+  geminiBaseUrl: process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta",
+  /** A plan or an answer: Gemini answers in 1-4 s; past this, Nemotron takes over. */
+  geminiTimeout: process.env.GEMINI_TIMEOUT ? parseInt(process.env.GEMINI_TIMEOUT, 10) : 15000,
+  /** A web-grounded search runs several Google queries: it is given longer. */
+  geminiSearchTimeout: process.env.GEMINI_SEARCH_TIMEOUT ? parseInt(process.env.GEMINI_SEARCH_TIMEOUT, 10) : 12000,
 
   ollamaBaseUrl: process.env.OLLAMA_BASE_URL as string,
   ollamaModel: process.env.OLLAMA_MODEL as string,
@@ -67,6 +80,7 @@ export const AIConfig = {
  * demonstrably answering (R5-09).
  */
 export function isAssistantConfigured(): boolean {
+  if (aiProvider === "gemini") return Boolean(process.env.GEMINI_API_KEY || process.env.NVIDIA_API_KEY);
   if (aiProvider === "nvidia") return Boolean(process.env.NVIDIA_API_KEY);
   if (aiProvider === "ollama") return Boolean(process.env.OLLAMA_BASE_URL && process.env.OLLAMA_MODEL);
   return aiProvider === "mock";

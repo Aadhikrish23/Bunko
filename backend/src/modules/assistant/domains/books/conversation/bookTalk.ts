@@ -13,7 +13,7 @@ import { listJoin, norm } from '../text/match';
 
 /** Words that ask about a book itself. ("Who wrote X" is a fact the library holds, so the library answers it.) */
 const BOOK_TALK =
-  /\b(tell me (?:more )?about|(?:more )?(?:info|information|details) (?:about|on)|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what\b[^.?!]{0,60}\b(?:is|are|was|its|it's) about\b|what do you (?:know|think)|summar(?:y|iz\w*|is\w*)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|(?:first|second|third|last|next) (?:book |one )?(?:in|of)\b|trilog|duology|sequel|prequel|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
+  /\b(tell me (?:more )?about|(?:more )?(?:info|information|details) (?:about|on)|what(?:'s| is| are)\b[^.?!]{0,60}\babout|what\b[^.?!]{0,60}\b(?:is|are|was|its|it's) about\b|what do you (?:know|think)|summar(?:y|iz\w*|is\w*)|synopsis|plot|ending|worth (?:reading|a read|it|my time)|should i read|would i (?:like|enjoy|love|hate)|suits? me|is [^.?!]{1,60} for me|is (?:it|this|that|[^.?!]{1,60}) (?:good|worth|any good|long|hard|slow|scary|sad|funny|dark|heavy|difficult|a good read|a series)|(?:first|second|third|last|next) (?:book |one )?(?:in|of)\b|trilog|duology|sequel|prequel|who are the characters|when (?:was|did) [^.?!]{0,40}(?:publish|written|come out|released)|what happens|how (?:long|many pages)|explain|themes?|characters?|spoiler|recap|catch me up|genre)\b/i;
 
 /** Questions about the reader's own records, which the library answers (or the planner handles). */
 const ABOUT_MY_LIBRARY =
@@ -22,6 +22,9 @@ const ABOUT_MY_LIBRARY =
 /** Asking to change something: not a question about the book. */
 const CHANGE_WORDS =
   /\b(add|put|mark|set|move|remove|delete|rate|note|jot|create|make|start|finish|dnf|drop|take|save|log|change|update|clear|shelve|rename|undo)\b/i;
+
+/** "Is it for me", "would I like X": wants a verdict on the book for THIS reader. */
+export const FIT_ASK = /\b(?:for me|suit(?:s)? me|would i (?:like|enjoy|love|hate)|right for me|my (?:taste|kind of)|should i (?:read|try|start))\b/i;
 
 export function isBookTalk(message: string): boolean {
   return BOOK_TALK.test(message) && !ABOUT_MY_LIBRARY.test(message) && !CHANGE_WORDS.test(message);
