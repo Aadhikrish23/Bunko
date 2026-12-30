@@ -13,6 +13,8 @@ const ASKED_ABOUT: RegExp[] = [
   /\b(?:more\s+)?(?:info|information|details)\s+(?:about|on)\s+(.+?)\s*(?:[?.!,]|$)/i,
   /\bwhat(?:'s| is| are)\s+(.+?)\s+about\b/i,
   /\b(?:is|was|are)\s+(.+?)\s+(?:worth|good|any good|a good read|hard|long|slow|dark|sad|funny|scary|heavy|difficult)\b/i,
+  /\bwould i (?:like|enjoy|love|hate)\s+(.+?)\s*(?:[?.!,]|$)/i,
+  /\bis\s+(.+?)\s+(?:for me|right for me|my (?:kind|type|taste)|something i)\b/i,
   /\bshould i (?:read|start|try)\s+(.+?)\s*(?:\s(?:or|next|first|before|after|if)\b|[?.!,]|$)/i,
   /\bwho(?:'?s| is)?\s+(?:the\s+)?(?:author of|writer of|wrote|written by|are the characters in)\s+(.+?)\s*(?:[?.!,]|$)/i,
   /\bwhen (?:was|did)\s+(.+?)\s+(?:publish|written|come out|released)/i,

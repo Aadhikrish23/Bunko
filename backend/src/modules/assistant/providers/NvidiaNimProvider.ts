@@ -10,6 +10,9 @@ import aiTraceLogger from "../debug/AITraceLogger";
 import AIConfig from "../config/AIConfig";
 
 export class NvidiaNimProvider implements AIProvider {
+  /** The model call (prompt, time allowed) -> text. NVIDIA by default; GeminiProvider swaps in its own. */
+  constructor(private readonly generate: (prompt: string, timeoutMs?: number) => Promise<string> = (prompt, timeoutMs) => nvidiaNimClient.generate(prompt, timeoutMs)) {}
+
   async plan(
     request: string,
     context: AIRequestContext,
@@ -23,7 +26,7 @@ export class NvidiaNimProvider implements AIProvider {
       const prompt = domainPack().prompts.plan(request, toolContext, capabilities, context);
       if (trace) {
         trace.log("Provider", "Prompt Generated", {
-          model: AIConfig.nvidiaModel,
+          model: AIConfig.aiProvider === "gemini" ? AIConfig.geminiModel : AIConfig.nvidiaModel,
           promptLength: prompt.length,
           capabilityCount: capabilities.length,
           requestLength: request.length,
@@ -31,7 +34,7 @@ export class NvidiaNimProvider implements AIProvider {
         });
       }
 
-      const rawResponse = await nvidiaNimClient.generate(prompt);
+      const rawResponse = await this.generate(prompt);
       if (trace) {
         trace.log("Provider", "Raw LLM Response Received", {
           characterCount: rawResponse.length,
@@ -66,7 +69,7 @@ export class NvidiaNimProvider implements AIProvider {
 
   async answer(question: string, context: AIRequestContext): Promise<string> {
     const prompt = domainPack().prompts.answer(question, context);
-    const raw = await nvidiaNimClient.generate(prompt, AIConfig.nvidiaAnswerTimeout);
+    const raw = await this.generate(prompt, AIConfig.nvidiaAnswerTimeout);
     return raw.replace(/^\s*(answer:)?\s*/i, "").trim();
   }
 }

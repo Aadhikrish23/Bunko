@@ -7,6 +7,7 @@ import { createProvider, providerNames, registerProvider } from "./providers/Pro
 import { setDomainPack } from "./domain/activeDomain";
 import booksPack from "./domains/books";
 import { GuardedProvider } from "./domains/books/policy/GuardedProvider";
+import { NvidiaNimProvider } from "./providers/NvidiaNimProvider";
 import { MockBooksProvider } from "./domains/books/testing/MockBooksProvider";
 import { checkRegistryConsistency, reportRegistryConsistency } from "./registry/RegistryConsistencyCheck";
 import toolMapper from "./execution/ToolMapper";
@@ -47,6 +48,11 @@ class UnconfiguredProvider implements AIProvider {
 registerProvider("mock", () => new MockBooksProvider());
 
 function buildProvider(): AIProvider {
+  // Gemini without its key: carry on with NVIDIA if that is set up, else say so on every model call.
+  if (AIConfig.aiProvider === "gemini" && !AIConfig.geminiApiKey) {
+    if (AIConfig.nvidiaApiKey) return new GuardedProvider(new NvidiaNimProvider());
+    return new UnconfiguredProvider("Gemini is not configured: GEMINI_API_KEY is not set.");
+  }
   // No key: say so on every model call instead of letting the provider fail with a 401.
   if (AIConfig.aiProvider === "nvidia" && !AIConfig.nvidiaApiKey) {
     coreLog.warn("[assistant] NVIDIA_API_KEY is not set; messages that need the model will say the AI isn't set up.");

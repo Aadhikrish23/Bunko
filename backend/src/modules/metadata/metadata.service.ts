@@ -4,6 +4,7 @@ import { redisConnection } from '../../lib/queue';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { AppError } from '../../lib/app-error';
 import { cleanIsbn, isbnForms, tamilSpellings, toOpenLibraryLanguage } from './search-helpers';
+import { geminiSearchEnabled, searchBooksWithGemini } from './gemini-search';
 
 export interface MetadataCandidate {
   externalSource: string;
@@ -1771,7 +1772,7 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 }
 
 async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
-  const cacheKey = `metadata:search:v17:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v18:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1786,14 +1787,18 @@ async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Pro
   // catalogues, which time out or answer with nothing: those are asked at the same time, not after the wait.
   const nonLatin = /[^\u0000-\u024F\s\p{P}\p{S}\p{N}]/u.test(trimmed);
   const alongside = nonLatin ? searchFallbackCatalogues(trimmed, targetLang).catch(() => [] as MetadataCandidate[]) : null;
-  const mainSearch = searchBookMetadataUncached(trimmed, targetLang);
+  // Gemini with Google Search (T-173) answers first when its key is set; the catalogues are the fallback.
+  const viaGemini = !cleanIsbn(trimmed) && geminiSearchEnabled();
+  const mainSearch = viaGemini
+    ? searchBooksWithGemini(trimmed, targetLang).then((found) => (found.length > 0 ? found : searchBookMetadataUncached(trimmed, targetLang)))
+    : searchBookMetadataUncached(trimmed, targetLang);
   const answered = alongside
     ? withinMs(mainSearch, 6_000, null as MetadataCandidate[] | null).then(async (main) => (main && main.length > 0 ? main : alongside))
     : mainSearch;
   const work = answered.then(async (results) => {
     // Answers that came only from the fallback catalogues mean the main one was not answering: keep those briefly,
     // so a bad moment is not served back for an hour.
-    const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover'].includes(c.externalSource));
+    const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover', 'gemini'].includes(c.externalSource));
     if (results.length > 0) {
       await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', cleanIsbn(trimmed) ? 24 * 3600 : fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
     }

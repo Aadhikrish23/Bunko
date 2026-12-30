@@ -21,6 +21,7 @@ import {
   chapterNamedIn,
   chapterSummaryReply,
   factsAboutBooks,
+  FIT_ASK,
   isBookTalk,
   splitCommandAndQuestion,
   tasteSummary,
@@ -283,8 +284,10 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
   // What the model is given to answer about a book: the reader's record of it and what the catalogues say.
   const answerAbout = async (subject: string[], asked: string): Promise<string> => {
     const catalogue = await externalFactsFor(subject.length > 0 ? subject : titlesAsked(message), titles);
+    // "Is it for me?": what this reader loved and gave up on, so the verdict is theirs and not generic.
+    const taste = FIT_ASK.test(asked) || FIT_ASK.test(message) ? tasteSummary(books) : undefined;
     requestContext.facts =
-      [await factsAboutBooks(books.filter((b) => subject.includes(b.title))), catalogue && `From the book catalogues:\n${catalogue}`]
+      [await factsAboutBooks(books.filter((b) => subject.includes(b.title))), catalogue && `From the book catalogues:\n${catalogue}`, taste && `About this reader's taste:\n${taste}`]
         .filter(Boolean)
         .join('\n') || undefined;
     // A book the library doesn't hold and the catalogues don't know: the model would only be guessing (and, for a

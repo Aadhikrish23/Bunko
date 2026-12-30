@@ -1,6 +1,7 @@
 import { AIProvider } from "./AIProvider";
 import { NvidiaNimProvider } from "./NvidiaNimProvider";
 import { OllamaProvider } from "./OllamaProvider";
+import { GeminiProvider } from "./GeminiProvider";
 
 /**
  * Which model backs the assistant is configuration (AI_PROVIDER), not code. A new provider
@@ -12,6 +13,7 @@ export type ProviderFactory = () => AIProvider;
 const factories = new Map<string, ProviderFactory>([
   ["nvidia", () => new NvidiaNimProvider()],
   ["ollama", () => new OllamaProvider()],
+  ["gemini", () => new GeminiProvider()],
 ]);
 
 export function registerProvider(name: string, factory: ProviderFactory): void {

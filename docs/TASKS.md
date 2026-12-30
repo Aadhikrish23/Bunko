@@ -1572,6 +1572,12 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-173 — Gemini 2.5 Flash for the assistant and for book search
+- [x] `AI_PROVIDER=gemini` (the default once `GEMINI_API_KEY` is set): the assistant's planner and answers use Gemini 2.5 Flash (`GEMINI_MODEL`); the NVIDIA Nemotron models stay as the fallback when Gemini is slow, down or out of allowance; without the key nothing changes
+- [x] Book search asks Gemini with Google Search first (so Tamil and other books the catalogues lack can be found) and uses the catalogue waterfall when Gemini finds nothing, fails, or the day's cap (`GEMINI_SEARCH_DAILY_CAP`, default 400, UTC day) is used up; ISBN and barcode lookups still use the catalogues; results carry `externalSource: gemini`
+- [x] "Is it for me?" / "would I like X" / "should I read X": the answer gets the reader's taste (loved, gave up on, reading now) and must give a verdict with reasons and warnings, saying "probably", never claiming certainty
+- [ ] Open: the key is not set yet (owner adds `GEMINI_API_KEY`); the free tier's prompts are used by Google to improve its products, so billing must be on before other readers use it; Google's free search allowance is unclear (500/day or 5,000/month); the ai-service (summaries, translation, embeddings) still uses NVIDIA; no "found online, please confirm" label in the UI yet; not tried live with a real key
+
 ### T-172 — Search audit: language codes, ISBN, authors, Tamil, one search
 - [x] Language filter sends Open Library its own codes (ta→tam, hi→hin, ja→jpn, es→spa, fr→fre, de→ger): the Tamil filter no longer removes every Open Library result
 - [x] "No match" is no longer reported as "the catalogues are not answering" when any catalogue did answer; the outage message is for when none did
