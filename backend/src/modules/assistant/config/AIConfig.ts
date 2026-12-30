@@ -36,7 +36,7 @@ export const AIConfig = {
   aiProvider,
 
   geminiApiKey: process.env.GEMINI_API_KEY as string | undefined,
-  geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
   geminiBaseUrl: process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta",
   /** A plan or an answer: Gemini answers in 1-4 s; past this, Nemotron takes over. */
   geminiTimeout: process.env.GEMINI_TIMEOUT ? parseInt(process.env.GEMINI_TIMEOUT, 10) : 15000,

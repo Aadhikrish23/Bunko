@@ -58,7 +58,7 @@ const envSchema = z.object({
   // Gemini (T-173): the assistant's model and the web-grounded book search. Unset = the NVIDIA model and the
   // catalogue waterfall, as before. The daily cap keeps web searches inside Google's free allowance.
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().default('gemini-3.1-flash-lite'),
   GEMINI_SEARCH_DAILY_CAP: z.coerce.number().int().min(0).default(400),
   // "Get a copy" links on a book page (T-161). Both optional: without them the links work, they just earn nothing.
   AMAZON_ASSOCIATE_TAG: z.string().optional(),

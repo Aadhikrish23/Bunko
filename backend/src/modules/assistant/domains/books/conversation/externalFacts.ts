@@ -67,8 +67,17 @@ export function bestCandidate(title: string, candidates: MetadataCandidate[]): M
         titleScore(asked ?? title, candidate.title) +
         (author && candidate.authors.some((a) => a.toLowerCase().includes(author.trim().toLowerCase())) ? 5 : 0),
     }))
+    // "Kumari by Va Keera" is not the Nepali living-goddess book of the same name: when an author is asked for and
+    // the entry names authors, one of them must be that person (any word in common), or it is another book.
+    .filter((s) => !author || s.candidate.authors.length === 0 || s.candidate.authors.some((a) => sharesWord(a, author)))
     .filter((s) => s.score >= MIN_MATCH_SCORE)
     .sort((a, b) => b.score - a.score || richness(b.candidate) - richness(a.candidate))[0]?.candidate;
+}
+
+function sharesWord(a: string, b: string): boolean {
+  const words = (t: string) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 3);
+  const other = new Set(words(b));
+  return words(a).some((w) => other.has(w));
 }
 
 const BLURB_CHARS = 450;

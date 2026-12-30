@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import axios from 'axios';
 import { buildSearchPrompt, parseGeminiBooks } from '../src/modules/metadata/gemini-search';
 import { FIT_ASK, isBookTalk } from '../src/modules/assistant/domains/books/conversation/bookTalk';
-import { titlesAsked } from '../src/modules/assistant/domains/books/conversation/externalFacts';
+import { bestCandidate, titlesAsked } from '../src/modules/assistant/domains/books/conversation/externalFacts';
 import { buildAnswerPrompt } from '../src/modules/assistant/domains/books/prompts/answerPrompt';
 import AIConfig from '../src/modules/assistant/config/AIConfig';
 import geminiClient from '../src/modules/assistant/clients/GeminiClient';
@@ -65,6 +65,7 @@ test.describe('Gemini client (T-173)', () => {
   });
 
   test('no key: says so instead of calling Google', async () => {
+    config.geminiApiKey = undefined;
     await expect(geminiClient.generate('hi')).rejects.toThrow(/GEMINI_API_KEY/);
   });
 });
@@ -77,6 +78,13 @@ test.describe('"is it for me?" (T-173)', () => {
     }
     expect(titlesAsked('would i like Kumari by Va Keera?')[0]).toMatch(/kumari/i);
     expect(titlesAsked('is Piranesi for me?')[0]).toBe('Piranesi');
+  });
+
+  test('a same-titled book by someone else is not the one asked for', () => {
+    const nepal = { externalSource: 'x', externalId: '1', title: 'Kumari', authors: ['Isabella Tree'], coverImageUrl: null, firstPublishYear: 1998 };
+    expect(bestCandidate('Kumari by Va Keera', [nepal])).toBeUndefined();
+    expect(bestCandidate('Kumari by Isabella Tree', [nepal])).toBe(nepal);
+    expect(bestCandidate('Kumari', [nepal])).toBe(nepal);
   });
 
   test('the answer prompt asks for a verdict tied to the reader and forbids guessing', () => {

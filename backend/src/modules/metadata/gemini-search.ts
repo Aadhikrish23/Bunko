@@ -2,6 +2,7 @@ import { env } from '../../config/env';
 import { logger } from '../../lib/logger';
 import { redisConnection } from '../../lib/queue';
 import geminiClient from '../assistant/clients/GeminiClient';
+import { AIQuotaError } from '../assistant/runtime/errors/AIProviderUnavailableError';
 import AIConfig from '../assistant/config/AIConfig';
 import { cleanIsbn } from './search-helpers';
 import type { MetadataCandidate } from './metadata.service';
@@ -13,6 +14,9 @@ import type { MetadataCandidate } from './metadata.service';
 export function geminiSearchEnabled(): boolean {
   return Boolean(AIConfig.geminiApiKey) && env.GEMINI_SEARCH_DAILY_CAP > 0 && process.env.AI_PROVIDER !== 'mock';
 }
+
+/** Google Search grounding needs a billed project: the free tier answers 429. After one, searches skip Gemini for a while. */
+let searchBlockedUntil = 0;
 
 /** Each search is a billable/limited Google Search call: a day's worth is capped (UTC day). */
 async function takeSearchAllowance(): Promise<boolean> {
@@ -91,7 +95,7 @@ export function parseGeminiBooks(raw: string): MetadataCandidate[] {
 
 /** Books Google Search finds for the query, or [] (no key, daily cap reached, a slow or failed call). */
 export async function searchBooksWithGemini(query: string, lang?: string): Promise<MetadataCandidate[]> {
-  if (!geminiSearchEnabled()) return [];
+  if (!geminiSearchEnabled() || Date.now() < searchBlockedUntil) return [];
   if (!(await takeSearchAllowance())) {
     logger.info('Gemini book search: daily cap reached, using the catalogues');
     return [];
@@ -100,6 +104,7 @@ export async function searchBooksWithGemini(query: string, lang?: string): Promi
     const reply = await geminiClient.generateWithSearch(buildSearchPrompt(query, lang));
     return parseGeminiBooks(reply.text);
   } catch (err) {
+    if (err instanceof AIQuotaError) searchBlockedUntil = Date.now() + 60 * 60 * 1000;
     logger.warn({ err }, 'Gemini book search failed');
     return [];
   }
