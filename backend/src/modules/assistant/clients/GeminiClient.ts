@@ -3,17 +3,6 @@ import AIConfig from "../config/AIConfig";
 import { AIProviderUnavailableError, AIQuotaError, isUnreachable } from "../runtime/errors/AIProviderUnavailableError";
 import { coreLog } from "../logging/coreLog";
 
-export interface GeminiSource {
-  title: string;
-  uri: string;
-}
-
-export interface GeminiReply {
-  text: string;
-  /** Pages Google Search found for the answer (only when `search` was on). */
-  sources: GeminiSource[];
-}
-
 /** Gemini's REST API (generateContent). One call, no streaming; the key goes in a header, never in the URL. */
 export class GeminiClient {
   isConfigured(): boolean {
@@ -22,15 +11,10 @@ export class GeminiClient {
 
   /** Plain text out (the planner's JSON or an answer), like NvidiaNimClient.generate. */
   async generate(prompt: string, timeoutMs: number = AIConfig.geminiTimeout): Promise<string> {
-    return (await this.call(prompt, { search: false, timeoutMs, json: false })).text;
+    return this.call(prompt, timeoutMs);
   }
 
-  /** An answer that Google Search backs: the model looks the book up on the web before replying. */
-  async generateWithSearch(prompt: string, timeoutMs: number = AIConfig.geminiSearchTimeout): Promise<GeminiReply> {
-    return this.call(prompt, { search: true, timeoutMs, json: false });
-  }
-
-  private async call(prompt: string, opts: { search: boolean; timeoutMs: number; json: boolean }): Promise<GeminiReply> {
+  private async call(prompt: string, timeoutMs: number): Promise<string> {
     const apiKey = AIConfig.geminiApiKey;
     if (!apiKey) throw new AIProviderUnavailableError("Gemini is not configured: GEMINI_API_KEY is not set.");
     const model = AIConfig.geminiModel;
@@ -40,16 +24,14 @@ export class GeminiClient {
         `${AIConfig.geminiBaseUrl}/models/${encodeURIComponent(model)}:generateContent`,
         {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          // Search-backed calls cannot be forced into JSON mode; the caller asks for JSON in the prompt.
-          ...(opts.search ? { tools: [{ google_search: {} }] } : {}),
           generationConfig: {
             temperature: 0,
-            maxOutputTokens: opts.search ? 2048 : 1024,
+            maxOutputTokens: 2048,
             // 2.5 Flash "thinks" before answering unless told not to, which costs seconds the planner cannot afford.
             thinkingConfig: { thinkingBudget: 0 },
           },
         },
-        { headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, timeout: opts.timeoutMs },
+        { headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, timeout: timeoutMs },
       );
       const candidate = response.data?.candidates?.[0];
       const text = (candidate?.content?.parts ?? [])
@@ -60,14 +42,10 @@ export class GeminiClient {
         const why = candidate?.finishReason ?? response.data?.promptFeedback?.blockReason ?? "no text";
         throw new Error(`Gemini returned no text (${why}).`);
       }
-      const chunks: Array<{ web?: { title?: string; uri?: string } }> = candidate?.groundingMetadata?.groundingChunks ?? [];
-      const sources = chunks
-        .map((c) => ({ title: c.web?.title ?? "", uri: c.web?.uri ?? "" }))
-        .filter((s) => s.uri);
       if (process.env.NODE_ENV !== "production") {
-        coreLog.debug(`[GeminiClient] ${model}${opts.search ? " +search" : ""} ${Date.now() - started}ms, ${text.length} chars`);
+        coreLog.debug(`[GeminiClient] ${model} ${Date.now() - started}ms, ${text.length} chars`);
       }
-      return { text, sources };
+      return text;
     } catch (error: any) {
       if (axios.isAxiosError(error)) {
         if (error.code === "ECONNABORTED") throw new AIProviderUnavailableError("Gemini request timed out.", error);

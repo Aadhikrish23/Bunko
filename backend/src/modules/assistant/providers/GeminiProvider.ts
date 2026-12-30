@@ -5,6 +5,10 @@ import AIConfig from "../config/AIConfig";
 import { coreLog } from "../logging/coreLog";
 
 /** Gemini first; the NVIDIA (Nemotron) models take over when Gemini is slow, down, or out of allowance. */
+export async function generateWithFallback(prompt: string, timeoutMs?: number): Promise<string> {
+  return geminiThenNvidia(prompt, timeoutMs);
+}
+
 async function geminiThenNvidia(prompt: string, timeoutMs?: number): Promise<string> {
   const nvidiaReady = Boolean(AIConfig.nvidiaApiKey && AIConfig.nvidiaModel);
   if (geminiClient.isConfigured()) {

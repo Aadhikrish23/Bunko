@@ -4,7 +4,7 @@ import { redisConnection } from '../../lib/queue';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { AppError } from '../../lib/app-error';
 import { cleanIsbn, isbnForms, tamilSpellings, toOpenLibraryLanguage } from './search-helpers';
-import { geminiSearchEnabled, searchBooksWithGemini } from './gemini-search';
+import { searchBooksOnWeb, webSearchEnabled } from './web-search';
 
 export interface MetadataCandidate {
   externalSource: string;
@@ -1772,7 +1772,7 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 }
 
 async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
-  const cacheKey = `metadata:search:v18:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v19:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -1787,18 +1787,19 @@ async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Pro
   // catalogues, which time out or answer with nothing: those are asked at the same time, not after the wait.
   const nonLatin = /[^\u0000-\u024F\s\p{P}\p{S}\p{N}]/u.test(trimmed);
   const alongside = nonLatin ? searchFallbackCatalogues(trimmed, targetLang).catch(() => [] as MetadataCandidate[]) : null;
-  // Gemini with Google Search (T-173) answers first when its key is set; the catalogues are the fallback.
-  const viaGemini = !cleanIsbn(trimmed) && geminiSearchEnabled();
-  const mainSearch = viaGemini
-    ? searchBooksWithGemini(trimmed, targetLang).then((found) => (found.length > 0 ? found : searchBookMetadataUncached(trimmed, targetLang)))
-    : searchBookMetadataUncached(trimmed, targetLang);
+  // The open web (T-174) is asked when the catalogues do not hold the book: at once for a title in another script,
+  // after the catalogues for a Latin one that they answered badly.
+  const mainSearch =
+    !cleanIsbn(trimmed) && webSearchEnabled()
+      ? searchWithWeb(trimmed, targetLang, nonLatin)
+      : searchBookMetadataUncached(trimmed, targetLang);
   const answered = alongside
     ? withinMs(mainSearch, 6_000, null as MetadataCandidate[] | null).then(async (main) => (main && main.length > 0 ? main : alongside))
     : mainSearch;
   const work = answered.then(async (results) => {
     // Answers that came only from the fallback catalogues mean the main one was not answering: keep those briefly,
     // so a bad moment is not served back for an hour.
-    const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover', 'gemini'].includes(c.externalSource));
+    const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover', 'web'].includes(c.externalSource));
     if (results.length > 0) {
       await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', cleanIsbn(trimmed) ? 24 * 3600 : fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
     }
@@ -1812,6 +1813,32 @@ async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Pro
     }, SEARCH_DEADLINE_MS).unref(),
   );
   return Promise.race([work, late]);
+}
+
+/** Web results first (they were checked against pages that name the book), then what the catalogues had. */
+function webFirst(web: MetadataCandidate[], catalogue: MetadataCandidate[]): MetadataCandidate[] {
+  const seen = new Set(web.map((c) => titleKey(c.title)));
+  return [...web, ...catalogue.filter((c) => !seen.has(titleKey(c.title)))].slice(0, 12);
+}
+
+async function searchWithWeb(trimmed: string, targetLang: string | undefined, nonLatin: boolean): Promise<MetadataCandidate[]> {
+  const catalogue = searchBookMetadataUncached(trimmed, targetLang).catch(() => [] as MetadataCandidate[]);
+  if (nonLatin) {
+    const [web, cat] = await Promise.all([searchBooksOnWeb(trimmed, targetLang), withinMs(catalogue, 6_000, [] as MetadataCandidate[])]);
+    return web.length > 0 ? webFirst(web, cat) : cat;
+  }
+  // The catalogues get a few seconds; if they have not answered, or no result carries the typed words in its title,
+  // the web is asked too (and the catalogues keep running meanwhile).
+  const holdsIt = (found: MetadataCandidate[]) => found.some((c) => queryCoverage(trimmed, c.title, []) >= 0.8);
+  const first = await withinMs(catalogue, 4_000, null as MetadataCandidate[] | null);
+  if (first && holdsIt(first)) return first;
+  const [web, cat] = await Promise.all([
+    withinMs(searchBooksOnWeb(trimmed, targetLang), 7_000, [] as MetadataCandidate[]),
+    first ?? withinMs(catalogue, 6_000, [] as MetadataCandidate[]),
+  ]);
+  // The catalogues got there in the end with the typed title: their ranking is the better one.
+  if (holdsIt(cat)) return cat;
+  return web.length > 0 ? webFirst(web, cat) : cat;
 }
 
 const SEARCH_DEADLINE_MS = 12_000;
@@ -1927,7 +1954,7 @@ export function parseGoogleBooksFeed(xml: string): MetadataCandidate[] {
   return out;
 }
 
-async function searchGoogleBooksFeedByIsbn(isbn: string): Promise<MetadataCandidate[]> {
+export async function searchGoogleBooksFeedByIsbn(isbn: string): Promise<MetadataCandidate[]> {
   try {
     const response = await fetch(`https://www.google.com/books/feeds/volumes?q=isbn:${encodeURIComponent(isbn)}&max-results=3`, {
       headers: { 'User-Agent': APP_USER_AGENT },
