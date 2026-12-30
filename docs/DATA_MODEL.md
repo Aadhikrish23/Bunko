@@ -678,6 +678,24 @@ is deliberately nullable and non-unique-alone:
   `Edition` rows from user input without cross-referencing the
   provider's own edition data.
 
+### 4.1 CatalogueBook (T-175)
+
+A growing catalogue of books found by searches, read before any outside
+call. One row per (`titleKey`, `authorKey`) -- the title and first
+author with case, spacing and punctuation removed. Fields: `isbn`,
+`title`, `authors`, `language`, `firstPublishYear`, `pageCount`,
+`publisher`, `description`, `coverImageUrl`, `genres`, `source` and
+`sourceId` (where it was found, so picking it adds the same book the
+search showed), `confirmed` (an ISBN resolved to the book, or an open
+catalogue holds it), `createdAt`, `lastCheckedAt`.
+
+- Only web results, Open Library, Inventaire and Wikipedia/Wikidata are
+  stored. Google Books and Hardcover results are shown but never stored
+  (their terms do not allow copying their catalogue).
+- An entry not checked for 180 days is searched for again.
+- A confirmed entry is never replaced by an unconfirmed one.
+- Not tied to `Work`: it is a lookup cache, not the reader's library.
+
 ## 5. Deferred (do not create yet)
 
 `Annotation` (Highlight/Quote) and `Note` shipped in Phase 6; `Review`

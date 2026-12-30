@@ -36,6 +36,9 @@ export function CandidateRow({
           {candidate.firstPublishYear ? ` · ${candidate.firstPublishYear}` : ''}
         </p>
         {inLibrary && <p className="mt-0.5 text-xs font-medium text-moss-700">In your library</p>}
+        {candidate.unconfirmed && !inLibrary && (
+          <p className="mt-0.5 text-xs text-ember-600">Found online. Please check the details before adding.</p>
+        )}
 
         {/* One quiet line, not coloured chips (R4-08). */}
         {(candidate.originalLanguage || candidate.partsCount || candidate.chaptersCount) && (

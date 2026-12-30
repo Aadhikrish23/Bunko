@@ -138,7 +138,7 @@ export function ShelvesPage() {
   });
   // A just-added book stays on the page in its shelf row (T-119) — this is an optional next
   // step, not a forced detour like the old auto-opened BookQuickActionModal.
-  const [addedBook, setAddedBook] = useState<{ workId: string; title: string } | null>(null);
+  const [addedBook, setAddedBook] = useState<{ workId: string; title: string; catalogueAdded?: boolean } | null>(null);
   const [addingCopyTo, setAddingCopyTo] = useState<string | null>(null);
 
   // One shelf at a time: dropping a book on another row moves it there (a drop on Unshelved takes
@@ -366,9 +366,9 @@ export function ShelvesPage() {
       startManual={addStart.manual}
       initialManualTitle={addStart.title}
       onClose={closeAddBook}
-      onAdded={(workId, title) => {
+      onAdded={(workId, title, catalogueAdded) => {
         closeAddBook();
-        setAddedBook({ workId, title });
+        setAddedBook({ workId, title, catalogueAdded });
       }}
     />
   );
@@ -427,6 +427,7 @@ export function ShelvesPage() {
         {addedBook && (
           <AddedBookToast
             title={addedBook.title}
+            catalogueAdded={addedBook.catalogueAdded}
             onAddCopy={() => {
               setAddingCopyTo(addedBook.workId);
               setAddedBook(null);
@@ -751,6 +752,7 @@ export function ShelvesPage() {
       {addedBook && (
         <AddedBookToast
           title={addedBook.title}
+          catalogueAdded={addedBook.catalogueAdded}
           onAddCopy={() => {
             setAddingCopyTo(addedBook.workId);
             setAddedBook(null);

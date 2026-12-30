@@ -10,11 +10,14 @@ import { Button } from '../../components/ui/Button';
  */
 export function AddedBookToast({
   title,
+  catalogueAdded,
   onAddCopy,
   onViewDetails,
   onDismiss,
 }: {
   title: string;
+  /** The book was new to Bunko&apos;s catalogue and has been added to it: say so. */
+  catalogueAdded?: boolean;
   onAddCopy: () => void;
   onViewDetails: () => void;
   onDismiss: () => void;
@@ -36,6 +39,11 @@ export function AddedBookToast({
       <p className="min-w-0 flex-1 break-words text-paper-800">
         <span className="line-clamp-2 font-medium">{title}</span>
         <span>added.</span>
+        {catalogueAdded && (
+          <span className="mt-0.5 block text-xs text-paper-600">
+            It was not in Bunko&apos;s catalogue yet, so we added it there too. Other readers can now find it.
+          </span>
+        )}
       </p>
       <div className="flex shrink-0 items-center gap-1">
         <Button size="sm" variant="ghost" onClick={onAddCopy}>

@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { AppError } from '../../lib/app-error';
 import { cleanIsbn, isbnForms, tamilSpellings, toOpenLibraryLanguage } from './search-helpers';
 import { searchBooksOnWeb, webSearchEnabled } from './web-search';
+import { saveToCatalogue, searchLocalCatalogue } from './local-catalogue';
 
 export interface MetadataCandidate {
   externalSource: string;
@@ -26,6 +27,8 @@ export interface MetadataCandidate {
   genres?: string[];
   /** How many of a catalogue's readers have the book (Hardcover says), to order books that share a title. */
   readers?: number;
+  /** Found on the open web without an ISBN that confirms it (T-175): shown with a "please confirm" note. */
+  unconfirmed?: boolean;
 }
 
 export interface RelatedBook {
@@ -1781,6 +1784,10 @@ async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Pro
       // fall through to a fresh search
     }
   }
+  // Our own catalogue (T-175): a book the web search found earlier is answered without asking anyone.
+  const local = !cleanIsbn(trimmed) ? await searchLocalCatalogue(trimmed) : { books: [] as MetadataCandidate[], enough: false };
+  const held = local.books;
+  if (local.enough) return held;
   // The reader waits at most SEARCH_DEADLINE_MS; a search still running after that finishes in the background and
   // fills the cache, so asking again is instant.
   // A title in Tamil or another non-Latin script is mostly known to Wikidata and Inventaire, not to the main
@@ -1800,7 +1807,9 @@ async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Pro
     // Answers that came only from the fallback catalogues mean the main one was not answering: keep those briefly,
     // so a bad moment is not served back for an hour.
     const fromMainCatalogue = results.some((c) => ['open-library', 'google-books', 'hardcover', 'web'].includes(c.externalSource));
+    if (results.length === 0 && held.length > 0) return held;
     if (results.length > 0) {
+      void saveToCatalogue(results);
       await redisConnection.set(cacheKey, JSON.stringify(results), 'EX', cleanIsbn(trimmed) ? 24 * 3600 : fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
     }
     return results;
@@ -1808,8 +1817,11 @@ async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Pro
   work.catch((err) => logger.warn({ err }, 'Catalogue search failed'));
   const late = new Promise<MetadataCandidate[]>((resolve) =>
     setTimeout(() => {
-      noteUnreachable();
-      resolve([]);
+      if (held.length > 0) resolve(held);
+      else {
+        noteUnreachable();
+        resolve([]);
+      }
     }, SEARCH_DEADLINE_MS).unref(),
   );
   return Promise.race([work, late]);

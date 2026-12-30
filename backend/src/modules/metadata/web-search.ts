@@ -191,7 +191,9 @@ export async function searchBooksOnWeb(query: string, lang?: string): Promise<Me
     if (pages.length === 0) return [];
     const raw = await generateWithFallback(buildExtractionPrompt(query, pages), 12_000);
     const verified = verifyBooks(query, pages, parseExtractedBooks(raw));
-    return await Promise.all(verified.slice(0, 8).map(confirmIsbn));
+    const confirmed = await Promise.all(verified.slice(0, 8).map(confirmIsbn));
+    // No ISBN tied to the book: shown, and kept in our catalogue, but marked for the reader to check.
+    return confirmed.map((c) => (c.externalId.startsWith('web:') ? { ...c, unconfirmed: true } : c));
   } catch (err) {
     logger.warn({ err }, 'Web book search failed');
     return [];
