@@ -1,12 +1,11 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Spinner } from '../../components/ui/Spinner';
-import { useMetadataSearch } from '../../lib/api/metadata';
+import { useCatalogueSearch } from '../../lib/api/metadata';
 import { errorMessage } from '../../lib/error-message';
 import { useShelves } from '../../lib/api/shelves';
 import type { MetadataCandidate, Work } from '../../lib/api/types';
 import { fuzzyMatches } from '../../lib/fuzzy-match';
-import { useDebouncedValue } from '../../lib/use-debounced-callback';
 import { BookCover } from '../library/BookCover';
 import { titleSortKey } from './shelf-sort';
 
@@ -34,8 +33,7 @@ export function LibrarySearchBox({
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const debounced = useDebouncedValue(query.trim(), 350);
-  const search = useMetadataSearch(debounced);
+  const { typed: debounced, search } = useCatalogueSearch(query);
 
   useEffect(() => {
     if (!isOpen) return;

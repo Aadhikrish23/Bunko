@@ -224,6 +224,10 @@ function parseSingle(clause: string, ownedTitles: string[] = [], shelfNames: str
   if ((m = text.match(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:remove|delete|get rid of)\s+(.+?)(?:\s+from\s+(?:my\s+)?library)?$/i)) && !/\b(review|rating|note|shelf)\b/i.test(text)) {
     return [intent(BookIntent.RemoveBook, [bookT(clean(m[1]!.replace(/,\s*(?:i|it|because|cos|since|too|not|never|didn'?t|don'?t|do not|no longer)\b.*$/i, '')))])];
   }
+  // "put project hail mary as currently reading", "set dune to finished": a status, not a shelf.
+  if ((m = text.match(/^(?:please\s+)?(?:put|set|make|move)\s+(.+?)\s+(?:as|to)\s+(?:a\s+)?(currently reading|reading|finished|want to read|did not finish|dnf)$/i)) && toStatus(m[2]!) && !/\bshelf\b/i.test(text) && !shelfNames.some((n) => norm(n) === norm(m![2]!))) {
+    return [intent(BookIntent.SetStatus, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Status, value: toStatus(m[2]!)! }])];
+  }
   // "mark it dnf" (no "as"), and "it's a dnf" about the book the clause before named.
   if ((m = text.match(/^(?:please\s+)?mark\s+(.+?)\s+(?:as\s+)?(dnf|did not finish|finished|done|read|reading|abandoned|dropped)$/i)) && toStatus(m[2]!)) {
     return [intent(BookIntent.SetStatus, [bookT(clean(m[1]!))], [{ type: IntentParameterType.Status, value: toStatus(m[2]!)! }])];

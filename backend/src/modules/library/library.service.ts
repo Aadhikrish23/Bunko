@@ -372,8 +372,11 @@ function fillDetailsInBackground(workId: string, title: string, authors: string[
   if (last && Date.now() - last < DETAILS_RETRY_MS) return;
   detailsTriedAt.set(workId, Date.now());
   void (async () => {
-    const candidates = await searchBookMetadata(authors[0] ? `${title} ${authors[0]}` : title);
-    const same = preferExactTitle(title, sameBookAsFirst(authors, candidates.filter((c) => isSameBook(title, authors, c))));
+    // The title alone first: that list puts the edition most readers mean at the top, where a search with the author's
+    // name added brings up odd entries ("Dune Frank Herbert" led with a 72-page Perigee Trade record).
+    const sameBook = async (query: string) => preferExactTitle(title, sameBookAsFirst(authors, (await searchBookMetadata(query)).filter((c) => isSameBook(title, authors, c))));
+    let same = await sameBook(title);
+    if (same.length === 0 && authors[0]) same = await sameBook(`${title} ${authors[0]}`);
     if (same.length === 0) return;
     const first = <T>(pick: (c: (typeof same)[number]) => T | null | undefined): T | undefined => {
       for (const c of same) {
@@ -521,6 +524,13 @@ export async function createWork(
       updateData.chaptersCount = input.chaptersCount;
       work.chaptersCount = input.chaptersCount;
     }
+
+    // A book that is this catalogue entry takes this catalogue entry's facts: an earlier fill from another edition's
+    // record (72 pages, a graphic novel's genre) is put right the next time the book is added from the entry itself.
+    if (input.pageCount && work.pageCount !== input.pageCount) updateData.pageCount = input.pageCount;
+    if (input.publisher && work.publisher !== input.publisher) updateData.publisher = input.publisher;
+    if (input.firstPublishYear && work.firstPublishYear !== input.firstPublishYear) updateData.firstPublishYear = input.firstPublishYear;
+    if (input.genres.length > 0 && input.genres.join('|') !== work.genres.join('|')) updateData.genres = input.genres;
 
     if (Object.keys(updateData).length > 0) {
       work = await prisma.work.update({

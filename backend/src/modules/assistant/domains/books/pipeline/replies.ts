@@ -57,18 +57,38 @@ export async function askBeforeRemoving(
   return confirmationResponse(requestId, message, question, titles.length === 1 ? 'Yes, remove it' : 'Yes, remove them', reason);
 }
 
-/** "I've added X ... as Want to Read. I've marked X as Reading." reads as one step. */
+const STATUS_WORDS = 'Finished|Reading|Want to Read|Did Not Finish';
+
+/**
+ * "I've added X to your library as Want to Read. ... I've marked X as Reading." reads as one step: "I've added X to
+ * your library as Reading." Each add is matched with the mark of the same book wherever it stands in the reply, so
+ * with several books in one message no book is given another's status.
+ */
+function foldMarksIntoAdds(message: string): string {
+  const added = [...message.matchAll(/I've added (.+?) to your library as Want to Read\./g)];
+  const marked = [...message.matchAll(new RegExp(`I've marked (.+?) as (${STATUS_WORDS})((?:, [^.!]+?)?)\\.( Congratulations on finishing it!)?`, 'g'))];
+  const edits: { start: number; end: number; text: string }[] = [];
+  const taken = new Set<number>();
+  for (const add of added) {
+    const named = add[1]!;
+    const at = marked.findIndex((m, i) => !taken.has(i) && (named === m[1] || named.startsWith(`${m[1]} by `)));
+    if (at < 0) continue;
+    taken.add(at);
+    const mark = marked[at]!;
+    edits.push({ start: add.index!, end: add.index! + add[0].length, text: `I've added ${named} to your library as ${mark[2]}${mark[3] ?? ''}.${mark[4] ?? ''}` });
+    // The mark's own sentence goes, with the space before it.
+    const start = Math.max(0, mark.index! - (message[mark.index! - 1] === ' ' ? 1 : 0));
+    edits.push({ start, end: mark.index! + mark[0].length, text: '' });
+  }
+  let out = message;
+  for (const e of edits.sort((x, y) => y.start - x.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  return out;
+}
+
 export function tidyReply(message: string): string {
   if (typeof message !== 'string') return message;
-  return message
-    .replace(
-      // Authors can carry initials ("Ursula K. Le Guin"), so the "by" part may hold periods.
-      /I've added (.+?)( by [^\n]+?)? to your library as Want to Read\. I've marked \1 as ([A-Za-z ,]+?)\.( Congratulations on finishing it!)?/g,
-      (_m, title: string, by: string | undefined, status: string, congrats: string | undefined) => `I've added ${title}${by ?? ''} to your library as ${status}.${congrats ?? ''}`,
-    )
-    // Squeeze doubled spaces only; line breaks carry lists and paragraphs.
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim();
+  // Squeeze doubled spaces only; line breaks carry lists and paragraphs.
+  return foldMarksIntoAdds(message).replace(/[ \t]{2,}/g, ' ').trim();
 }
 
 /** After a high rating of a book that isn't marked Finished: "Want me to mark it Finished?" */
