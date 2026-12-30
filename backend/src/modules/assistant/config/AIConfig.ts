@@ -40,8 +40,6 @@ export const AIConfig = {
   geminiBaseUrl: process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta",
   /** A plan or an answer: Gemini answers in 1-4 s; past this, Nemotron takes over. */
   geminiTimeout: process.env.GEMINI_TIMEOUT ? parseInt(process.env.GEMINI_TIMEOUT, 10) : 15000,
-  /** A web-grounded search runs several Google queries: it is given longer. */
-  geminiSearchTimeout: process.env.GEMINI_SEARCH_TIMEOUT ? parseInt(process.env.GEMINI_SEARCH_TIMEOUT, 10) : 12000,
 
   ollamaBaseUrl: process.env.OLLAMA_BASE_URL as string,
   ollamaModel: process.env.OLLAMA_MODEL as string,
