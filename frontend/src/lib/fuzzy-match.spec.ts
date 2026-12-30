@@ -19,6 +19,8 @@ test.describe('fuzzyMatches', () => {
     expect(fuzzyMatches('pirenasi', 'Piranesi')).toBe(true);
     expect(fuzzyMatches('le gwin', 'Earthsea', 'Ursula K. Le Guin')).toBe(true);
     expect(fuzzyMatches('dude', 'Dune')).toBe(false);
+    expect(fuzzyMatches('duen', 'Dune', 'Frank Herbert')).toBe(true);
+    expect(fuzzyMatches('dnue', 'Circe', 'Madeline Miller')).toBe(false);
   });
 
   test('does not match unrelated books, and short words must be exact', () => {

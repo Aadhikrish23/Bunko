@@ -1572,6 +1572,10 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-170 — Journal day and shelf-search typos (round 34)
+- [x] Journal: a session is filed under the day it ended, so 45 minutes logged just after midnight for today is not under "Yesterday"
+- [x] Shelf search: two swapped letters in a four-letter word ("duen" for "dune") still match
+
 ### T-169 — Round 34 findings (overall 7; assistant 6)
 - [x] Assistant: a comma before "dnf circe" / "finished X" / "started X" starts a new command, so "dnf circe" is no longer saved as the previous book's review and Circe is not dropped
 - [x] Assistant: a non-Latin title after "tell me about this book:" is a question about that title, not a lookup of the whole sentence

@@ -40,6 +40,8 @@ function distanceWithin(a: string, b: string, max: number): number {
 /** One typed word against one word of the text: contained in it, or a near spelling of it. */
 function wordMatches(typed: string, word: string): boolean {
   if (word.includes(typed)) return true;
+  // Four letters: only two neighbouring letters swapped ("duen" for "dune"); more would match unrelated words.
+  if (typed.length === 4) return word.length === 4 && distanceWithin(typed, word, 1) <= 1 && [...typed].sort().join('') === [...word].sort().join('');
   if (typed.length < 5) return false;
   const allowed = typed.length >= 8 ? 2 : 1;
   return distanceWithin(typed, word, allowed) <= allowed || distanceWithin(typed, word.slice(0, typed.length), allowed) <= allowed;
