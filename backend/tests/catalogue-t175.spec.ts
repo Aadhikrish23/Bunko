@@ -95,8 +95,11 @@ test.describe('Local catalogue (T-175, T-177)', () => {
     expect(await saveToCatalogue([candidate()])).toBe(0);
   });
 
-  test('a book the web found answers a search by itself; an open-catalogue English one does not', async () => {
-    expect((await searchLocalCatalogue(title)).enough).toBe(true);
+  test('a confirmed web book answers a search by itself; an unconfirmed one or an open-catalogue English one does not', async () => {
+    expect((await searchLocalCatalogue(title)).enough).toBe(false);
+    const confirmedTitle = `Kadal Nilavu ${run}`;
+    await saveToCatalogue([candidate({ title: confirmedTitle, externalId: '9788119541201' })]);
+    expect((await searchLocalCatalogue(confirmedTitle)).enough).toBe(true);
     const english = `Quiet Garden ${run}`;
     await saveToCatalogue([candidate({ externalSource: 'open-library', externalId: `OL${Date.now()}W`, title: english, language: null })]);
     expect((await searchLocalCatalogue(english)).enough).toBe(false);

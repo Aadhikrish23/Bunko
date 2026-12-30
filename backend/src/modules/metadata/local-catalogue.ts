@@ -156,8 +156,11 @@ export async function searchLocalCatalogue(query: string): Promise<LocalAnswer> 
     const fresh = new Date(Date.now() - FRESH_DAYS * 24 * 3600 * 1000);
     const rows = await prisma.catalogueBook.findMany({
       where: {
-        lastCheckedAt: { gte: fresh },
-        OR: [{ titleKey: { contains: key } }, { authorKey: { contains: key } }],
+        // Web and reader entries are searched for again after FRESH_DAYS; the bulk-imported open catalogue does not expire.
+        AND: [
+          { OR: [{ lastCheckedAt: { gte: fresh } }, { source: { in: ['open-library', 'wikidata'] } }] },
+          { OR: [{ titleKey: { contains: key } }, { authorKey: { contains: key } }] },
+        ],
       },
       take: 60,
     });
@@ -172,7 +175,7 @@ export async function searchLocalCatalogue(query: string): Promise<LocalAnswer> 
         row.confirmed &&
         queryCoverage(query, row.title, []) >= 0.8 &&
         (row.source === 'web' || row.languages.some((l) => WEAKLY_COVERED.has(l))),
-    ) || scored.some(({ row }) => row.source === 'web' && queryCoverage(query, row.title, []) >= 0.8);
+    );
     return { books: scored.map((r) => rowToCandidate(r.row)), enough };
   } catch (err) {
     logger.warn({ err }, 'Local catalogue search failed');
