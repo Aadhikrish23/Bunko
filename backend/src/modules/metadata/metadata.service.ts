@@ -1771,7 +1771,7 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 }
 
 async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
-  const cacheKey = `metadata:search:v15:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
+  const cacheKey = `metadata:search:v17:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
   const cached = await redisConnection.get(cacheKey).catch(() => null);
   if (cached) {
     try {
@@ -2038,7 +2038,8 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
     if (allCandidates.length >= 5) break;
   }
 
-  for (const c of await withinMs(authorWorksSoon, 2_500, [] as MetadataCandidate[])) {
+  const authorWorks = await withinMs(authorWorksSoon, 2_500, [] as MetadataCandidate[]);
+  for (const c of authorWorks) {
     const key = `${c.title.toLowerCase()}-${(c.authors || []).join(',').toLowerCase()}`;
     if (!indexByKey.has(key)) {
       indexByKey.set(key, allCandidates.length);
@@ -2046,7 +2047,18 @@ async function searchBookMetadataUncached(trimmed: string, targetLang?: string):
     }
   }
 
-  const ranked = tidyResults(trimmed, authorsOwnBooksFirst(trimmed, rankByTitleMatch(trimmed, allCandidates, preferred)));
+  const rankedAll = tidyResults(trimmed, authorsOwnBooksFirst(trimmed, rankByTitleMatch(trimmed, allCandidates, preferred)));
+  // A person's name: a book titled exactly that (if any) first, then the person's best-known books, then the rest.
+  const ranked = (() => {
+    if (authorWorks.length < 3) return rankedAll;
+    const bare = (t: string) => titleKey(t).replace(/^(the|a|an) /, '');
+    // (A study titled with the person's own name, "Terry Pratchett" by someone else, is not that book.)
+    const aName = new Set(authorWorks.flatMap((c) => c.authors).map(bare));
+    const exact = rankedAll.filter((c) => bare(c.title) === bare(trimmed) && !aName.has(bare(c.title))).slice(0, 2);
+    const mine = authorWorks.slice(0, 8);
+    const used = new Set([...exact, ...mine].map((c) => `${c.externalSource}:${c.externalId}`));
+    return [...exact, ...mine, ...rankedAll.filter((c) => !used.has(`${c.externalSource}:${c.externalId}`))];
+  })();
   if (ranked.length > 0) return ranked;
 
   // Nothing in Latin letters: a Tamil title typed the way it sounds ("por thozhil pazhagu") is asked in Tamil letters too.
