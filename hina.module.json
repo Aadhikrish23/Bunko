@@ -3,7 +3,7 @@
   "id": "bunko",
   "name": "Bunko",
   "description": "Your bookshelves: what you own, where you are in each book, and your notes.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "kind": "module",
   "engines": {
     "hina": ">=0.1.0 <1.0.0"
@@ -50,7 +50,7 @@
   "tools": [
     {
       "name": "bunko.search_books",
-      "description": "Find books in the user's library by title or author, or list them by reading status.",
+      "description": "Find books in the user's library by title or author, or list them by reading status. Gives each book's cover and total pages when known.",
       "effect": "read",
       "risk": "auto",
       "input": {
@@ -85,7 +85,7 @@
     },
     {
       "name": "bunko.recent_activity",
-      "description": "What the user read, added, finished, noted and rated lately.",
+      "description": "What the user read, added, finished, noted and rated lately, with each book's cover when known.",
       "effect": "read",
       "risk": "auto",
       "input": {
@@ -112,7 +112,7 @@
     },
     {
       "name": "bunko.suggest_next",
-      "description": "Suggest what to read next from the user's own shelves.",
+      "description": "Suggest what to read next from the user's own shelves, with each book's cover when known.",
       "effect": "read",
       "risk": "auto",
       "input": {

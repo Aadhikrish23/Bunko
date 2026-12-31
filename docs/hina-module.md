@@ -33,6 +33,9 @@ outside only through `backend/src/platform`; `backend/src/standalone` and `backe
 | `bunko.add_to_shelf`, `bunko.set_progress`, `bunko.add_note`, `bunko.set_rating` | confirm, undoable |
 | `bunko.remove_book` | secure |
 
+The read tools give `cover` for a book whose stored cover is an https address (not for the reader's own photos, which Bunko
+serves itself), and `search_books` gives `pages`, the total. Both are absent when unknown.
+
 `set_progress` logs a session of no minutes on the printed copy (or a PDF copy); if there is neither it notes a
 printed one. Undo removes what it added.
 
