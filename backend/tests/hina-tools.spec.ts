@@ -213,3 +213,49 @@ test("recent activity counts back from Hina's clock", async () => {
     now = () => new Date();
   }
 });
+
+test('the read tools give the stored cover and page count, and leave out what is not there', async () => {
+  const ann = person();
+  const COVER = 'https://covers.openlibrary.org/b/id/1-M.jpg';
+  const held: Record<string, { coverImageUrl?: string; pageCount?: number }> = {
+    'Covered Volume': { coverImageUrl: COVER, pageCount: 412 },
+    'Insecure Volume': { coverImageUrl: 'http://covers.openlibrary.org/b/id/2-M.jpg' },
+    // The reader's own photo is served by Bunko itself, not from an https address.
+    'Photographed Volume': { coverImageUrl: '/m/bunko/media/public/covers/a/b.jpg' },
+    'Bare Volume': {},
+  };
+  for (const [title, data] of Object.entries(held)) {
+    await run(ann, 'bunko.add_to_shelf', { title });
+    await as(ann, async () => {
+      const { workId } = await prisma.userWork.findFirstOrThrow({ where: { userId: ann.userId, work: { title } } });
+      await prisma.work.update({ where: { id: workId }, data });
+    });
+  }
+  const read = async (name: string, input: object = {}) => (await (tools[name] as ReadTool).run({ auth: ann, input })).data;
+  const byTitle = (rows: { title: string }[], field: string) =>
+    Object.fromEntries(rows.map((row) => [row.title, field in row ? (row as Record<string, unknown>)[field] : 'none']));
+  const covers = { 'Covered Volume': COVER, 'Insecure Volume': 'none', 'Photographed Volume': 'none', 'Bare Volume': 'none' };
+
+  const { books } = (await read('bunko.search_books')) as { books: { title: string }[] };
+  expect(byTitle(books, 'cover')).toEqual(covers);
+  expect(byTitle(books, 'pages')).toEqual({ 'Covered Volume': 412, 'Insecure Volume': 'none', 'Photographed Volume': 'none', 'Bare Volume': 'none' });
+  const { suggestions } = (await read('bunko.suggest_next', { limit: 10 })) as { suggestions: { title: string }[] };
+  expect(byTitle(suggestions, 'cover')).toEqual(covers);
+  const { events } = (await read('bunko.recent_activity')) as { events: { title: string }[] };
+  expect(byTitle(events, 'cover')).toEqual(covers);
+});
+
+test('recent activity keeps the cover of a book taken off the shelves', async () => {
+  const ann = person();
+  await run(ann, 'bunko.add_to_shelf', { title: 'Departed Volume' });
+  await run(ann, 'bunko.add_note', { title: 'Departed Volume', note: 'gone soon' });
+  await as(ann, async () => {
+    const { workId } = await prisma.userWork.findFirstOrThrow({ where: { userId: ann.userId } });
+    await prisma.work.update({ where: { id: workId }, data: { coverImageUrl: 'https://covers.openlibrary.org/b/id/3-M.jpg' } });
+  });
+  await run(ann, 'bunko.remove_book', { title: 'Departed Volume' });
+  const { data } = await (tools['bunko.recent_activity'] as ReadTool).run({ auth: ann, input: {} });
+  expect((data as { events: object[] }).events).toEqual([
+    expect.objectContaining({ title: 'Departed Volume', what: 'noted', cover: 'https://covers.openlibrary.org/b/id/3-M.jpg' }),
+  ]);
+});
