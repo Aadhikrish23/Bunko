@@ -398,7 +398,19 @@ export async function preRoute({ userId, requestId, message: said, client, sessi
         else unanswered.push(part);
       }
       if (answers.length === parts.length) return reply(answers.join(' '));
-      if (answers.length > 0) return reply(`${answers.join(' ')} I couldn’t answer “${unanswered.join('”, “')}” from your library, so I left that part out.`);
+      if (answers.length > 0) {
+        // A part about a book the library does not hold ("whats ponniyin selvan about") is the catalogues' to answer.
+        const stillUnanswered: string[] = [];
+        if (titlesAsked(message).length > 0 || talkedAbout) {
+          for (const part of unanswered) {
+            const about = await answerAbout(talkedAbout && MENTIONS_POINTER.test(part) ? [talkedAbout] : [], part);
+            if (about) answers.push(about);
+            else stillUnanswered.push(part);
+          }
+        } else stillUnanswered.push(...unanswered);
+        if (stillUnanswered.length === 0) return reply(answers.join(' '));
+        return reply(`${answers.join(' ')} I couldn’t answer “${stillUnanswered.join('”, “')}” from your library, so I left that part out.`);
+      }
     }
     const answer = await answerFromLibrary(withPageBook(message, pageTitle), { userId, books, shelves, currentTitle });
     if (answer) return reply(answer);

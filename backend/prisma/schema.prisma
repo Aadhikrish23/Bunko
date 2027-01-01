@@ -688,6 +688,9 @@ model CatalogueBook {
   editionCount     Int      @default(0)
   tier             String? // popular, well-known, underrated, niche, unrated
   quality          Int      @default(0) // 0-100: how much the record tells the reader (T-177)
+  // T-178: title and author as sounds, so a search in one spelling scheme finds a book written in another.
+  titleSound       String?
+  authorSound      String?
 
   @@unique([titleKey, authorKey])
   @@index([tier])

@@ -29,7 +29,7 @@ export function CandidateRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <p className="font-serif text-sm font-bold text-paper-900 leading-tight">{candidate.title}</p>
+          <p className="min-w-0 break-words font-serif text-sm font-bold text-paper-900 leading-tight">{candidate.title}</p>
         </div>
         <p className="mt-0.5 truncate text-xs font-medium text-paper-600">
           {candidate.authors.join(', ') || 'Unknown author'}
@@ -37,7 +37,7 @@ export function CandidateRow({
         </p>
         {inLibrary && <p className="mt-0.5 text-xs font-medium text-moss-700">In your library</p>}
         {candidate.unconfirmed && !inLibrary && (
-          <p className="mt-0.5 text-xs text-ember-600">Found online. Please check the details before adding.</p>
+          <p className="mt-0.5 text-xs text-paper-600">Found online. Please check the details before adding.</p>
         )}
 
         {/* One quiet line, not coloured chips (R4-08). */}

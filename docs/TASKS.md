@@ -1572,6 +1572,15 @@ Owner request, 2026-12-27 (reference: the SlowRead app reel).
 - [x] `POST /imports/kindle` (preview, then commit): reads `My Clippings.txt`; highlights become book notes on the matching book; a note joins the highlight it sits on; bookmarks and the "clipping limit" notice ignored; re-importing adds nothing twice; books not in the library are added only when asked
 - [ ] Later: place highlights in the reader for books the reader also holds as EPUB (needs matching Kindle locations to chapters, which Amazon does not publish)
 
+### T-178 — Black-box round 37 fixes: catalogue search, clean results, assistant
+- [x] A book typed in by hand now gets the "added to the catalogue" line in the toast (the manual-add path dropped `catalogueAdded`)
+- [x] Local search matches every typed word in the title or the author (so "author title" finds a typed book) and matches by sound: new columns `titleSound`, `authorSound` (migration `20270101000000_catalogue_sound`, pg_trgm indexes), so "Vishnupuram" finds "Viṣṇupuram" and "Sujatha" finds "Cujātā"
+- [x] Live results are tidied and joined with the books we hold (`tidyCandidates`): one entry per book, "(novel)" / "(author)" labels and repeated words out, names in capitals written as names, an impossible year dropped; search cache key bumped to v20
+- [x] A query of one or two Latin letters returns nothing (it matched random Polish titles)
+- [x] Assistant: a part of a compound question about a book the library does not hold ("whats ponniyin selvan about") is answered from the catalogues instead of dropped; a catalogue year is described as an edition date, not the first publication
+- [x] Search box: "Searching the catalogues and the web. Books in other languages can take up to 15 seconds."; "Found online" note in a calm colour; long titles wrap
+- [ ] Open: Tamil-script books on a shelf cannot be found by typing English letters; some live results still carry a wrong author or description from the source; reader-typed books stay public at once
+
 ### T-177 — Clean data, more data, and readers' books join the catalogue
 - [x] Cleaning rules (`src/modules/metadata/catalogue-clean.ts`), used by the bulk import and by every live save: titles tidied (whitespace, stray punctuation, "=:" and "/" forms, shouting capitals, phone numbers and links removed); a record with no usable title (empty, symbols or digits only, "untitled") is not stored; authors tidied ("Tolstoy, Leo" to "Leo Tolstoy", titles like Dr./Pr. and dates removed); placeholders (Unknown, Anonymous, [name missing], Various), phone numbers and links are not authors; a year before 1450 or in the future is dropped; page counts outside 1-19,999 are dropped
 - [x] Import (`import-open-library.ts`) cleans, merges spellings of one author into one display name (a sound key: "Cujātā" and "Sujatha"; the merges are listed in `D:/bunko-data/reports/cleanup-log-*.md` for checking), merges duplicates (same title and first author; the fuller record wins and takes the other's missing fields), scores each record (`quality` 0-100) and writes a log of what changed; it replaces the earlier open-library and wikidata rows

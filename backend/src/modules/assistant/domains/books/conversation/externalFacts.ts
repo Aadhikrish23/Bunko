@@ -86,7 +86,7 @@ const BLURB_CHARS = 450;
 export function describeCandidate(c: MetadataCandidate, options: { pages?: boolean } = {}): string {
   const parts = [
     c.authors.length ? `by ${c.authors.slice(0, 3).join(', ')}` : null,
-    c.firstPublishYear ? `first published ${c.firstPublishYear}` : null,
+    c.firstPublishYear ? `a catalogue edition dated ${c.firstPublishYear} (an edition date, not necessarily when the book first appeared: do not call it the original publication year)` : null,
     c.originalLanguage ? `originally in ${c.originalLanguage}` : null,
     c.seriesName ? `part of the ${c.seriesName} series` : null,
     c.partsCount ? `${c.partsCount} parts` : null,

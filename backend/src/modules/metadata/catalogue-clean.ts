@@ -40,6 +40,8 @@ export function cleanTitle(raw: string | null | undefined): string | null {
     .replace(/\s+\/\s*$/, '')
     .replace(/\s*\/\s*/g, ' / ')
     .trim();
+  // "Chivaraku Migiledi (novel)": a label copied from an encyclopaedia page, not part of the title.
+  t = t.replace(/\s*\((?:[\p{L}-]+\s+)?(?:novel|book|novella|short story|short stories|play|poem|film|series|collection|author)\)\s*$/iu, '');
   t = titleCaseIfShouting(t);
   if (t.length < 2 || t.length > 300) return null;
   if (!/\p{L}/u.test(t)) return null; // only digits or symbols
@@ -59,15 +61,52 @@ export function cleanAuthor(raw: string | null | undefined): string | null {
     .replace(/(?<=\p{L}):(?=\p{L})/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
+  a = a.replace(/\s*\((?:author|writer|editor|illustrator|translator|narrator)s?\)\s*/gi, ' ');
   a = a.replace(/\s*\([^)]*\d{3,4}[^)]*\)\s*/g, ' ').replace(/,?\s*\d{4}\s*-\s*(\d{4})?\s*$/, '').trim();
   a = a.replace(/[\s,;:]+$/g, '').replace(/\.$/, '').trim();
   // "Tolstoy, Leo" -> "Leo Tolstoy" (one comma, both sides short words)
   const m = a.match(/^([^,]{2,40}),\s*([^,]{1,40})$/);
   if (m && !/\b(jr|sr|ii|iii)\b/i.test(m[2]!) && m[2]!.split(' ').length <= 3) a = `${m[2]} ${m[1]}`.replace(/\s+/g, ' ').trim();
   a = a.replace(HONORIFIC, '').trim();
+  // "Kazuo Ishiguro Ishiguro": a word repeated by a careless import.
+  a = a.replace(/(^|\s)(\p{L}{3,})\s+\2(?=\s|$)/giu, '$1$2');
+  // "KAZUO. ISHIGURO": a name in capitals is written as a name.
+  if (/\p{Lu}/u.test(a) && a === a.toUpperCase() && a !== a.toLowerCase()) a = titleCaseIfShouting(a.replace(/(\p{L}{3,})\./gu, '$1'));
   if (a.length < 2 || a.length > 120) return null;
   if (PLACEHOLDER_AUTHOR.test(a) || /\d{3,}/.test(a) || !/\p{L}/u.test(a)) return null;
   return a;
+}
+
+/** One word as it sounds, so "Vishnupuram" and "Viṣṇupuram", "Sujatha" and "Cujātā" meet. */
+export function wordSound(word: string): string {
+  return word
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .replace(/sh/g, 's')
+    .replace(/(th|dh|bh|kh|gh|ph)/g, (m) => m[0]!)
+    .replace(/c(?!h)/g, 's')
+    .replace(/w/g, 'v')
+    .replace(/z/g, 'l')
+    .replace(/(.)\1+/g, '$1');
+}
+
+/** The words of a title or name as sounds, for a search that ignores the spelling scheme. */
+export function soundWords(text: string): string[] {
+  return text
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map(wordSound)
+    .filter(Boolean);
+}
+
+/** The whole text as one string of sounds, stored next to the title and author for substring search. */
+export function textSound(text: string): string {
+  return soundWords(text).join('');
 }
 
 /**
@@ -82,18 +121,7 @@ export function authorSoundKey(name: string): string {
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
-  const body = tokens
-    .map((token) =>
-      token.length === 1
-        ? token
-        : token
-            .replace(/(th|dh|bh|kh|gh|ph)/g, (m) => m[0]!)
-            .replace(/c(?!h)/g, 's')
-            .replace(/w/g, 'v')
-            .replace(/z/g, 'l')
-            .replace(/(.)\1+/g, '$1'),
-    )
-    .join('');
+  const body = tokens.map((token) => (token.length === 1 ? token : wordSound(token))).join('');
   // With an initial in the name, "A. Mani" must not meet the one-word "Ammani": the word count has to match too.
   return tokens.some((token) => token.length === 1) ? `${tokens.length}:${body}` : body;
 }

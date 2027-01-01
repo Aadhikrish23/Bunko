@@ -237,7 +237,7 @@ export function AddBookDialog({
         ...(addAs !== 'WANT_TO_READ' ? { status: addAs, ...(addAs === 'FINISHED' ? { finishedAt: null } : {}) } : {}),
         ...(shelfId ? { shelfId } : {}),
       });
-      onAdded(work.id, work.title);
+      onAdded(work.id, work.title, work.catalogueAdded);
     } catch (err) {
       setError(errorMessage(err, 'Could not add this book.'));
     }
@@ -368,10 +368,13 @@ export function AddBookDialog({
               </div>
             ) : (
               <>
-                <div ref={listRef} className="max-h-96 overflow-y-auto">
+                <div ref={listRef} className="max-h-96 overflow-y-auto overflow-x-hidden">
                   {search.isFetching && (
-                    <div className="flex justify-center py-6">
+                    <div role="status" className="flex flex-col items-center gap-2 py-6">
                       <Spinner />
+                      <p className="text-center text-xs text-paper-600">
+                        Searching the catalogues and the web. Books in other languages can take up to 15 seconds.
+                      </p>
                     </div>
                   )}
                   {!search.isFetching && search.isError && (
