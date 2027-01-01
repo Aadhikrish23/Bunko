@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { logger } from '../../lib/logger';
 import { aiConfigured, callAi } from './ai-client';
+import { workspaceOf } from '../../platform/scope';
 
 // Keeps a consenting user's embedding index current (T-080). Writes come in
 // bursts (a reading session's worth of highlights), so re-indexing waits
@@ -10,7 +11,7 @@ const DEBOUNCE_MS = 30_000;
 const pending = new Map<string, ReturnType<typeof setTimeout>>();
 
 async function indexNow(userId: string): Promise<void> {
-  const consent = await prisma.aiConsent.findUnique({ where: { userId } });
+  const consent = await prisma.aiConsent.findUnique({ where: { workspaceId_userId: { workspaceId: workspaceOf(userId), userId } } });
   if (!consent?.semanticSearch) return;
   await callAi('POST', '/internal/index', { userId });
 }

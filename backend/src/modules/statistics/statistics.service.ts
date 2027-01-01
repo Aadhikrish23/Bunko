@@ -219,6 +219,7 @@ export async function getStatistics(userId: string, timeZone: string, now: Date 
   ]);
 
   const totalSeconds = sessions.reduce((sum, session) => sum + (session.durationSeconds ?? 0), 0);
+  const timedSessions = sessions.filter((session) => (session.durationSeconds ?? 0) > 0);
   const knownPages = [...pagesBySession.values()].filter((pages): pages is number => pages !== null);
   const dayKeys = new Set(sessions.map((session) => toLocalDateKey(session.startTime, timeZone)));
 
@@ -226,7 +227,8 @@ export async function getStatistics(userId: string, timeZone: string, now: Date 
     booksCompleted,
     totalMinutesRead: Math.round(totalSeconds / 60),
     totalSessions: sessions.length,
-    averageSessionMinutes: sessions.length > 0 ? roundToTenth(totalSeconds / 60 / sessions.length) : null,
+    // A position noted without a time (Hina's "I'm on page 120") is reading, but says nothing about how long.
+    averageSessionMinutes: timedSessions.length > 0 ? roundToTenth(totalSeconds / 60 / timedSessions.length) : null,
     pagesRead: Math.round(knownPages.reduce((sum, pages) => sum + pages, 0)),
     currentStreakDays: computeCurrentStreak(dayKeys, toLocalDateKey(now, timeZone)),
     longestStreakDays: computeLongestStreak(dayKeys),

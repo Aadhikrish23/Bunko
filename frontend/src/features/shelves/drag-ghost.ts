@@ -1,3 +1,4 @@
+import { overlayRoot } from '../../lib/host';
 import type { DragEvent } from 'react';
 
 /**
@@ -22,7 +23,7 @@ export function showDragGhost(event: DragEvent, book: { title: string; image: st
     face.style.padding = '14px 8px';
   }
   ghost.appendChild(face);
-  document.body.appendChild(ghost);
+  overlayRoot().appendChild(ghost);
   event.dataTransfer.setDragImage(ghost, 64, 88);
   // The browser has its picture once this handler returns.
   setTimeout(() => ghost.remove(), 0);

@@ -1,0 +1,28 @@
+/* Hina's shell styles bare elements (label, input, p, …). Inside Bunko's root these go back to what Bunko's own
+   screens expect; Bunko's classes still win over this. Scoped to #bunko-root when built. */
+label {
+  display: inline;
+  margin: 0;
+  font-weight: inherit;
+  font-size: inherit;
+}
+
+input {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}
+
+p {
+  max-width: none;
+}
+
+h1,
+h2 {
+  letter-spacing: normal;
+}
+
+/* Keeps a wide row inside Bunko (a shelf, a tab strip) from widening the shell's column on a phone. */
+:root {
+  contain: inline-size;
+}

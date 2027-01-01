@@ -6,6 +6,7 @@ import { upsertCanonicalPosition, type CanonicalPositionData } from '../continui
 import { markReadingIfWanted } from '../library/library.service';
 import { findUnitByClosestPage, findUnitByStructuralId, type ChapterGraph } from '../reader/chapter-graph';
 import type { EditSessionInput, EndSessionInput, LogSessionInput, ReportProgressInput, StartSessionInput } from './reading-sessions.schema';
+import { workspaceOf } from '../../platform/scope';
 
 export interface SessionDto {
   id: string;
@@ -112,7 +113,7 @@ export async function startSession(userId: string, input: StartSessionInput, now
   }
 
   const journey = await prisma.readingJourney.upsert({
-    where: { userId_workId: { userId, workId: copy.edition.workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: copy.edition.workId } },
     create: { userId, workId: copy.edition.workId },
     update: {},
   });
@@ -362,7 +363,7 @@ export async function logSession(userId: string, input: LogSessionInput, now = n
   const copy = await prisma.copy.findFirst({ where: { id: input.copyId, userId }, include: { edition: true } });
   if (!copy) throw new AppError('NOT_FOUND', 'Copy not found in your library');
   const journey = await prisma.readingJourney.upsert({
-    where: { userId_workId: { userId, workId: copy.edition.workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: copy.edition.workId } },
     create: { userId, workId: copy.edition.workId },
     update: {},
   });

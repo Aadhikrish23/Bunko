@@ -1,3 +1,4 @@
+import { host } from '../../lib/host';
 import {
   Bookmark as BookmarkIcon,
   ChevronLeft,
@@ -1377,35 +1378,39 @@ export function FlowReaderPage() {
             <span className="hidden sm:inline">Note</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowSoundtrack((v) => !v)}
-            aria-label="Reading soundtrack"
-            aria-pressed={showSoundtrack}
-            title="Soundtrack"
-            className={wideOnlyButton}
-          >
-            <Music className="h-4 w-4" />
-            <span className="hidden sm:inline">Music</span>
-          </button>
+          {!host.hosted && (
+            <button
+              type="button"
+              onClick={() => setShowSoundtrack((v) => !v)}
+              aria-label="Reading soundtrack"
+              aria-pressed={showSoundtrack}
+              title="Soundtrack"
+              className={wideOnlyButton}
+            >
+              <Music className="h-4 w-4" />
+              <span className="hidden sm:inline">Music</span>
+            </button>
+          )}
 
           {!manifest.data.offline && (
             <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowTranslatePanel((v) => !v);
-                  setShowBookmarks(false);
-                  setShowChapterList(false);
-                }}
-                aria-label="Translate"
-                aria-expanded={showTranslatePanel}
-                title="Translate"
-                className={wideOnlyButton}
-              >
-                <Languages className="h-4 w-4" />
-                <span className="hidden sm:inline">Translate</span>
-              </button>
+              {!host.hosted && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTranslatePanel((v) => !v);
+                    setShowBookmarks(false);
+                    setShowChapterList(false);
+                  }}
+                  aria-label="Translate"
+                  aria-expanded={showTranslatePanel}
+                  title="Translate"
+                  className={wideOnlyButton}
+                >
+                  <Languages className="h-4 w-4" />
+                  <span className="hidden sm:inline">Translate</span>
+                </button>
+              )}
               {showTranslatePanel && (
                 <TranslatePanel
                   editionId={editionId}
@@ -1498,28 +1503,30 @@ export function FlowReaderPage() {
                 >
                   <NotebookPen className="h-4 w-4" aria-hidden="true" /> Add a note
                 </button>
-                {!manifest.data.offline && (
+                {!manifest.data.offline && !host.hosted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowTranslatePanel(true);
+                        setShowMore(false);
+                      }}
+                      className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
+                    >
+                      <Languages className="h-4 w-4" aria-hidden="true" /> Translate
+                    </button>
+                )}
+                {!host.hosted && (
                   <button
                     type="button"
                     onClick={() => {
-                      setShowTranslatePanel(true);
+                      setShowSoundtrack((v) => !v);
                       setShowMore(false);
                     }}
                     className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
                   >
-                    <Languages className="h-4 w-4" aria-hidden="true" /> Translate
+                    <Music className="h-4 w-4" aria-hidden="true" /> Reading soundtrack
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSoundtrack((v) => !v);
-                    setShowMore(false);
-                  }}
-                  className="focus-visible:focus-ring flex items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper-100"
-                >
-                  <Music className="h-4 w-4" aria-hidden="true" /> Reading soundtrack
-                </button>
                 {journeyId && (
                   <button
                     type="button"
@@ -1689,17 +1696,19 @@ export function FlowReaderPage() {
         />
       )}
 
-      {!(showSettingsDrawer || showSearchDrawer || showAnnotationsDrawer || showSoundtrack) && (
+      {!(showSettingsDrawer || showSearchDrawer || showAnnotationsDrawer || showSoundtrack) && !host.hosted && (
         <AssistantLauncher compact open={assistantOpen} onToggle={() => setAssistantOpen((v) => !v)} />
       )}
       {assistantOpen && <AssistantDrawer onClose={() => setAssistantOpen(false)} />}
 
-      <ReaderSoundtrack
-        workId={manifest.data?.workId}
-        open={showSoundtrack}
-        onOpen={() => setShowSoundtrack(true)}
-        onClose={() => setShowSoundtrack(false)}
-      />
+      {!host.hosted && (
+        <ReaderSoundtrack
+          workId={manifest.data?.workId}
+          open={showSoundtrack}
+          onOpen={() => setShowSoundtrack(true)}
+          onClose={() => setShowSoundtrack(false)}
+        />
+      )}
 
       {showNoteComposer && (
         <NoteComposerModal

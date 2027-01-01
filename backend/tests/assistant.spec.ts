@@ -37,7 +37,7 @@ async function library(request: APIRequestContext, books: { title: string; autho
 }
 
 const statusOf = async (userId: string, workId: string) =>
-  (await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } } }))?.status;
+  (await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: userId, userId, workId } } }))?.status;
 
 test.describe('assistant access (T-096)', () => {
   test('requires authentication', async ({ request }) => {
@@ -73,7 +73,7 @@ test.describe('assistant changes the library (T-098 – T-100)', () => {
     await chat(authedRequest, 'create a shelf called comfort reads');
     await chat(authedRequest, 'finsihed circe, 4 stars and put it on comfort reads');
     expect(await statusOf(testUser.userId, ids.Circe!)).toBe('FINISHED');
-    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Circe! } } });
+    const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Circe! } } });
     expect(review?.rating).toBe(4);
     const shelf = await prisma.shelf.findFirst({
       where: { userId: testUser.userId },
@@ -102,7 +102,7 @@ test.describe('assistant changes the library (T-098 – T-100)', () => {
     const ids = await library(authedRequest, [{ title: 'Circe', authors: ['Madeline Miller'] }]);
     const reply = await chat(authedRequest, 'finally finished circe last night, 4 stars');
     expect(reply.message).toContain('Finished, yesterday');
-    const row = await prisma.userWork.findUniqueOrThrow({ where: { userId_workId: { userId: testUser.userId, workId: ids.Circe! } } });
+    const row = await prisma.userWork.findUniqueOrThrow({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Circe! } } });
     const daysAgo = Math.round((Date.now() - row.finishedAt!.getTime()) / 86_400_000);
     expect(daysAgo).toBe(1);
   });
@@ -119,7 +119,7 @@ test.describe('assistant changes the library (T-098 – T-100)', () => {
     const ids = await library(authedRequest, [{ title: 'Dune', authors: ['Frank Herbert'] }]);
     const rated = await chat(authedRequest, 'rate dune 4, loved the worldbuilding');
     expect(rated.message).toContain('rated Dune 4 stars');
-    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Dune! } } });
+    const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Dune! } } });
     expect(review).toMatchObject({ rating: 4, body: 'loved the worldbuilding' });
 
     await chat(authedRequest, 'delete my review of dune');
@@ -136,7 +136,7 @@ test.describe('assistant changes the library (T-098 – T-100)', () => {
   test('saves review text without a rating', async ({ authedRequest, testUser }) => {
     const ids = await library(authedRequest, [{ title: 'Circe' }]);
     await chat(authedRequest, 'review circe: the island chapters were gorgeous');
-    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Circe! } } });
+    const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Circe! } } });
     expect(review).toMatchObject({ rating: null, body: 'the island chapters were gorgeous' });
   });
 

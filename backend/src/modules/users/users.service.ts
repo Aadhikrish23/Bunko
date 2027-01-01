@@ -1,4 +1,5 @@
 import { prisma } from '../../config/prisma';
+import { scope } from '../../platform/scope';
 import type { UpdateProfileInput } from './users.schema';
 
 export interface ProfileDto {
@@ -9,7 +10,9 @@ export interface ProfileDto {
 }
 
 function toDto(user: { id: string; email: string; displayName: string; createdAt: Date }): ProfileDto {
-  return { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt };
+  // Inside a host, a profile whose name was never edited follows the host's name for the person.
+  const displayName = user.displayName || scope.getStore()?.displayName || 'Reader';
+  return { id: user.id, email: user.email, displayName, createdAt: user.createdAt };
 }
 
 // Both operations are scoped to `userId` (== req.user.id, never a

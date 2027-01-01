@@ -44,8 +44,8 @@ test.describe('AI consent (T-078)', () => {
     const workId = (await work.json()).data.id;
     const vector = `[${Array.from({ length: 384 }, () => '0').join(',')}]`;
     await prisma.$executeRaw`
-      INSERT INTO "AiEmbedding" (id, "userId", "sourceType", "sourceId", "workId", content, "contentHash", embedding)
-      VALUES (${randomUUID()}, ${testUser.userId}, 'NOTE'::"AiSourceType", ${randomUUID()}, ${workId}, 'x', 'h', ${vector}::vector)`;
+      INSERT INTO "AiEmbedding" (id, workspace_id, "userId", "sourceType", "sourceId", "workId", content, "contentHash", embedding)
+      VALUES (${randomUUID()}, ${testUser.userId}::uuid, ${testUser.userId}, 'NOTE'::"AiSourceType", ${randomUUID()}, ${workId}, 'x', 'h', ${vector}::vector)`;
 
     await authedRequest.put('/api/v1/ai/consent', { data: { semanticSearch: false, generative: false, translation: false } });
     expect(await prisma.aiEmbedding.count({ where: { userId: testUser.userId } })).toBe(0);
@@ -102,7 +102,7 @@ async function digitalEditionWithChapters(
     data: { chapterGraph: { version: CURRENT_CHAPTER_GRAPH_VERSION, format: 'EPUB', hasTextLayer: true, units } },
   });
   const file = await prisma.digitalFile.create({
-    data: { storageKey: `test/${randomUUID()}.epub`, originalName: 'book.epub', mimeType: 'application/epub+zip', sizeBytes: 1, checksum: randomUUID() },
+    data: { workspaceId: userId, storageKey: `test/${randomUUID()}.epub`, originalName: 'book.epub', mimeType: 'application/epub+zip', sizeBytes: 1, checksum: randomUUID() },
   });
   await prisma.copy.create({ data: { userId, editionId, digitalFileId: file.id } });
   return editionId;

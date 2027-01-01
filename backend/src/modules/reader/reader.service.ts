@@ -1,16 +1,14 @@
-import { GetObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { prisma } from '../../config/prisma';
-import { s3Client, S3_BUCKET } from '../../config/s3';
 import { AppError } from '../../lib/app-error';
 import { logger } from '../../lib/logger';
+import { platform } from '../../platform';
 import { runMappingAlgorithm } from '../continuity/mapping-algorithm';
 import * as sessionsService from '../reading-sessions/reading-sessions.service';
 import { CURRENT_CHAPTER_GRAPH_VERSION, type ChapterGraph } from './chapter-graph';
 import { indexEpub } from './epub-indexer';
-import { enqueueOcrBackfill } from './ocr-backfill.worker';
 import { needsOcr } from './ocr-state';
 import { indexPdf } from './pdf-indexer';
+import { workspaceOf } from '../../platform/scope';
 
 const FILE_URL_EXPIRY_SECONDS = 3600;
 
@@ -49,11 +47,10 @@ export async function ensureIndexed(
     return existingGraph;
   }
 
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: digitalFile.storageKey }));
-  if (!object.Body) {
+  const buffer = await platform().files.get(digitalFile.storageKey);
+  if (!buffer) {
     throw new AppError('UNSUPPORTED_FILE', 'Digital file is empty');
   }
-  const buffer = Buffer.from(await object.Body.transformToByteArray());
 
   const chapterGraph = edition.format === 'EPUB' ? indexEpub(buffer) : await indexPdf(buffer);
   await prisma.edition.update({ where: { id: edition.id }, data: { chapterGraph: chapterGraph as object } });
@@ -64,7 +61,7 @@ export async function ensureIndexed(
   // since it can take minutes for a real book. The next read of this
   // edition picks up the enriched graph once the job completes.
   if (edition.format === 'PDF' && !chapterGraph.hasTextLayer) {
-    enqueueOcrBackfill(edition.id).catch((err) => {
+    platform().jobs.ocrBackfill(edition.id).catch((err) => {
       logger.warn({ err, editionId: edition.id }, 'Failed to enqueue OCR backfill');
     });
   }
@@ -101,7 +98,7 @@ async function resolveStartPosition(
   }
 
   const journey = await prisma.readingJourney.findUnique({
-    where: { userId_workId: { userId, workId: edition.workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: edition.workId } },
     include: { canonicalPosition: true },
   });
   const source = journey?.canonicalPosition;
@@ -140,11 +137,7 @@ export async function getReaderManifest(userId: string, editionId: string): Prom
     chapterGraph,
   });
 
-  const fileUrl = await getSignedUrl(
-    s3Client,
-    new GetObjectCommand({ Bucket: S3_BUCKET, Key: copy.digitalFile.storageKey }),
-    { expiresIn: FILE_URL_EXPIRY_SECONDS },
-  );
+  const fileUrl = await platform().files.downloadUrl(copy.digitalFile.storageKey, copy.digitalFile.mimeType, FILE_URL_EXPIRY_SECONDS);
 
   const session = await sessionsService.startSession(userId, { copyId: copy.id, startPosition });
 
@@ -187,11 +180,7 @@ export async function getDownloadManifest(userId: string, editionId: string): Pr
   // alongside the file.
   await ensureIndexed(copy.edition, copy.digitalFile);
 
-  const fileUrl = await getSignedUrl(
-    s3Client,
-    new GetObjectCommand({ Bucket: S3_BUCKET, Key: copy.digitalFile.storageKey }),
-    { expiresIn: FILE_URL_EXPIRY_SECONDS },
-  );
+  const fileUrl = await platform().files.downloadUrl(copy.digitalFile.storageKey, copy.digitalFile.mimeType, FILE_URL_EXPIRY_SECONDS);
   return {
     fileUrl,
     format: copy.edition.format as 'EPUB' | 'PDF',
@@ -225,7 +214,7 @@ export async function getChapters(userId: string, editionId: string): Promise<Ch
   // background; opening it is what starts that, not only the first import.
   let ocr = chapterGraph.ocr && { status: chapterGraph.ocr.status, pagesDone: chapterGraph.ocr.pagesDone, totalPages: chapterGraph.ocr.totalPages };
   if (needsOcr(chapterGraph)) {
-    enqueueOcrBackfill(copy.edition.id).catch((err) => {
+    platform().jobs.ocrBackfill(copy.edition.id).catch((err) => {
       logger.warn({ err, editionId: copy.edition.id }, 'Failed to enqueue OCR backfill');
     });
     ocr = { status: 'running', pagesDone: 0, totalPages: chapterGraph.units.length };

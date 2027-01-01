@@ -1,3 +1,4 @@
+import { workspaceOf } from '../../platform/scope';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../lib/app-error';
 import type { ChapterGraph } from '../reader/chapter-graph';
@@ -68,14 +69,14 @@ export interface BookAnswer {
 }
 
 export async function answerFromChaptersRead(userId: string, workId: string, question: string): Promise<BookAnswer> {
-  const consent = await prisma.aiConsent.findUnique({ where: { userId } });
+  const consent = await prisma.aiConsent.findUnique({ where: { workspaceId_userId: { workspaceId: workspaceOf(userId), userId } } });
   if (!consent?.translation) {
     throw new AppError(
       'FORBIDDEN',
       'To answer that I have to send the chapters you’ve read to the AI service, which needs the book-text setting turned on first. You can switch it on in Settings, under “Translation and chapter summaries”.',
     );
   }
-  const own = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } }, include: { work: { select: { title: true } } } });
+  const own = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } }, include: { work: { select: { title: true } } } });
   if (!own) throw new AppError('NOT_FOUND', 'That book isn’t in your library.');
 
   const copy = await prisma.copy.findFirst({
@@ -93,7 +94,7 @@ export async function answerFromChaptersRead(userId: string, workId: string, que
   if (finished) {
     read = graph.units;
   } else {
-    const journey = await prisma.readingJourney.findUnique({ where: { userId_workId: { userId, workId } }, include: { canonicalPosition: true } });
+    const journey = await prisma.readingJourney.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } }, include: { canonicalPosition: true } });
     const at = journey?.canonicalPosition?.structuralId;
     const index = at ? graph.units.findIndex((u) => u.structuralId === at) : -1;
     if (index < 0) {

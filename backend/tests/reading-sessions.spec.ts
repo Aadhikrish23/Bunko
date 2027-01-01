@@ -270,7 +270,7 @@ test.describe('reading time and session hand-offs (R2-04 – R2-06, R2-22)', () 
     const live = await createCopy(authedRequest);
     await authedRequest.post('/api/v1/reading-sessions', { data: { copyId: live } });
     const status = async (copyId: string) =>
-      (await prisma.userWork.findUniqueOrThrow({ where: { userId_workId: { userId: testUser.userId, workId: await workOf(copyId) } } })).status;
+      (await prisma.userWork.findUniqueOrThrow({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: await workOf(copyId) } } })).status;
     expect(await status(live)).toBe('READING');
 
     const reread = await createCopy(authedRequest, 'PHYSICAL');
@@ -379,7 +379,7 @@ test.describe('cancelling and editing sessions (T-113)', () => {
     const work = await prisma.copy.findUniqueOrThrow({ where: { id: copyId }, include: { edition: true } });
     const session = await prisma.readingSession.findUniqueOrThrow({ where: { id: older.id } });
     const journey = await prisma.readingJourney.findUniqueOrThrow({
-      where: { userId_workId: { userId: session.userId, workId: work.edition.workId } },
+      where: { workspaceId_userId_workId: { workspaceId: session.userId, userId: session.userId, workId: work.edition.workId } },
       include: { canonicalPosition: true },
     });
     expect(journey.canonicalPosition?.chapterLabel).toBe('p. 90');
