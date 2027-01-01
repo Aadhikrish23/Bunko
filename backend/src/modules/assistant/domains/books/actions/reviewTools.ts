@@ -5,6 +5,7 @@ import { prisma } from '../../../../../config/prisma';
 import { deleteReview, upsertReview } from '../../../../reviews/reviews.service';
 import { createNote } from '../../../../notes/notes.service';
 import { ownBook, type BookResult } from './libraryTools';
+import { workspaceOf } from '../../../../../platform/scope';
 
 /** Bunko ratings are whole stars, 1-5 (SRS §14). "9/10" or "8 out of 10" becomes stars. */
 export function toStars(raw: unknown, scale?: number): number | undefined {
@@ -43,7 +44,7 @@ export class CreateReviewTool extends BaseTool<{ bookId: string; rating?: number
     const favourite = input.favourite === true ? true : undefined;
     if (stars === undefined && !text && favourite === undefined) return this.failure(`What would you like to rate ${title}, from 1 to 5 stars?`);
 
-    const before = await prisma.review.findUnique({ where: { userId_workId: { userId: context.userId, workId: own.workId } } });
+    const before = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(context.userId), userId: context.userId, workId: own.workId } } });
     // Only the parts the reader gave change; an existing rating or review text is kept.
     await upsertReview(context.userId, own.workId, {
       rating: stars ?? before?.rating ?? null,
@@ -72,7 +73,7 @@ export class DeleteReviewTool extends BaseTool<{ bookId: string }, BookResult> {
   async execute(input: { bookId: string }, context: AIToolContext): Promise<AIToolResult<BookResult>> {
     const own = await ownBook(context.userId, input.bookId);
     if (!own) return this.failure("That book isn't in your library.");
-    const existing = await prisma.review.findUnique({ where: { userId_workId: { userId: context.userId, workId: own.workId } } });
+    const existing = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(context.userId), userId: context.userId, workId: own.workId } } });
     if (!existing) {
       return this.success({ title: own.work.title, workId: own.workId }, `You haven't rated or reviewed ${own.work.title}, so there was nothing to delete.`, {
         nothingToDelete: true,

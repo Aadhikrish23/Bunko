@@ -10,8 +10,6 @@ import { logger } from '../../lib/logger';
 // blocks adding a book), so a generous timeout is fine; a failure here
 // just means the reader keeps the existing placeholder spine
 // (spine-style.ts) -- not an error shown to anyone.
-const IMAGE_GEN_BASE_URL = env.NVIDIA_IMAGE_BASE_URL;
-const IMAGE_GEN_MODEL = env.NVIDIA_IMAGE_MODEL;
 const TIMEOUT_MS = 90_000;
 
 export interface SpineArtResult {
@@ -42,7 +40,7 @@ export async function generateSpineArt(title: string, authors: string[], languag
 
   try {
     const response = await axios.post<{ artifacts?: { base64?: string; finishReason?: string }[] }>(
-      `${IMAGE_GEN_BASE_URL}/${IMAGE_GEN_MODEL}`,
+      `${env.NVIDIA_IMAGE_BASE_URL}/${env.NVIDIA_IMAGE_MODEL}`,
       {
         prompt: buildPrompt(title, authors, language),
         mode: 'base',

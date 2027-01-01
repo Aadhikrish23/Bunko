@@ -1,3 +1,5 @@
+import { overlayRoot } from '../../lib/host';
+
 // Page layout for the flow reader, measured rather than estimated: each chapter's paragraphs
 // are laid out in an offscreen copy of the page's text box and cut where they stop fitting,
 // so a page is as full as it can be and nothing is ever clipped. Every piece of text on a
@@ -118,7 +120,7 @@ export function createMeasurer(box: PageBoxStyle) {
     fontSize: box.fontSize,
     lineHeight: String(box.lineHeight),
   });
-  document.body.appendChild(el);
+  overlayRoot().appendChild(el);
   const limit = box.height;
   const fits = () => el.scrollHeight <= limit;
 

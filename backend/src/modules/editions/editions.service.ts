@@ -1,9 +1,9 @@
-import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { prisma } from '../../config/prisma';
-import { S3_BUCKET, s3Client } from '../../config/s3';
+import { platform } from '../../platform';
 import { logger } from '../../lib/logger';
 import { AppError } from '../../lib/app-error';
 import type { CreateCopyInput, CreateEditionInput } from './editions.schema';
+import { workspaceOf } from '../../platform/scope';
 
 export interface EditionDto {
   id: string;
@@ -22,7 +22,7 @@ export interface CopyDto {
 // clause, CODING_STANDARDS.md §6, not as a separate after-the-fact check).
 export async function createEdition(userId: string, input: CreateEditionInput): Promise<EditionDto> {
   const userWork = await prisma.userWork.findUnique({
-    where: { userId_workId: { userId, workId: input.workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: input.workId } },
   });
   if (!userWork) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
@@ -30,6 +30,7 @@ export async function createEdition(userId: string, input: CreateEditionInput): 
 
   const edition = await prisma.edition.create({
     data: {
+      workspaceId: workspaceOf(userId),
       workId: input.workId,
       format: input.format,
       publisher: input.publisher ?? null,
@@ -103,8 +104,8 @@ export async function deleteEdition(userId: string, editionId: string): Promise<
     }
   });
   for (const file of files) {
-    await s3Client
-      .send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: file.storageKey }))
+    await platform()
+      .files.delete(file.storageKey)
       .catch((err) => logger.warn({ err }, 'A removed edition left its file in storage'));
   }
 }

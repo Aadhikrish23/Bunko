@@ -1,3 +1,4 @@
+import './standalone/bootstrap';
 import { env } from './config/env';
 import { createApp } from './app';
 import { logger } from './lib/logger';

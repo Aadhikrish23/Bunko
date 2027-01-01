@@ -1,5 +1,6 @@
 import type { ChapterTranslation } from '@prisma/client';
 import { env } from '../../config/env';
+import { workspaceOf } from '../../platform/scope';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../lib/app-error';
 import { redisConnection } from '../../lib/queue';
@@ -181,9 +182,9 @@ export async function requestTranslation(
   }
 
   const sourceHash = hashChapterText(text);
-  const key = { userId, editionId, structuralId, targetLanguage };
+  const key = { workspaceId: workspaceOf(userId), userId, editionId, structuralId, targetLanguage };
   const existing = await prisma.chapterTranslation.findUnique({
-    where: { userId_editionId_structuralId_targetLanguage: key },
+    where: { workspaceId_userId_editionId_structuralId_targetLanguage: key },
   });
   // Already done (or underway) for this exact text: no new charge, no new job.
   if (existing && existing.sourceHash === sourceHash && existing.status !== 'FAILED') {
@@ -209,7 +210,7 @@ export async function requestTranslation(
     model: null,
   };
   const row = await prisma.chapterTranslation.upsert({
-    where: { userId_editionId_structuralId_targetLanguage: key },
+    where: { workspaceId_userId_editionId_structuralId_targetLanguage: key },
     create: { ...key, ...fresh },
     update: fresh,
   });

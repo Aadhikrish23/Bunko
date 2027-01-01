@@ -1,3 +1,5 @@
+// Loaded by every test process: specs that call services or the database directly need the standalone wiring.
+import '../src/standalone/bootstrap';
 import { defineConfig } from '@playwright/test';
 
 // Point the suite at an API on another port with API_BASE_URL (e.g. when 3000

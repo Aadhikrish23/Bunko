@@ -1,6 +1,8 @@
 // Dark by default, light or "follow the device" if the reader chooses. index.html applies the saved
 // choice before the first paint with the same rules.
 
+import { themeRoot } from './host';
+
 export type ThemeChoice = 'dark' | 'light' | 'system';
 
 export const THEME_KEY = 'bunko:theme';
@@ -22,8 +24,8 @@ export function readTheme(): ThemeChoice {
   }
 }
 
-function paint(choice: ThemeChoice) {
-  document.documentElement.dataset.theme = resolveTheme(choice, window.matchMedia('(prefers-color-scheme: dark)').matches);
+export function paint(choice: ThemeChoice) {
+  themeRoot().dataset.theme = resolveTheme(choice, window.matchMedia('(prefers-color-scheme: dark)').matches);
 }
 
 const listeners = new Set<() => void>();

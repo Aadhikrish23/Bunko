@@ -1,9 +1,10 @@
+import { host } from '../host';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { AiExcerpt, AiStatus, AiSummary, ChapterTranslation } from './types';
 
 export function useAiStatus() {
-  return useQuery({ queryKey: ['ai-status'], queryFn: () => api.get<AiStatus>('/ai/status') });
+  return useQuery({ queryKey: ['ai-status'], queryFn: () => api.get<AiStatus>('/ai/status'), enabled: !host.hosted });
 }
 
 export function useSetAiConsent() {
@@ -39,7 +40,7 @@ export function useTranslations(editionId: string | undefined, targetLanguage: s
     queryKey: ['translations', editionId, targetLanguage],
     queryFn: () =>
       api.get<ChapterTranslation[]>(`/ai/editions/${editionId}/translations`, { targetLanguage: targetLanguage! }),
-    enabled: Boolean(editionId && targetLanguage),
+    enabled: Boolean(!host.hosted && editionId && targetLanguage),
     refetchInterval: (query) =>
       query.state.data?.some((translation) => translation.status === 'PENDING') ? TRANSLATION_POLL_MS : false,
     retry: false,

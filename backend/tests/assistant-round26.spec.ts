@@ -28,7 +28,7 @@ async function needCatalogue(request: APIRequestContext, title: string) {
   test.skip(found === 0, 'the book catalogues are not reachable from here');
 }
 
-const ratingOf = async (userId: string, workId: string) => (await prisma.review.findUnique({ where: { userId_workId: { userId, workId } } }))?.rating;
+const ratingOf = async (userId: string, workId: string) => (await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: userId, userId, workId } } }))?.rating;
 
 test.describe('round 26: natural messages', () => {
   test.beforeEach(async ({ authedRequest }) => {
@@ -52,7 +52,7 @@ test.describe('round 26: natural messages', () => {
   test('"start reading" sets Reading', async ({ authedRequest, testUser }) => {
     const ids = await library(authedRequest, ['Emma']);
     await chat(authedRequest, 'start reading emma');
-    expect((await prisma.userWork.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Emma! } } }))?.status).toBe('READING');
+    expect((await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Emma! } } }))?.status).toBe('READING');
   });
 
   test('what the assistant cannot do says where to do it', async ({ authedRequest }) => {
@@ -71,10 +71,10 @@ test.describe('round 27: lists, labels and questions', () => {
   test('a review typed with its rating keeps just the words', async ({ authedRequest, testUser }) => {
     const ids = await library(authedRequest, ['Emma']);
     await chat(authedRequest, 'review emma 4 stars: witty and sharper than i remembered');
-    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Emma! } } });
+    const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Emma! } } });
     expect(review).toMatchObject({ rating: 4, body: 'witty and sharper than i remembered' });
     await chat(authedRequest, 'gave emma 5 stars, review: even better the second time');
-    const again = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Emma! } } });
+    const again = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Emma! } } });
     expect(again?.body === 'even better the second time' || again?.body === 'witty and sharper than i remembered').toBe(true);
   });
 
@@ -120,7 +120,7 @@ test.describe('round 28: questions, ratings over 5, review with stars', () => {
   test('a review that ends with its stars keeps the words and the rating', async ({ authedRequest, testUser }) => {
     const ids = await library(authedRequest, ['Piranesi']);
     await chat(authedRequest, "review for piranesi: the house felt like a character and i cried at the ending, 5 stars. DNF'd? no never");
-    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Piranesi! } } });
+    const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Piranesi! } } });
     expect(review).toMatchObject({ rating: 5, body: 'the house felt like a character and i cried at the ending' });
   });
 });
@@ -135,7 +135,7 @@ test.describe('round 28: an offer waits out an unrelated question', () => {
     expect(offer).toContain('Finished');
     await chat(authedRequest, 'what am i reading right now?');
     await chat(authedRequest, 'yes please');
-    const row = await prisma.userWork.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Dune! } } });
+    const row = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Dune! } } });
     expect(row?.status).toBe('FINISHED');
   });
 });
@@ -207,7 +207,7 @@ test.describe('round 31: an open rating question, where to buy', () => {
     await chat(authedRequest, 'who wrote piranesi?');
     const reply = (await chat(authedRequest, '5')).message;
     expect(reply).toContain('rated Dune 5 stars');
-    const review = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids.Dune! } } });
+    const review = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids.Dune! } } });
     expect(review?.rating).toBe(5);
   });
 
@@ -237,7 +237,7 @@ test.describe('round 32: no made-up rating, add-as-status, empty list', () => {
     expect(await prisma.review.count({ where: { userId: testUser.userId } })).toBe(0);
     const done = (await chat(authedRequest, '4')).message;
     expect(done).toContain('rated The Stand 4 stars');
-    const row = await prisma.review.findUnique({ where: { userId_workId: { userId: testUser.userId, workId: ids['The Stand']! } } });
+    const row = await prisma.review.findUnique({ where: { workspaceId_userId_workId: { workspaceId: testUser.userId, userId: testUser.userId, workId: ids['The Stand']! } } });
     expect(row?.rating).toBe(4);
   });
 

@@ -1,12 +1,15 @@
 import { getDeviceId } from '../device';
+import { host } from '../host';
 import { getAccessToken, setAccessToken } from './token-store';
 
-const API_BASE_URL =
+const STANDALONE_API_URL =
   import.meta.env.VITE_API_BASE_URL ??
   (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
     ? `${window.location.protocol}//${window.location.hostname}:3000/api/v1`
     : 'http://localhost:3000/api/v1');
 
+
+const apiBaseUrl = () => host.apiBaseUrl ?? STANDALONE_API_URL;
 
 export interface ApiErrorDetail {
   field: string;
@@ -61,7 +64,7 @@ interface RequestOptions {
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
-  const url = new URL(`${API_BASE_URL}${path}`);
+  const url = new URL(`${apiBaseUrl()}${path}`);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(key, String(value));
@@ -75,8 +78,10 @@ export type RefreshResult = 'refreshed' | 'rejected' | 'offline';
 let refreshInFlight: Promise<RefreshResult> | null = null;
 
 async function refreshOnce(): Promise<RefreshResult> {
+  // Inside Hina the host keeps the sign-in fresh; Bunko holds no token of its own.
+  if (host.hosted) return 'refreshed';
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
+    const response = await fetch(`${apiBaseUrl()}/auth/refresh`, { method: 'POST', credentials: 'include' });
     if (!response.ok) return 'rejected';
     const json = (await response.json()) as Envelope<{ accessToken: string }>;
     setAccessToken(json.data.accessToken);
@@ -110,7 +115,7 @@ async function request<T>(path: string, options: RequestOptions, retryOn401 = tr
   const token = getAccessToken();
   let response: Response;
   try {
-    response = await fetch(buildUrl(path, options.query), {
+    response = await host.fetch(buildUrl(path, options.query), {
       method: options.method ?? 'GET',
       credentials: 'include',
       headers: {
@@ -139,6 +144,11 @@ async function request<T>(path: string, options: RequestOptions, retryOn401 = tr
   const json = await response.json().catch(() => null);
 
   if (!response.ok) {
+    // Hina answers errors as problem+json; the standalone server in its own envelope.
+    const problem = json as { code?: string; detail?: string; errors?: ApiErrorDetail[] } | null;
+    if (problem?.code && problem.detail) {
+      throw new ApiError(problem.code.toUpperCase(), problem.detail, response.status, problem.errors);
+    }
     const errBody = json as ErrorEnvelope | null;
     throw new ApiError(
       errBody?.error?.code ?? 'INTERNAL_ERROR',

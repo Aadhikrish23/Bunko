@@ -1,6 +1,6 @@
 import { env } from '../../config/env';
 import { logger } from '../../lib/logger';
-import { redisConnection } from '../../lib/queue';
+import { platform } from '../../platform';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { AppError } from '../../lib/app-error';
 import { cleanIsbn, isbnForms, tamilSpellings, toOpenLibraryLanguage } from './search-helpers';
@@ -1189,6 +1189,7 @@ export async function discoverRelatedBooks(
   title: string,
   author?: string,
 ): Promise<RelatedDiscoveryResult | null> {
+  if (!platform().catalogue) return null;
   const cleanTitle = title.replace(/[^\p{L}\p{N}\s'-]/gu, '').trim();
   if (!cleanTitle) return null;
   const lang = detectScriptLanguage(cleanTitle);
@@ -1775,10 +1776,11 @@ export async function searchBookMetadata(query: string, targetLang?: string): Pr
 }
 
 async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Promise<MetadataCandidate[]> {
+  if (!platform().catalogue) return [];
   // One or two typed letters name no book ("za" matched Polish titles): ask for more, except in a script where a word is short.
   if (!cleanIsbn(trimmed) && trimmed.replace(/[^\p{L}\p{N}]/gu, '').length < 3 && /^[\u0000-\u024F\s\p{P}\p{S}\p{N}]*$/u.test(trimmed)) return [];
   const cacheKey = `metadata:search:v20:${targetLang ?? 'any'}:${trimmed.toLowerCase()}`;
-  const cached = await redisConnection.get(cacheKey).catch(() => null);
+  const cached = await platform().cache.get(cacheKey).catch(() => null);
   if (cached) {
     try {
       return JSON.parse(cached) as MetadataCandidate[];
@@ -1814,7 +1816,7 @@ async function searchBookMetadataOnce(trimmed: string, targetLang?: string): Pro
       void saveToCatalogue(results);
       // Tidied and joined with what our catalogue holds, so the reader sees one clean entry per book.
       const shown = cleanIsbn(trimmed) ? results : tidyCandidates(results, held);
-      await redisConnection.set(cacheKey, JSON.stringify(shown), 'EX', cleanIsbn(trimmed) ? 24 * 3600 : fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
+      await platform().cache.set(cacheKey, JSON.stringify(shown), cleanIsbn(trimmed) ? 24 * 3600 : fromMainCatalogue ? SEARCH_CACHE_SECONDS : 90).catch(() => undefined);
       return shown;
     }
     return results;
@@ -2464,6 +2466,7 @@ export async function fetchWorkDescription(
   sourceOrExternalId: string,
   maybeExternalId?: string,
 ): Promise<string | null> {
+  if (!platform().catalogue) return null;
   const source = maybeExternalId ? sourceOrExternalId : 'open-library';
   const externalId = maybeExternalId ?? sourceOrExternalId;
 

@@ -1,8 +1,7 @@
-import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { createWorker } from 'tesseract.js';
-import { s3Client, S3_BUCKET } from '../../config/s3';
 import { prisma } from '../../config/prisma';
 import { logger } from '../../lib/logger';
+import { platform } from '../../platform';
 import type { ChapterGraph, ChapterUnit } from './chapter-graph';
 import { resolveOcrLanguage } from './ocr-language';
 import { OCR_VERSION } from './ocr-state';
@@ -42,9 +41,8 @@ export async function runOcrBackfill(editionId: string): Promise<void> {
   const digitalFile = edition.copies[0]?.digitalFile;
   if (!digitalFile) return;
 
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: digitalFile.storageKey }));
-  if (!object.Body) return;
-  const buffer = Buffer.from(await object.Body.transformToByteArray());
+  const buffer = await platform().files.get(digitalFile.storageKey);
+  if (!buffer) return;
 
   // Edition.language is the more specific signal (the same Work can have
   // editions in different languages); Work.language/originalLanguage are
@@ -52,7 +50,7 @@ export async function runOcrBackfill(editionId: string): Promise<void> {
   // are free-text display names ("Tamil"), not ISO codes — resolveOcrLanguage
   // does that translation for Tesseract's benefit.
   const ocrLanguage = resolveOcrLanguage(edition.language, edition.work?.language, edition.work?.originalLanguage);
-  const ocrWorker = await createWorker(ocrLanguage);
+  const ocrWorker = await createWorker(ocrLanguage, undefined, platform().ocrOptions);
 
   // What the reader sees while this runs: the pages read so far have their text, the rest are
   // still the empty units of the fast index, and the state says how far along it is.

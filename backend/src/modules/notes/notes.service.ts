@@ -4,6 +4,7 @@ import { prisma } from '../../config/prisma';
 import { AppError } from '../../lib/app-error';
 import type { CreateNoteInput, UpdateNoteInput } from './notes.schema';
 import { scheduleAiIndex } from '../ai/ai-index';
+import { workspaceOf } from '../../platform/scope';
 
 export interface NoteDto {
   id: string;
@@ -34,7 +35,7 @@ export function toNoteDto(note: Note): NoteDto {
 // Same "does this user have this work in their library" check
 // library.service.ts already uses (getUserWorkOrThrow).
 async function requireOwnWork(userId: string, workId: string): Promise<void> {
-  const membership = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId } } });
+  const membership = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } } });
   if (!membership) {
     throw new AppError('NOT_FOUND', 'Work not found in your library');
   }

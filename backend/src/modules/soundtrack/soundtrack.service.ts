@@ -9,6 +9,7 @@ import {
   type ProviderCapabilities,
 } from './providers';
 import type { CreateSoundtrackInput, UpdateSoundtrackInput, UpsertMappingInput } from './soundtrack.schema';
+import { workspaceOf } from '../../platform/scope';
 
 export interface MappingDto {
   id: string;
@@ -147,7 +148,7 @@ export async function deleteSoundtrack(userId: string, id: string): Promise<void
 
 async function requireTargetOwnership(userId: string, targetType: SoundtrackTargetType, key: string): Promise<void> {
   if (targetType === 'WORK') {
-    const membership = await prisma.userWork.findUnique({ where: { userId_workId: { userId, workId: key } } });
+    const membership = await prisma.userWork.findUnique({ where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId: key } } });
     if (!membership) throw new AppError('NOT_FOUND', 'Work not found in your library');
   } else if (targetType === 'SHELF') {
     const shelf = await prisma.shelf.findFirst({ where: { id: key, userId } });
@@ -164,7 +165,7 @@ export async function upsertMapping(userId: string, input: UpsertMappingInput): 
   await requireTargetOwnership(userId, input.targetType, targetKey);
 
   const mapping = await prisma.soundtrackMapping.upsert({
-    where: { userId_targetType_targetKey: { userId, targetType: input.targetType, targetKey } },
+    where: { workspaceId_userId_targetType_targetKey: { workspaceId: workspaceOf(userId), userId, targetType: input.targetType, targetKey } },
     create: { userId, soundtrackId: input.soundtrackId, targetType: input.targetType, targetKey },
     update: { soundtrackId: input.soundtrackId },
   });
@@ -183,7 +184,7 @@ export async function deleteMapping(userId: string, id: string): Promise<void> {
 // situations aren't properties of a book, so they're manual picks only.
 export async function resolveForWork(userId: string, workId: string): Promise<SoundtrackResolution> {
   const membership = await prisma.userWork.findUnique({
-    where: { userId_workId: { userId, workId } },
+    where: { workspaceId_userId_workId: { workspaceId: workspaceOf(userId), userId, workId } },
     include: {
       work: { select: { genres: true } },
       shelves: { include: { shelf: { select: { id: true, name: true } } } },
