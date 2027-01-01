@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { prisma } from '../../src/config/prisma';
-import { accentCount, authorSoundKey, catalogueKey, cleanAuthor, cleanTitle, qualityScore, saneYear } from '../../src/modules/metadata/catalogue-clean';
+import { accentCount, authorSoundKey, catalogueKey, cleanAuthor, cleanTitle, qualityScore, saneYear, textSound } from '../../src/modules/metadata/catalogue-clean';
 
 const DIR = process.argv[2] ?? 'D:/bunko-data/openlibrary/harvest';
 const LOG = process.argv[3] ?? `D:/bunko-data/reports/cleanup-log-${new Date().toISOString().slice(0, 10)}.md`;
@@ -67,6 +67,8 @@ function rowOf(d: Doc) {
   const genres = (d.subject ?? []).map((s) => s.trim()).filter((s) => s.length >= 2 && s.length <= 40).slice(0, 8);
   const row = {
     titleKey: catalogueKey(title),
+    titleSound: textSound(title),
+    authorSound: null as string | null,
     authorKey: authors[0] ? catalogueKey(authors[0]) : 'unknown',
     workKey: wikidata ? null : sourceId,
     title, authors,
@@ -124,6 +126,7 @@ async function main() {
     if (r.authors.length > 0) {
       r.authors = [...new Set(r.authors.map((a) => display.get(a) ?? a))];
       r.authorKey = catalogueKey(r.authors[0]!);
+      r.authorSound = textSound(r.authors[0]!);
     }
   }
 

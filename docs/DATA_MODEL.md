@@ -692,7 +692,8 @@ catalogue holds it), `createdAt`, `lastCheckedAt`.
 - Only web results, Open Library, Inventaire and Wikipedia/Wikidata are
   stored. Google Books and Hardcover results are shown but never stored
   (their terms do not allow copying their catalogue).
-- An entry not checked for 180 days is searched for again.
+- A web or reader entry not checked for 180 days is searched for again; the bulk-imported open catalogue does not expire.
+- `titleSound` and `authorSound` (T-178) hold the title and first author as sounds (no vowels doubled, "th", "sh", "c" folded), so a search in one spelling scheme finds a book written in another.
 - A confirmed entry is never replaced by an unconfirmed one.
 - Not tied to `Work`: it is a lookup cache, not the reader's library.
 

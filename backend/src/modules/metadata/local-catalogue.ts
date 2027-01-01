@@ -2,7 +2,7 @@ import { prisma } from '../../config/prisma';
 import { logger } from '../../lib/logger';
 import { cleanIsbn } from './search-helpers';
 import { queryCoverage, type MetadataCandidate } from './metadata.service';
-import { catalogueKey, cleanAuthor, cleanTitle, qualityScore, saneYear } from './catalogue-clean';
+import { authorSoundKey, catalogueKey, cleanAuthor, cleanTitle, qualityScore, saneYear, soundWords, textSound, wordSound } from './catalogue-clean';
 
 export { catalogueKey };
 
@@ -56,7 +56,9 @@ async function saveOne(c: Savable): Promise<boolean> {
   try {
     const existing = await prisma.catalogueBook.findUnique({ where: { titleKey_authorKey: { titleKey, authorKey } } });
     if (!existing) {
-      await prisma.catalogueBook.create({ data: { titleKey, authorKey, ...data, quality: qualityScore(data) } });
+      await prisma.catalogueBook.create({
+        data: { titleKey, authorKey, titleSound: textSound(title), authorSound: textSound(authors[0]!), ...data, quality: qualityScore(data) },
+      });
       return true;
     }
     // Keep what is already known; a confirmed entry is never replaced by an unconfirmed one.
@@ -145,13 +147,34 @@ export interface LocalAnswer {
   enough: boolean;
 }
 
+/** How much of what was typed a held book answers, counting a word that sounds the same as a match ("Sujatha" = "Cujātā"). */
+function soundCoverage(query: string, title: string, authors: string[]): number {
+  const typed = soundWords(query).filter((w) => w.length >= 3);
+  if (typed.length === 0) return 1;
+  const words = soundWords(`${title} ${authors.join(' ')}`);
+  const have = [...words, ...words.slice(0, -1).map((w, i) => w + words[i + 1]!)];
+  return typed.filter((w) => have.includes(w)).length / typed.length;
+}
+
+function coverage(query: string, title: string, authors: string[]): number {
+  return Math.max(queryCoverage(query, title, authors), soundCoverage(query, title, authors));
+}
+
 /**
- * Books we already hold whose title or author contains what was typed. Only entries that hold every typed word in
- * the title (or the author's name) are returned: the most read first, then the fuller record.
+ * Books we already hold that answer what was typed: every typed word is in the title or the author, spelt as typed or
+ * as it sounds. The most read first, then the fuller record.
  */
 export async function searchLocalCatalogue(query: string): Promise<LocalAnswer> {
   const key = catalogueKey(query);
   if (key.length < 3) return { books: [], enough: false };
+  const words = query
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 3)
+    .slice(0, 5);
+  if (words.length === 0) return { books: [], enough: false };
   try {
     const fresh = new Date(Date.now() - FRESH_DAYS * 24 * 3600 * 1000);
     const rows = await prisma.catalogueBook.findMany({
@@ -159,13 +182,22 @@ export async function searchLocalCatalogue(query: string): Promise<LocalAnswer> 
         // Web and reader entries are searched for again after FRESH_DAYS; the bulk-imported open catalogue does not expire.
         AND: [
           { OR: [{ lastCheckedAt: { gte: fresh } }, { source: { in: ['open-library', 'wikidata'] } }] },
-          { OR: [{ titleKey: { contains: key } }, { authorKey: { contains: key } }] },
+          ...words.map((w) => {
+            const s = wordSound(w);
+            return {
+              OR: [
+                { titleKey: { contains: w } },
+                { authorKey: { contains: w } },
+                ...(s.length >= 3 ? [{ titleSound: { contains: s } }, { authorSound: { contains: s } }] : []),
+              ],
+            };
+          }),
         ],
       },
-      take: 60,
+      take: 80,
     });
     const scored = rows
-      .map((row) => ({ row, score: queryCoverage(query, row.title, row.authors) }))
+      .map((row) => ({ row, score: coverage(query, row.title, row.authors) }))
       .filter((r) => r.score >= 0.8)
       .sort((a, b) => b.score - a.score || b.row.readers - a.row.readers || b.row.quality - a.row.quality)
       .slice(0, 12);
@@ -173,7 +205,7 @@ export async function searchLocalCatalogue(query: string): Promise<LocalAnswer> 
     const enough = scored.some(
       ({ row }) =>
         row.confirmed &&
-        queryCoverage(query, row.title, []) >= 0.8 &&
+        coverage(query, row.title, []) >= 0.8 &&
         (row.source === 'web' || row.languages.some((l) => WEAKLY_COVERED.has(l))),
     );
     return { books: scored.map((r) => rowToCandidate(r.row)), enough };
@@ -181,4 +213,41 @@ export async function searchLocalCatalogue(query: string): Promise<LocalAnswer> 
     logger.warn({ err }, 'Local catalogue search failed');
     return { books: [], enough: false };
   }
+}
+
+/**
+ * What the reader is shown: live results tidied (labels and repeated words out of names and titles, a year that cannot
+ * be right dropped) and joined with the books we hold, one entry per book. Live results come first, so what the
+ * catalogues say is kept; a held book fills in what they leave out or adds a book they did not return.
+ */
+export function tidyCandidates(results: MetadataCandidate[], held: MetadataCandidate[] = []): MetadataCandidate[] {
+  const out: Array<{ c: MetadataCandidate; titleKey: string; sound: string | null }> = [];
+  for (const raw of [...results, ...held]) {
+    const title = cleanTitle(raw.title);
+    if (!title) continue;
+    const authors = [...new Set(raw.authors.map(cleanAuthor).filter((a): a is string => !!a))];
+    const c: MetadataCandidate = { ...raw, title, authors, firstPublishYear: saneYear(raw.firstPublishYear) };
+    const key = catalogueKey(title);
+    const sound = authors[0] ? authorSoundKey(authors[0]) : null;
+    const same = out.find((o) => o.titleKey === key && (o.sound === null || sound === null || o.sound === sound));
+    if (!same) {
+      out.push({ c, titleKey: key, sound });
+      continue;
+    }
+    // The same book again: keep the first, fill what it lacks.
+    const k = same.c;
+    if (k.authors.length === 0 && authors.length > 0) {
+      k.authors = authors;
+      same.sound = sound;
+    }
+    k.coverImageUrl = k.coverImageUrl ?? c.coverImageUrl ?? null;
+    k.description = k.description ?? c.description ?? null;
+    k.firstPublishYear = k.firstPublishYear ?? c.firstPublishYear ?? null;
+    k.pageCount = k.pageCount ?? c.pageCount ?? null;
+    k.publisher = k.publisher ?? c.publisher ?? null;
+    k.language = k.language ?? c.language ?? null;
+    if (!k.genres?.length && c.genres?.length) k.genres = c.genres;
+    if (k.unconfirmed && !c.unconfirmed) delete k.unconfirmed;
+  }
+  return out.map((o) => o.c).slice(0, 14);
 }

@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/auth.fixture';
 import { prisma } from '../src/config/prisma';
 import { authorSoundKey, cleanAuthor, cleanTitle, qualityScore, saneYear } from '../src/modules/metadata/catalogue-clean';
-import { catalogueKey, isConfirmed, learnBook, saveToCatalogue, searchLocalCatalogue } from '../src/modules/metadata/local-catalogue';
+import { catalogueKey, isConfirmed, learnBook, saveToCatalogue, searchLocalCatalogue, tidyCandidates } from '../src/modules/metadata/local-catalogue';
 import type { MetadataCandidate } from '../src/modules/metadata/metadata.service';
 
 // Unique per run so parallel workers and old rows never collide.
@@ -36,18 +36,23 @@ test.describe('Cleaning rules (T-177)', () => {
     expect(cleanTitle('Smell of December / மார்கழியின் சுகந்தம்')).toBe('Smell of December / மார்கழியின் சுகந்தம்');
     expect(cleanTitle('Call us Ph: 7397497273 Guide')).toBe('Call us Guide');
     for (const bad of ['', 'x', '1234', '...', 'untitled', 'unknown']) expect(cleanTitle(bad)).toBeNull();
+    expect(cleanTitle('Chivaraku Migiledi (novel)')).toBe('Chivaraku Migiledi');
+    expect(cleanTitle('Dune (Tamil novel)')).toBe('Dune');
+    expect(cleanTitle('Dune (Part One)')).toBe('Dune (Part One)');
   });
 
   test('authors are tidied; placeholders, phone numbers and links are refused', () => {
     expect(cleanAuthor('Tolstoy, Leo')).toBe('Leo Tolstoy');
     expect(cleanAuthor('Centur̲aimuttu.')).toBe('Centur̲aimuttu');
     expect(cleanAuthor('Dr. A. P. J. Abdul Kalam')).toBe('A. P. J. Abdul Kalam');
-    expect(cleanAuthor('Pr. SAM D JEBARAJ Ph: 7397497273')).toBe('SAM D JEBARAJ');
+    expect(cleanAuthor('Pr. SAM D JEBARAJ Ph: 7397497273')).toBe('Sam D Jebaraj');
     expect(cleanAuthor('Ursula K. Le Guin (1929-2018)')).toBe('Ursula K. Le Guin');
     expect(cleanAuthor('Sādhū.· Singha')).toBe('Sādhū Singha');
     expect(cleanAuthor('Mādhuri.* Bhide')).toBe('Mādhuri Bhide');
     expect(cleanAuthor('B. G. · Kāneṭakara')).toBe('B. G. Kāneṭakara');
     expect(cleanAuthor('Bhart?rhari')).toBe('Bhartrhari');
+    expect(cleanAuthor('Kazuo Ishiguro Ishiguro (author)')).toBe('Kazuo Ishiguro');
+    expect(cleanAuthor('KAZUO. ISHIGURO')).toBe('Kazuo Ishiguro');
     for (const bad of ['Unknown', 'Anonymous', '[name missing]', 'Various', 'n/a', '9876543210', 'a@b.com']) expect(cleanAuthor(bad)).toBeNull();
   });
 
@@ -160,6 +165,31 @@ test.describe('Local catalogue (T-175, T-177)', () => {
       data: { lastCheckedAt: new Date(Date.now() - 200 * 24 * 3600 * 1000) },
     });
     expect((await searchLocalCatalogue(title)).books).toEqual([]);
+  });
+
+  test('a typed book is found by author and title together, and a name is found as it sounds', async () => {
+    const lantern = `Lanternfish Almanac ${run}`;
+    await learnBook({ title: lantern, authors: ['Orsolya Pembrook-Vance'], language: 'English' });
+    expect((await searchLocalCatalogue(`Pembrook-Vance lanternfish ${run}`)).books.map((c) => c.title)).toContain(lantern);
+    const romanized = `Viṣṇupuram ${run}`;
+    await saveToCatalogue([candidate({ externalSource: 'open-library', externalId: `OL${Date.now()}W`, title: romanized, authors: [`Cujātā Rangan ${run}`] })]);
+    expect((await searchLocalCatalogue(`Sujatha vishnupuram ${run}`)).books.map((c) => c.title)).toContain(romanized);
+  });
+
+  test('results are tidied: one entry per book, labels and repeated words out of names, a held book fills gaps', () => {
+    const klara = (over: Partial<MetadataCandidate>): MetadataCandidate => ({ externalSource: 'open-library', externalId: 'OL1W', title: 'Klara and the Sun', authors: ['Kazuo Ishiguro'], coverImageUrl: null, firstPublishYear: 2021, ...over });
+    const shown = tidyCandidates(
+      [
+        klara({}),
+        klara({ externalId: 'OL2W', authors: ['Kazuo Ishiguro Ishiguro (author)'], firstPublishYear: 1901, coverImageUrl: 'https://x/c.jpg' }),
+        klara({ externalId: 'OL3W', title: 'KLARA AND THE SUN', authors: ['KAZUO. ISHIGURO'] }),
+        klara({ externalId: 'OL4W', title: 'Chivaraku Migiledi (novel)', authors: [] }),
+      ],
+    );
+    expect(shown.map((c) => c.title)).toEqual(['Klara and the Sun', 'Chivaraku Migiledi']);
+    expect(shown[0]!.firstPublishYear).toBe(2021);
+    expect(shown[0]!.coverImageUrl).toBe('https://x/c.jpg');
+    expect(shown[0]!.authors).toEqual(['Kazuo Ishiguro']);
   });
 
   test('a one-letter search finds nothing', async () => {

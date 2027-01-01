@@ -68,7 +68,7 @@ test.describe('bestCandidate', () => {
 test.describe('describeCandidate', () => {
   test('says only what the catalogue gives', () => {
     expect(describeCandidate(candidate({ title: 'Dune', authors: ['Frank Herbert'], firstPublishYear: 1965 }))).toBe(
-      'Dune (by Frank Herbert; first published 1965).',
+      'Dune (by Frank Herbert; a catalogue edition dated 1965 (an edition date, not necessarily when the book first appeared: do not call it the original publication year)).',
     );
     expect(describeCandidate(candidate({ title: 'Obscure', authors: [], firstPublishYear: null }))).toBe('Obscure.');
   });

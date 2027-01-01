@@ -404,7 +404,7 @@ test('copies of one entry do not stop the wider Hardcover search', async () => {
   }) as typeof fetch;
   try {
     // A new word each run, so a cached answer can't stand in for the search.
-    const name = `wardstone${Date.now()}`;
+    const name = `wardstone${Date.now() % 100_000_000}`;
     const found = await searchBookMetadata(name);
     expect(found.map((r) => r.title)).toContain(`${name}: The Spark`);
   } finally {
