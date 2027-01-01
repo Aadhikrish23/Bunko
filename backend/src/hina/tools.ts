@@ -69,6 +69,9 @@ const STATUSES = { want_to_read: 'WANT_TO_READ', reading: 'READING', finished: '
 const status = z.enum(['want_to_read', 'reading', 'finished', 'did_not_finish']);
 const statusName = (value: string) => value.toLowerCase().replace(/_/g, ' ');
 
+/** The stored cover as an optional field: absent unless it is an https address (the reader's own photos are not). */
+const coverField = (url: string | null | undefined): { cover?: string } => (url?.startsWith('https://') ? { cover: url } : {});
+
 const brief = (book: Book, at: Map<string, string>, shelves: Map<string, string>) => ({
   title: book.title,
   authors: book.authors,
@@ -77,6 +80,8 @@ const brief = (book: Book, at: Map<string, string>, shelves: Map<string, string>
   rating: book.rating,
   shelf: book.shelfIds.map((id) => shelves.get(id)).find(Boolean) ?? null,
   series: book.seriesName,
+  ...(book.pageCount ? { pages: book.pageCount } : {}),
+  ...coverField(book.coverImageUrl),
 });
 
 const search = read(
@@ -90,7 +95,7 @@ const search = read(
     const shelves = new Map((await listShelves(userId)).map((shelf) => [shelf.id, shelf.name]));
     return {
       data: { books: books.map((book) => brief(book, at, shelves)), total },
-      untrusted: ['books.title', 'books.authors', 'books.series', 'books.shelf'],
+      untrusted: ['books.title', 'books.authors', 'books.series', 'books.shelf', 'books.cover'],
     };
   },
 );
@@ -100,12 +105,13 @@ interface Event {
   what: 'read' | 'added' | 'finished' | 'noted' | 'rated';
   title: string;
   detail: string | null;
+  cover?: string;
 }
 
 export async function recentEvents(userId: string, days: number, limit: number): Promise<Event[]> {
   const since = new Date(clock().getTime() - days * 86_400_000);
   const books = await libraryBooks(userId);
-  const titles = new Map(books.map((book) => [book.id, book.title]));
+  const known = new Map(books.map(({ id, title, coverImageUrl }) => [id, { title, coverImageUrl }]));
   const [sessions, notes, reviews] = await Promise.all([
     prisma.readingSession.findMany({
       where: { userId, startTime: { gte: since } },
@@ -118,16 +124,17 @@ export async function recentEvents(userId: string, days: number, limit: number):
   ]);
   // A book taken off the shelves keeps its history.
   const missing = [...sessions.map((s) => s.journey.workId), ...notes.map((n) => n.workId), ...reviews.map((r) => r.workId)].filter(
-    (id) => !titles.has(id),
+    (id) => !known.has(id),
   );
   if (missing.length > 0) {
-    for (const work of await prisma.work.findMany({ where: { id: { in: missing } } })) titles.set(work.id, work.title);
+    for (const work of await prisma.work.findMany({ where: { id: { in: missing } } })) known.set(work.id, work);
   }
   const event = (at: Date, what: Event['what'], workId: string, detail: string | null): Event => ({
     at: at.toISOString(),
     what,
-    title: titles.get(workId) ?? 'A book',
+    title: known.get(workId)?.title ?? 'A book',
     detail,
+    ...coverField(known.get(workId)?.coverImageUrl),
   });
   const events = [
     ...sessions.map((s) => {
@@ -147,11 +154,11 @@ const activity = read(
   z.object({ days: z.number().int().min(1).max(3650).optional(), limit: z.number().int().min(1).max(50).optional() }),
   async (userId, input) => ({
     data: { events: await recentEvents(userId, input.days ?? 30, input.limit ?? 15) },
-    untrusted: ['events.title', 'events.detail'],
+    untrusted: ['events.title', 'events.detail', 'events.cover'],
   }),
 );
 
-export async function suggestions(userId: string, limit: number): Promise<{ title: string; authors: string[]; reason: string }[]> {
+export async function suggestions(userId: string, limit: number): Promise<{ title: string; authors: string[]; reason: string; cover?: string }[]> {
   const books = await libraryBooks(userId);
   const at = await positions(userId, books.map((book) => book.id));
   const lastRead = new Map<string, number>();
@@ -171,12 +178,17 @@ export async function suggestions(userId: string, limit: number): Promise<{ titl
   const next = waiting.filter(before).map((book) => ({ book, reason: `Next after ${before(book)!.title} in ${book.seriesName}.` }));
   const rest = waiting.filter((book) => !before(book)).map((book) => ({ book, reason: 'Waiting on your want-to-read list the longest.' }));
   if (rest.length > 1) rest.slice(1).forEach((entry) => (entry.reason = 'On your want-to-read list.'));
-  return [...going, ...next, ...rest].slice(0, limit).map(({ book, reason }) => ({ title: book.title, authors: book.authors, reason }));
+  return [...going, ...next, ...rest].slice(0, limit).map(({ book, reason }) => ({
+    title: book.title,
+    authors: book.authors,
+    reason,
+    ...coverField(book.coverImageUrl),
+  }));
 }
 
 const suggest = read(z.object({ limit: z.number().int().min(1).max(10).optional() }), async (userId, input) => ({
   data: { suggestions: await suggestions(userId, input.limit ?? 3) },
-  untrusted: ['suggestions.title', 'suggestions.authors', 'suggestions.reason'],
+  untrusted: ['suggestions.title', 'suggestions.authors', 'suggestions.reason', 'suggestions.cover'],
 }));
 
 /** A finish date belongs only to a finished book, so it is only sent back with that status. */
