@@ -74,4 +74,10 @@ export const env = new Proxy({} as Env, {
     if (!current) throw new Error(`Setting ${String(property)} was read before Bunko was configured`);
     return current[property as keyof Env];
   },
+  // A setting can be changed at run time (tests give a provider a key, then put the old value back).
+  set(_target, property, value) {
+    if (!current) throw new Error(`Setting ${String(property)} was written before Bunko was configured`);
+    (current as Record<string | symbol, unknown>)[property] = value;
+    return true;
+  },
 });
